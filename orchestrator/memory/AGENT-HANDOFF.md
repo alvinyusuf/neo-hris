@@ -9,32 +9,41 @@ tags: [handoff, memory]
 
 # Latest Agent Handoff
 
-> Initial handoff for the memory framework. It does not claim the application repository has been audited.
-
 ## Session summary
 - **Date:** 2026-12-17
-- **Task:** Introduce persistent repository-backed memory.
-- **Status:** Framework prepared; application state not verified.
+- **Task:** Initialization documentation, Phases A–F, from founder-approved decisions.
+- **Status:** Documentation authored, memory reconciled, and independent review completed. Reconciliation of review findings and founder approval remain.
 
 ## Repository state
-- Branch/commit: unknown until inspected.
-- Working tree: unknown until inspected.
-- Tests/build: not run; application repository was not available for this package task.
+- Branch/commit: `main` / `0f52ebd initial commit`; working tree clean at session start. Verified by the orchestrator with `git status` and `git log`; the reviewer session had no Git tool, so it could not re-verify.
+- Tests/build: not applicable; no application or test runner exists.
 
 ## Changes
-- Added persistent memory files and lifecycle protocol.
-- Updated root instructions, orchestrator protocol, knowledge index, and agent responsibilities.
+- `DECISION-REGISTER`: D-004 to D-016 approved; deferred items, demo assumptions, and limitations recorded.
+- Agent: `mobile-engineer` definition added; orchestrator routing, permission, and description updated; `AGENTS.md` and `ORCHESTRATOR.md` kept consistent.
+- Product: `HRIS-MVP-demo` approved with Annex A.
+- Business: `BRD-ATTENDANCE`/`BRD-LEAVE` updated; `SRS-ATTENDANCE`/`SRS-LEAVE` and `PERMISSION-MATRIX` authored (proposed).
+- Architecture: system, authentication, tenant isolation, database/ERD, API contract, `openapi.yaml`, security, frontend, backend, mobile; ADR-001 to ADR-003; test strategy updated.
+- `INDEX` and persistent memory reconciled, with post-review corrections.
 
-## Blockers
-- Actual application repository has not been inspected.
-- Reconcile [[CURRENT-STATE]] and [[ACTIVE-WORK]] after installation.
+## Review outcome (2026-12-17)
+- Independent review: **0 Critical, 2 High, 17 Medium, 11 Low**.
+- Safe corrections applied: stale SRS availability claim in the MVP annex; stack proposal labeling in project context; orchestrator description; active-work/handoff accuracy; review findings indexed in known issues.
+- Unresolved High: KI-006 (plaintext temporary password in OpenAPI) and KI-007 (leave rejection vs pending balance).
+- Remaining Medium/Low findings require the owning agents and/or founder decisions; they are tracked in [[KNOWN-ISSUES]] and the completion report.
+
+## Blockers / open
+- Review findings are not fully reconciled.
+- Founder approval of technical contracts is pending.
+- Auth parameters and attendance/leave open questions remain (see [[KNOWN-ISSUES]]).
+- No application scaffold exists; development has not started.
 
 ## Exact next actions
-1. Merge this package into the HRIS repository.
-2. Run [[INITIAL-AUDIT]] prompt.
-3. Inspect Git status, app folders, migrations, tests, and current task records.
-4. Update current state, active work, known issues, and this handoff from verified findings.
-5. Begin feature work only after baseline audit.
+1. Founder decides the remaining contract questions (password delivery, login tenant resolution, confirmation of D-002/D-003).
+2. Owning agents reconcile the High/Medium findings.
+3. Re-run the reviewer on the changed documents.
+4. Update [[CURRENT-STATE]] and this handoff, then request founder approval.
+5. Only after approval: scaffold the monorepo and start SYS/ORG/EMP.
 
 ## Proposed memory updates from specialists
-None yet.
+- PM, BA, SA, BE, FE, and mobile-engineer reports proposed index registration and open-item tracking. The orchestrator applied only the verified parts; no specialist recommendation is treated as an approved decision.

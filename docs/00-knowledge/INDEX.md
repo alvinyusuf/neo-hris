@@ -3,6 +3,7 @@ id: KNOWLEDGE-INDEX
 type: knowledge-index
 status: approved
 owner: orchestrator
+updated: 2026-12-17
 tags: [hris, knowledge-base, obsidian]
 ---
 
@@ -19,19 +20,29 @@ Entry point for project knowledge. Read this first, then follow only relevant li
 
 ## Product
 - [[HRIS-basic-knowledge]] — product vision, modules, packages, stack, deployment, Indonesian context, proposals.
-- [[HRIS-MVP-demo]] — current MVP scope, demo journey, in/out scope, screens, tables, delivery sequence.
+- [[HRIS-MVP-demo]] — approved MVP scope with Annex A, demo journey, in/out scope, screens, tables, delivery sequence.
 
 ## Business analysis
-- [[BRD-ATTENDANCE]] — attendance requirements (proposed).
-- [[BRD-LEAVE]] — leave requirements (proposed).
-- [[SRS-ATTENDANCE]] — planned/TODO.
-- [[SRS-LEAVE]] — planned/TODO.
+- [[BRD-ATTENDANCE]] — attendance requirements and approved business rules.
+- [[BRD-LEAVE]] — leave requirements and approved business rules.
+- [[SRS-ATTENDANCE]] — attendance functional specification and acceptance criteria (proposed).
+- [[SRS-LEAVE]] — leave functional specification and acceptance criteria (proposed).
+- [[PERMISSION-MATRIX]] — MVP roles, permissions, object-level rules, negative tests (proposed).
 
 ## Architecture and engineering
 - [[SYSTEM-ARCHITECTURE]] — modular monolith and system boundaries.
-- [[DATABASE-DESIGN]] — initial entity and tenant design.
-- [[API-CONTRACT]] — API contract and OpenAPI rules.
-- [[SECURITY-DESIGN]] — security/privacy baseline.
+- [[AUTHENTICATION-ARCHITECTURE]] — authentication, sessions, tokens, revocation.
+- [[TENANT-ISOLATION-ARCHITECTURE]] — tenant context, Prisma enforcement, isolation tests.
+- [[DATABASE-DESIGN]] — ERD, entities, constraints, indexes, audit, transactions.
+- [[API-CONTRACT]] — API conventions, endpoint index, error envelope.
+- `docs/03-architecture/openapi.yaml` — machine-readable OpenAPI 3.1 contract.
+- [[SECURITY-DESIGN]] — security/privacy baseline and controls.
+- [[FRONTEND-ARCHITECTURE]] — Next.js web architecture.
+- [[BACKEND-ARCHITECTURE]] — NestJS backend architecture.
+- [[MOBILE-ARCHITECTURE]] — Flutter mobile ESS architecture.
+- [[ADR-001-authentication-and-session]] — authentication/session decision.
+- [[ADR-002-tenant-isolation]] — tenant isolation decision.
+- [[ADR-003-api-contract-conventions]] — API contract conventions.
 - [[DOCUMENTATION-STANDARDS]] — metadata, templates, linking, lifecycle.
 - [[DECISION-REGISTER]] — founder decisions and unresolved questions.
 
@@ -51,9 +62,12 @@ All new Markdown docs must start from an appropriate template in `docs/99-templa
 - [[TEMPLATE-SYSTEM-DESIGN]] · [[TEMPLATE-DATABASE-DESIGN]] · [[TEMPLATE-API-CONTRACT]]
 - [[TEMPLATE-IMPLEMENTATION-PLAN]] · [[TEMPLATE-TEST-CASE]] · [[TEMPLATE-TEST-REPORT]]
 - [[TEMPLATE-BUG-REPORT]] · [[TEMPLATE-TASK]] · [[TEMPLATE-PRODUCT-BRIEF]] · [[TEMPLATE-ROADMAP-ITEM]]
-- [[TEMPLATE-MEMORY-UPDATE]] · [[TEMPLATE-AGENT-HANDOFF]]
+- [[TEMPLATE-MEMORY-UPDATE]] · [[TEMPLATE-AGENT-HANDOFF]] · [[TEMPLATE-PERMISSION-MATRIX]]
 
 ## Shared terminology
 - [[GLOSSARY]]
+
+## Tooling
+- [[OBSIDIAN-SETUP]]
 
 A link marked TODO/planned is a forward reference, not proof the document exists. Create it from its template before using it as an implementation contract.

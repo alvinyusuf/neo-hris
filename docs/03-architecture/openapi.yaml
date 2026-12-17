@@ -1,0 +1,2033 @@
+openapi: 3.1.0
+info:
+  title: Neoprism HRIS API
+  version: 0.1.0
+  summary: MVP contract for the Neoprism HRIS modular monolith.
+  description: |
+    Design baseline for the HRIS MVP REST API. Conventions are recorded in
+    ADR-003-api-contract-conventions. Endpoint details that are not yet decided
+    are marked TODO in the Markdown contract (API-CONTRACT.md) and are not
+    invented here. All routes are relative to the /api/v1 server URL.
+  license:
+    name: Proprietary
+servers:
+  - url: /api/v1
+    description: Versioned API base path
+security:
+  - bearerAuth: []
+tags:
+  - name: Auth
+    description: Authentication, sessions, and password management.
+  - name: Employees
+    description: Employee master data and emergency contacts.
+  - name: Organization
+    description: Departments, positions, and work locations.
+  - name: Attendance
+    description: GPS clock-in/out, event history, and daily summary.
+  - name: Leave
+    description: Leave types, balances, requests, decisions, and holidays.
+  - name: Dashboard
+    description: HR dashboard summary.
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Authenticate and issue tokens
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authenticated
+          headers:
+            Set-Cookie:
+              description: Refresh token cookie for web clients (httpOnly, Secure).
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refresh
+      summary: Rotate refresh token and issue a new access token
+      security:
+        - refreshCookie: []
+        - bearerAuth: []
+      requestBody:
+        required: false
+        description: Mobile clients send the refresh token in the body; web clients rely on the cookie.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: New access token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Revoke the current session
+      responses:
+        '204':
+          description: Session revoked
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      operationId: getPrincipal
+      summary: Current principal, role, and permissions
+      responses:
+        '200':
+          description: Current principal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Principal'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/change-password:
+    post:
+      tags: [Auth]
+      operationId: changePassword
+      summary: Change own password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '204':
+          description: Password changed
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /users/{userId}/password-reset:
+    post:
+      tags: [Auth]
+      operationId: adminResetPassword
+      summary: Admin-assisted password reset (issues a temporary password)
+      description: Requires user:manage. Sets must_change_password on the target user (D-014).
+      parameters:
+        - $ref: '#/components/parameters/UserIdParam'
+      responses:
+        '200':
+          description: Temporary password issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasswordResetResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /employees:
+    get:
+      tags: [Employees]
+      operationId: listEmployees
+      summary: List employees
+      parameters:
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/EmployeeStatus'
+        - name: department_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Employee page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeeList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Employees]
+      operationId: createEmployee
+      summary: Create employee (and optionally an account)
+      description: Provisional field set; see API-CONTRACT.md TODO. No hard delete exists.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmployeeCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /employees/{id}:
+    parameters:
+      - $ref: '#/components/parameters/EmployeeIdParam'
+    get:
+      tags: [Employees]
+      operationId: getEmployee
+      summary: Employee detail
+      responses:
+        '200':
+          description: Employee
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Employees]
+      operationId: updateEmployee
+      summary: Update employee or deactivate via status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmployeeUpdate'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /employees/{id}/emergency-contacts:
+    parameters:
+      - $ref: '#/components/parameters/EmployeeIdParam'
+    get:
+      tags: [Employees]
+      operationId: listEmergencyContacts
+      summary: List emergency contacts
+      responses:
+        '200':
+          description: Emergency contacts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EmergencyContact'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Employees]
+      operationId: createEmergencyContact
+      summary: Add emergency contact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmergencyContactInput'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmergencyContact'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /employees/{id}/emergency-contacts/{contactId}:
+    parameters:
+      - $ref: '#/components/parameters/EmployeeIdParam'
+      - name: contactId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      tags: [Employees]
+      operationId: updateEmergencyContact
+      summary: Update emergency contact
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmergencyContactInput'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmergencyContact'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Employees]
+      operationId: deleteEmergencyContact
+      summary: Remove emergency contact
+      responses:
+        '204':
+          description: Removed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /departments:
+    get:
+      tags: [Organization]
+      operationId: listDepartments
+      summary: List departments
+      parameters:
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Department page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DepartmentList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Organization]
+      operationId: createDepartment
+      summary: Create department
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DepartmentInput'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Department'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /departments/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdParam'
+    get:
+      tags: [Organization]
+      operationId: getDepartment
+      summary: Department detail
+      responses:
+        '200':
+          description: Department
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Department'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Organization]
+      operationId: updateDepartment
+      summary: Update department
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DepartmentInput'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Department'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /positions:
+    get:
+      tags: [Organization]
+      operationId: listPositions
+      summary: List positions
+      parameters:
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Position page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PositionList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Organization]
+      operationId: createPosition
+      summary: Create position
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PositionInput'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Position'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /positions/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdParam'
+    get:
+      tags: [Organization]
+      operationId: getPosition
+      summary: Position detail
+      responses:
+        '200':
+          description: Position
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Position'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Organization]
+      operationId: updatePosition
+      summary: Update position
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PositionInput'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Position'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /work-locations:
+    get:
+      tags: [Organization]
+      operationId: listWorkLocations
+      summary: List work locations
+      parameters:
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Work location page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkLocationList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Organization]
+      operationId: createWorkLocation
+      summary: Create work location
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkLocationInput'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkLocation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /work-locations/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdParam'
+    get:
+      tags: [Organization]
+      operationId: getWorkLocation
+      summary: Work location detail
+      responses:
+        '200':
+          description: Work location
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkLocation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Organization]
+      operationId: updateWorkLocation
+      summary: Update work location (geofence, timezone, schedule override)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkLocationInput'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkLocation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /attendance/clock-in:
+    post:
+      tags: [Attendance]
+      operationId: clockIn
+      summary: Record a GPS clock-in event
+      description: |
+        Validates the authenticated employee, work location, radius, and GPS
+        accuracy quality gate. The accuracy threshold never expands the radius.
+        Requires Idempotency-Key; a replay returns the original event.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClockRequest'
+      responses:
+        '201':
+          description: Event recorded (or original event replayed)
+          headers:
+            Idempotent-Replayed:
+              description: Present and true when the request was an idempotent replay.
+              schema:
+                type: boolean
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceEvent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          description: |
+            Business rejection: ATT_EMPLOYEE_INVALID, ATT_CONFIG_MISSING,
+            ATT_PERMISSION_DENIED, ATT_OUT_OF_RADIUS, or ATT_LOW_ACCURACY.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /attendance/clock-out:
+    post:
+      tags: [Attendance]
+      operationId: clockOut
+      summary: Record a GPS clock-out event
+      description: Same validation as clock-in. Whether a clock-out without a clock-in is accepted is Open (OQ-ATT-04).
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClockRequest'
+      responses:
+        '201':
+          description: Event recorded (or original event replayed)
+          headers:
+            Idempotent-Replayed:
+              schema:
+                type: boolean
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceEvent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /attendance/events:
+    get:
+      tags: [Attendance]
+      operationId: listAttendanceEvents
+      summary: Attendance event history
+      description: Employees see their own events; HR Admin/Company Admin see the tenant (tenant scope).
+      parameters:
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: employee_id
+          in: query
+          description: Allowed only with attendance:read:tenant.
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: type
+          in: query
+          schema:
+            $ref: '#/components/schemas/AttendanceEventType'
+      responses:
+        '200':
+          description: Attendance event page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceEventList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /attendance/days:
+    get:
+      tags: [Attendance]
+      operationId: listAttendanceDays
+      summary: Attendance daily summary
+      parameters:
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: employee_id
+          in: query
+          description: Allowed only with attendance:read:tenant.
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Attendance day page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceDayList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /leave/types:
+    get:
+      tags: [Leave]
+      operationId: listLeaveTypes
+      summary: List leave types
+      parameters:
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: Leave type page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveTypeList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Leave]
+      operationId: createLeaveType
+      summary: Create leave type
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveTypeInput'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveType'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /leave/types/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdParam'
+    patch:
+      tags: [Leave]
+      operationId: updateLeaveType
+      summary: Update leave type
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveTypeInput'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveType'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /leave/balances:
+    get:
+      tags: [Leave]
+      operationId: listLeaveBalances
+      summary: Leave balances
+      parameters:
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: employee_id
+          in: query
+          description: Allowed only with leave_balance:read:tenant.
+          schema:
+            type: string
+            format: uuid
+        - name: leave_type_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: leave_year
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Leave balance page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveBalanceList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /leave/requests:
+    get:
+      tags: [Leave]
+      operationId: listLeaveRequests
+      summary: List leave requests
+      description: Scoped to own, direct reports, or tenant according to permission.
+      parameters:
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/LeaveRequestStatus'
+        - name: employee_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Leave request page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveRequestList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Leave]
+      operationId: createLeaveRequest
+      summary: Submit a leave request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveRequestCreate'
+      responses:
+        '201':
+          description: PENDING request created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveRequest'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          description: |
+            LEV_INVALID_RANGE, LEV_NO_WORKING_DAY, LEV_HALF_DAY_UNSUPPORTED,
+            LEV_INSUFFICIENT_BALANCE, or LEV_OVERLAP.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /leave/requests/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdParam'
+    get:
+      tags: [Leave]
+      operationId: getLeaveRequest
+      summary: Leave request detail
+      responses:
+        '200':
+          description: Leave request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /leave/requests/{id}/approve:
+    parameters:
+      - $ref: '#/components/parameters/IdParam'
+    post:
+      tags: [Leave]
+      operationId: approveLeaveRequest
+      summary: Approve a PENDING leave request
+      description: Atomic revalidation, balance deduction, status change, and audit. Serialized by a row lock on the balance.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveDecision'
+      responses:
+        '200':
+          description: Approved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: LEV_NOT_APPROVER or LEV_SELF_APPROVAL.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: LEV_INVALID_STATE.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: LEV_INSUFFICIENT_BALANCE on revalidation.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
+  /leave/requests/{id}/reject:
+    parameters:
+      - $ref: '#/components/parameters/IdParam'
+    post:
+      tags: [Leave]
+      operationId: rejectLeaveRequest
+      summary: Reject a PENDING leave request
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveDecision'
+      responses:
+        '200':
+          description: Rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /leave/requests/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/IdParam'
+    post:
+      tags: [Leave]
+      operationId: cancelLeaveRequest
+      summary: Cancel a request (PENDING by self, APPROVED by HR/Admin with audit)
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveCancel'
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /holidays:
+    get:
+      tags: [Leave]
+      operationId: listHolidays
+      summary: List holidays
+      parameters:
+        - $ref: '#/components/parameters/CursorParam'
+        - $ref: '#/components/parameters/LimitParam'
+        - name: year
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Holiday page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HolidayList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Leave]
+      operationId: createHoliday
+      summary: Create holiday
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HolidayInput'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Holiday'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /holidays/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdParam'
+    delete:
+      tags: [Leave]
+      operationId: deleteHoliday
+      summary: Delete holiday
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /dashboard/summary:
+    get:
+      tags: [Dashboard]
+      operationId: getDashboardSummary
+      summary: HR dashboard summary
+      description: Headcount, present today, late today, and pending leave requests for the tenant.
+      responses:
+        '200':
+          description: Summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Short-lived access token issued by /auth/login.
+    refreshCookie:
+      type: apiKey
+      in: cookie
+      name: refresh_token
+      description: httpOnly refresh cookie used by web clients. Mobile sends the token in the request body.
+
+  parameters:
+    IdParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    EmployeeIdParam:
+      name: id
+      in: path
+      required: true
+      description: Employee identifier.
+      schema:
+        type: string
+        format: uuid
+    UserIdParam:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CursorParam:
+      name: cursor
+      in: query
+      required: false
+      description: Opaque cursor from a previous page.
+      schema:
+        type: string
+    LimitParam:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Client-generated key reused across retries of the same clock submission.
+      schema:
+        type: string
+        minLength: 8
+        maxLength: 128
+
+  responses:
+    BadRequest:
+      description: Malformed request or forbidden client context (e.g. TENANT_CONTEXT_FORBIDDEN).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: Missing, invalid, or expired credentials.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Authenticated but not permitted.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: Resource absent or outside tenant/scope.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: State conflict.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationError:
+      description: Schema or semantic validation failed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 Problem Details with HRIS extensions.
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri
+        code:
+          type: string
+          description: Stable application error code (e.g. ATT_OUT_OF_RADIUS).
+        trace_id:
+          type: string
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+
+    FieldError:
+      type: object
+      required: [field, code, message]
+      properties:
+        field:
+          type: string
+        code:
+          type: string
+        message:
+          type: string
+
+    Pagination:
+      type: object
+      required: [next_cursor, has_more]
+      properties:
+        next_cursor:
+          type: [string, 'null']
+        has_more:
+          type: boolean
+
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+          writeOnly: true
+
+    LoginResponse:
+      type: object
+      required: [access_token, token_type, expires_in, must_change_password]
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          const: Bearer
+        expires_in:
+          type: integer
+          description: Access-token lifetime in seconds.
+        must_change_password:
+          type: boolean
+        refresh_token:
+          type: string
+          description: Returned to mobile clients only; web clients receive the httpOnly cookie.
+
+    RefreshRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        refresh_token:
+          type: string
+          description: Required for mobile clients; omitted by web clients using the cookie.
+
+    TokenResponse:
+      type: object
+      required: [access_token, token_type, expires_in]
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          const: Bearer
+        expires_in:
+          type: integer
+
+    ChangePasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [current_password, new_password]
+      properties:
+        current_password:
+          type: string
+          writeOnly: true
+        new_password:
+          type: string
+          minLength: 8
+          writeOnly: true
+
+    PasswordResetResponse:
+      type: object
+      required: [temporary_password, must_change_password]
+      properties:
+        temporary_password:
+          type: string
+          description: Shown once to the administrator; never stored in plain text.
+        must_change_password:
+          type: boolean
+          const: true
+
+    Principal:
+      type: object
+      required: [user_id, tenant_id, role, permissions]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        employee_id:
+          type: [string, 'null']
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+          readOnly: true
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/UserRole'
+        permissions:
+          type: array
+          items:
+            type: string
+        must_change_password:
+          type: boolean
+
+    UserRole:
+      type: string
+      enum: [COMPANY_ADMIN, HR_ADMIN, MANAGER, EMPLOYEE]
+
+    ClockRequest:
+      type: object
+      additionalProperties: false
+      required: [latitude, longitude, accuracy_m]
+      properties:
+        latitude:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+        accuracy_m:
+          type: number
+          exclusiveMinimum: 0
+          description: Reported GPS accuracy in metres; validated against the quality gate.
+
+    AttendanceEventType:
+      type: string
+      enum: [IN, OUT]
+
+    AttendanceSource:
+      type: string
+      enum: [GPS]
+
+    AttendanceEvent:
+      type: object
+      required: [id, employee_id, type, occurred_at, source, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        employee_id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/AttendanceEventType'
+        occurred_at:
+          type: string
+          format: date-time
+        source:
+          $ref: '#/components/schemas/AttendanceSource'
+        latitude:
+          type: [number, 'null']
+          description: Personal data; omitted where not needed/authorized.
+        longitude:
+          type: [number, 'null']
+          description: Personal data; omitted where not needed/authorized.
+        accuracy_m:
+          type: [number, 'null']
+        work_location_id:
+          type: [string, 'null']
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+
+    AttendanceEventList:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AttendanceEvent'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    AttendanceDay:
+      type: object
+      required: [id, employee_id, work_date, is_late, late_minutes]
+      properties:
+        id:
+          type: string
+          format: uuid
+        employee_id:
+          type: string
+          format: uuid
+        work_date:
+          type: string
+          format: date
+        first_clock_in_at:
+          type: [string, 'null']
+          format: date-time
+        last_clock_out_at:
+          type: [string, 'null']
+          format: date-time
+        is_late:
+          type: boolean
+        late_minutes:
+          type: integer
+
+    AttendanceDayList:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AttendanceDay'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    LeaveType:
+      type: object
+      required: [id, name, code, deducts_balance, is_active]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        code:
+          type: string
+        deducts_balance:
+          type: boolean
+        is_active:
+          type: boolean
+
+    LeaveTypeInput:
+      type: object
+      additionalProperties: false
+      required: [name, code]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        code:
+          type: string
+          minLength: 1
+        deducts_balance:
+          type: boolean
+          default: true
+        is_active:
+          type: boolean
+          default: true
+
+    LeaveTypeList:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeaveType'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    LeaveBalance:
+      type: object
+      required: [id, employee_id, leave_type_id, leave_year, entitlement_days, used_days, pending_days, available_days]
+      properties:
+        id:
+          type: string
+          format: uuid
+        employee_id:
+          type: string
+          format: uuid
+        leave_type_id:
+          type: string
+          format: uuid
+        leave_year:
+          type: integer
+        entitlement_days:
+          type: number
+        used_days:
+          type: number
+        pending_days:
+          type: number
+        available_days:
+          type: number
+          description: entitlement_days - used_days - pending_days.
+
+    LeaveBalanceList:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeaveBalance'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    LeaveRequestStatus:
+      type: string
+      enum: [PENDING, APPROVED, REJECTED, CANCELLED]
+
+    LeaveRequest:
+      type: object
+      required: [id, employee_id, leave_type_id, start_date, end_date, working_days, status, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        employee_id:
+          type: string
+          format: uuid
+        leave_type_id:
+          type: string
+          format: uuid
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        working_days:
+          type: number
+        status:
+          $ref: '#/components/schemas/LeaveRequestStatus'
+        reason:
+          type: [string, 'null']
+          description: Personal data; access is restricted.
+        approver_employee_id:
+          type: [string, 'null']
+          format: uuid
+        decided_at:
+          type: [string, 'null']
+          format: date-time
+        decision_note:
+          type: [string, 'null']
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    LeaveRequestCreate:
+      type: object
+      additionalProperties: false
+      required: [leave_type_id, start_date, end_date]
+      properties:
+        leave_type_id:
+          type: string
+          format: uuid
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        reason:
+          type: string
+          maxLength: 1000
+
+    LeaveDecision:
+      type: object
+      additionalProperties: false
+      properties:
+        note:
+          type: string
+          maxLength: 1000
+
+    LeaveCancel:
+      type: object
+      additionalProperties: false
+      properties:
+        reason:
+          type: string
+          maxLength: 1000
+
+    LeaveRequestList:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeaveRequest'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    Holiday:
+      type: object
+      required: [id, holiday_date, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        holiday_date:
+          type: string
+          format: date
+        name:
+          type: string
+        type:
+          type: [string, 'null']
+          description: National vs company is Open (OQ-LEV-08).
+
+    HolidayInput:
+      type: object
+      additionalProperties: false
+      required: [holiday_date, name]
+      properties:
+        holiday_date:
+          type: string
+          format: date
+        name:
+          type: string
+          minLength: 1
+        type:
+          type: [string, 'null']
+
+    HolidayList:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Holiday'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    DashboardSummary:
+      type: object
+      required: [employee_count, present_today, late_today, pending_leave_requests]
+      properties:
+        employee_count:
+          type: integer
+        present_today:
+          type: integer
+        late_today:
+          type: integer
+        pending_leave_requests:
+          type: integer
+
+    EmployeeStatus:
+      type: string
+      description: MVP enum; the full lifecycle catalog is Open.
+      enum: [ACTIVE, INACTIVE]
+
+    Employee:
+      type: object
+      description: Provisional field set pending an employee-management SRS.
+      required: [id, employee_number, full_name, status, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        employee_number:
+          type: string
+        full_name:
+          type: string
+        email:
+          type: [string, 'null']
+          format: email
+        phone:
+          type: [string, 'null']
+        department_id:
+          type: [string, 'null']
+          format: uuid
+        position_id:
+          type: [string, 'null']
+          format: uuid
+        work_location_id:
+          type: [string, 'null']
+          format: uuid
+        manager_id:
+          type: [string, 'null']
+          format: uuid
+        join_date:
+          type: [string, 'null']
+          format: date
+        end_date:
+          type: [string, 'null']
+          format: date
+        status:
+          $ref: '#/components/schemas/EmployeeStatus'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    EmployeeCreate:
+      type: object
+      description: Provisional; see API-CONTRACT.md TODO.
+      additionalProperties: false
+      required: [employee_number, full_name]
+      properties:
+        employee_number:
+          type: string
+          minLength: 1
+        full_name:
+          type: string
+          minLength: 1
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        department_id:
+          type: string
+          format: uuid
+        position_id:
+          type: string
+          format: uuid
+        work_location_id:
+          type: string
+          format: uuid
+        manager_id:
+          type: string
+          format: uuid
+        join_date:
+          type: string
+          format: date
+
+    EmployeeUpdate:
+      type: object
+      description: Provisional; deactivation uses status instead of a hard delete.
+      additionalProperties: false
+      properties:
+        full_name:
+          type: string
+          minLength: 1
+        email:
+          type: [string, 'null']
+          format: email
+        phone:
+          type: [string, 'null']
+        department_id:
+          type: [string, 'null']
+          format: uuid
+        position_id:
+          type: [string, 'null']
+          format: uuid
+        work_location_id:
+          type: [string, 'null']
+          format: uuid
+        manager_id:
+          type: [string, 'null']
+          format: uuid
+        status:
+          $ref: '#/components/schemas/EmployeeStatus'
+
+    EmployeeList:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Employee'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    EmergencyContact:
+      type: object
+      required: [id, employee_id, name, phone]
+      properties:
+        id:
+          type: string
+          format: uuid
+        employee_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        relationship:
+          type: [string, 'null']
+        phone:
+          type: string
+        is_primary:
+          type: boolean
+
+    EmergencyContactInput:
+      type: object
+      additionalProperties: false
+      required: [name, phone]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        relationship:
+          type: string
+        phone:
+          type: string
+          minLength: 1
+        is_primary:
+          type: boolean
+          default: false
+
+    Department:
+      type: object
+      required: [id, name, is_active]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        is_active:
+          type: boolean
+
+    DepartmentInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        is_active:
+          type: boolean
+          default: true
+
+    DepartmentList:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Department'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    Position:
+      type: object
+      required: [id, name, is_active]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        is_active:
+          type: boolean
+
+    PositionInput:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        is_active:
+          type: boolean
+          default: true
+
+    PositionList:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Position'
+        pagination:
+          $ref: '#/components/schemas/Pagination'
+
+    WorkLocation:
+      type: object
+      required: [id, name, latitude, longitude, radius_m, timezone, is_active]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        latitude:
+          type: number
+        longitude:
+          type: number
+        radius_m:
+          type: integer
+          description: Configurable geofence radius (demo 100 m).
+        timezone:
+          type: string
+          description: IANA timezone (e.g. Asia/Makassar).
+        work_start_time:
+          type: [string, 'null']
+          description: Per-location override; null means tenant default.
+        work_end_time:
+          type: [string, 'null']
+        is_active:
+          type: boolean
+
+    WorkLocationInput:
+      type: object
+      additionalProperties: false
+      required: [name, latitude, longitude, radius_m, timezone]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        radius_m:
+          type: integer
+          minimum: 1
+        timezone:
+          type: string
+        work_start_time:
+          type: [string, 'null']
+        work_end_time:
+          type: [string, 'null']
+        is_active:
+          type: boolean
+          default: true
+
+    WorkLocationList:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkLocation'
+        pagination:
+          $ref: '#/components/schemas/Pagination'

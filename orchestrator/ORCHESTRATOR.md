@@ -15,7 +15,7 @@ At every fresh session/task start: read root `AGENTS.md`, this protocol, `docs/0
 3. BA creates/updates BRD, SRS, user stories, acceptance criteria.
 4. SA creates/updates architecture, database, API, security design, ADRs.
 5. Founder approves decisions requiring approval.
-6. FE/BE implement against approved contracts; parallelize only after contracts stabilize.
+6. FE/BE/mobile-engineer implement against approved contracts; parallelize only after contracts stabilize.
 7. QA tests and reports evidence.
 8. Reviewer performs independent read-only review.
 9. Orchestrator reconciles findings, updates docs/index, consolidates memory, writes handoff, and reports.
@@ -37,7 +37,7 @@ At every fresh session/task start: read root `AGENTS.md`, this protocol, `docs/0
 Every subagent prompt includes task ID/objective, scope/exclusions, source docs/headings, relevant memory paths, implementation paths, templates, approved constraints, allowed files, acceptance criteria, and instruction to report assumptions/conflicts/blockers/evidence/proposed memory updates. Never assume child sessions inherit parent chat context.
 
 ## 7. Parallel work
-Parallel FE/BE work is allowed only after API schemas/error semantics, business rules, data ownership, and integration boundaries are stable and both agents receive the same contract version and relevant memory context. Avoid concurrent edits to the same file. Specialists propose shared-memory changes; orchestrator consolidates.
+Parallel FE/BE/mobile work is allowed only after API schemas/error semantics, business rules, data ownership, and integration boundaries are stable and both agents receive the same contract version and relevant memory context. Avoid concurrent edits to the same file. Specialists propose shared-memory changes; orchestrator consolidates.
 
 ## 8. Decision gates
 Stop and ask founder when scope expands, sources conflict, behavior is undefined, migration may transform/lose data, security/privacy trade-offs arise, or stack/cost/architecture changes.

@@ -9,12 +9,16 @@ tags: [active-work, memory]
 
 # Active Work
 
-> Initial baseline: no application task has been verified as active from this package alone. Replace after repository inspection.
-
 ## Active tasks
 | Task ID | Objective | Status | Owner | Blocker | Next action | Source |
 |---|---|---|---|---|---|---|
-| TODO | Repository baseline audit | READY | orchestrator | Application repository not inspected | Inspect Git status, app folders, migrations, tests; reconcile [[CURRENT-STATE]] | [[TEMPLATE-TASK]] |
+| TASK-INIT-001 | Initialization documentation (Phase A–F) | REVIEW | orchestrator | Review findings and founder contract approval pending | Reconcile findings; resolve founder decisions; update handoff | [[DECISION-REGISTER]] |
+
+Independent review completed 2026-12-17: 0 Critical, 2 High, 17 Medium, 11 Low.
+
+## Notes
+- No development task is active. Application scaffolding requires explicit founder approval.
+- Technical documents are `draft`/`proposed` until reviewed and approved.
 
 ## Rules
 - Keep only active or immediately actionable tasks here.

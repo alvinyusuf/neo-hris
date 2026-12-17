@@ -41,6 +41,7 @@ Use the specialist subagents in `.opencode/agents/`:
 - `ba`: business process, BRD, SRS, user stories, acceptance criteria.
 - `sa`: architecture, data model, API contracts, ADRs, security design.
 - `fe`: web frontend implementation.
+- `mobile-engineer`: Flutter/Dart mobile ESS implementation.
 - `be`: backend implementation.
 - `qa`: test design and execution evidence.
 - `reviewer`: independent read-only review.

@@ -189,5 +189,21 @@
     }
   },
   "active": "3724677db88803e8",
-  "lastOpenFiles": []
+  "lastOpenFiles": [
+    "docs/03-architecture/openapi.yaml",
+    "docs/03-architecture/ADR/ADR-003-api-contract-conventions.md",
+    "docs/03-architecture/ADR/ADR-002-tenant-isolation.md",
+    "docs/03-architecture/ADR/ADR-001-authentication-and-session.md",
+    "docs/03-architecture/ADR",
+    "docs/03-architecture/TENANT-ISOLATION-ARCHITECTURE.md",
+    "docs/03-architecture/AUTHENTICATION-ARCHITECTURE.md",
+    "docs/03-architecture/BACKEND-ARCHITECTURE.md",
+    "docs/03-architecture/MOBILE-ARCHITECTURE.md",
+    "docs/03-architecture/FRONTEND-ARCHITECTURE.md",
+    "docs/02-business/PERMISSION-MATRIX.md",
+    "docs/02-business/SRS/SRS-LEAVE.md",
+    "docs/02-business/SRS/SRS-ATTENDANCE.md",
+    "docs/02-business/SRS",
+    "docs/99-templates/TEMPLATE-PERMISSION-MATRIX.md"
+  ]
 }

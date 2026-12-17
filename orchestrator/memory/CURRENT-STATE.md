@@ -9,25 +9,33 @@ tags: [project-state, memory]
 
 # Current Project State
 
-> Initial baseline only. This package-generation task did not inspect the application repository. Reconcile this file after installation before relying on it.
+> Verified by direct repository inspection on 2026-12-17 (initialization session). Independent review is still pending; treat non-reviewed documents as draft/proposed rather than contracts.
+
+## Repository baseline (verified)
+- Git branch `main`, commit `0f52ebd initial commit`; working tree clean at session start.
+- No application source: no `apps/`, `packages/`, `prisma/`, `package.json`, lockfile, Dockerfile, or test runner.
+- Stack (NestJS, Next.js, Flutter, PostgreSQL, Prisma, modular monolith) is documented but not scaffolded.
+- Agent definitions: orchestrator, pm, ba, sa, fe, be, qa, reviewer, and mobile-engineer.
 
 ## Documentation baseline
-- [x] Multi-agent OpenCode definitions included in `.opencode/agents/`.
-- [x] Root operating rules and orchestrator protocol included.
-- [x] Product knowledge and MVP demo docs included under `docs/01-product/`.
-- [x] Business, architecture, quality, and documentation templates included.
-- [x] Persistent memory lifecycle and continuity files included.
-- [ ] Actual application source structure verified.
-- [ ] Implementation status verified against the MVP.
-- [ ] Migrations, seed data, build, and test status verified.
+- [x] Product knowledge and MVP boundary approved with Annex A (`HRIS-MVP-demo.md`).
+- [x] Attendance/Leave BRDs updated; SRS Attendance/Leave authored (proposed).
+- [x] Permission matrix authored (proposed).
+- [x] Architecture: system, authentication, tenant isolation, database/ERD, API contract, OpenAPI 3.1, security, frontend, backend, mobile.
+- [x] ADR-001, ADR-002, ADR-003.
+- [x] Test strategy updated.
+- [x] Decision register records D-004 to D-016 as founder-approved.
+- [x] Independent reviewer validation complete (findings open: 2 High, 17 Medium, 11 Low).
+- [ ] Founder approval of technical contracts.
 
 ## Implementation snapshot
-Unknown until a fresh session inspects the actual repository, Git status, application folders, migrations, and test commands. Do not infer implementation completion from documentation.
+No application implementation exists. Attendance, leave, authentication, tenant isolation, and mobile capabilities are documented only. Do not infer completion from documentation.
 
-## Initial documentation gaps
-- Attendance and Leave BRDs are proposed; confirm business rules before treating them as implementation contracts.
-- Detailed SRS documents are planned/TODO until authored and approved.
-- Final ERD and detailed API specifications must be reconciled with approved requirements.
+## Remaining documentation gaps
+- Independent review findings not yet fully reconciled (see [[KNOWN-ISSUES]]).
+- Open questions remain in the SRS and architecture documents (see [[KNOWN-ISSUES]]).
+- Authentication parameters (token TTLs, login tenant resolution, password policy, CSRF) are still open.
+- The OpenAPI contract may change after review.
 
 ## Update policy
 Record inspection date, branch/commit, verified capabilities with evidence, incomplete work, and explicit unknowns.

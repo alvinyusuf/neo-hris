@@ -19,12 +19,20 @@ tags: [project-context, memory]
 - Backend: NestJS; web: Next.js; mobile: Flutter.
 - Database: PostgreSQL; ORM: Prisma; architecture: modular monolith.
 - API contract direction: OpenAPI.
-- These are current documented assumptions; changes require founder approval. See [[SYSTEM-ARCHITECTURE]] and [[DECISION-REGISTER]].
+- These are current documented assumptions. D-002 (modular monolith) and D-003 (stack) remain `proposed` in [[DECISION-REGISTER]] until the founder confirms them; changes require founder approval. See [[SYSTEM-ARCHITECTURE]].
 
 ## Product constraints
 - MVP demo covers employee creation, mobile GPS attendance, HR attendance view, leave request, manager approval, employee status/decision, and HR dashboard summary.
 - Payroll and broader HR Administration are outside current MVP unless explicitly approved.
 - Indonesian HR compliance is relevant to longer-term product vision; do not expand MVP scope without approval.
+
+## Approved initialization constraints (2026-12-17)
+- MVP boundary is approved with Annex A; no scope expansion without founder approval.
+- MVP roles: Company Admin, HR Admin, Manager, Employee; Super Admin deferred.
+- Attendance/leave demo values are configurable demo configuration, not legal policy.
+- Documentation language: Bahasa Indonesia for product/business, English for engineering.
+- Flutter ESS is owned by `mobile-engineer`; Next.js web by `fe`.
+- Decision IDs and details: [[DECISION-REGISTER]].
 
 ## Working principles
 - Build against approved requirements/contracts, not assumptions.
