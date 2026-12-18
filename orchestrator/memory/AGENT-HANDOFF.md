@@ -11,39 +11,37 @@ tags: [handoff, memory]
 
 ## Session summary
 - **Date:** 2026-12-17
-- **Task:** Initialization documentation, Phases A–F, from founder-approved decisions.
-- **Status:** Documentation authored, memory reconciled, and independent review completed. Reconciliation of review findings and founder approval remain.
+- **Task:** Decision closure and documentation reconciliation after founder approval of FD-01 to FD-08.
+- **Status:** Decisions registered and documents reconciled. Final independent re-review completed: **0 Critical, 0 High, 6 Medium, 10 Low**; development readiness **PARTIALLY READY**.
 
 ## Repository state
-- Branch/commit: `main` / `0f52ebd initial commit`; working tree clean at session start. Verified by the orchestrator with `git status` and `git log`; the reviewer session had no Git tool, so it could not re-verify.
-- Tests/build: not applicable; no application or test runner exists.
+- Branch/commit: `main` / `0f52ebd initial commit`; working tree clean at session start (verified by orchestrator via `git status` and `git log`).
+- Tests/build: not applicable; no application or test runner exists. No test has been executed.
 
 ## Changes
-- `DECISION-REGISTER`: D-004 to D-016 approved; deferred items, demo assumptions, and limitations recorded.
-- Agent: `mobile-engineer` definition added; orchestrator routing, permission, and description updated; `AGENTS.md` and `ORCHESTRATOR.md` kept consistent.
-- Product: `HRIS-MVP-demo` approved with Annex A.
-- Business: `BRD-ATTENDANCE`/`BRD-LEAVE` updated; `SRS-ATTENDANCE`/`SRS-LEAVE` and `PERMISSION-MATRIX` authored (proposed).
-- Architecture: system, authentication, tenant isolation, database/ERD, API contract, `openapi.yaml`, security, frontend, backend, mobile; ADR-001 to ADR-003; test strategy updated.
-- `INDEX` and persistent memory reconciled, with post-review corrections.
+- `DECISION-REGISTER`: D-017 to D-024 registered; D-002/D-003 confirmed via D-020/D-021; history preserved.
+- Product: MVP Annex A.5 and dependency clarification (v1.1); scope unchanged.
+- Business: both BRDs, both SRS, and the permission matrix reconciled.
+- Architecture: auth, tenant isolation, security, database/ERD, API contract, `openapi.yaml`, system architecture, ADR-001 to ADR-003.
+- Engineering: backend, frontend, and mobile architecture documents aligned to the same contract conventions.
+- Quality: test strategy now contains 106 designed MVP scenarios and traces all SRS FR/AC/BRULE with zero orphans.
 
-## Review outcome (2026-12-17)
-- Independent review: **0 Critical, 2 High, 17 Medium, 11 Low**.
-- Safe corrections applied: stale SRS availability claim in the MVP annex; stack proposal labeling in project context; orchestrator description; active-work/handoff accuracy; review findings indexed in known issues.
-- Unresolved High: KI-006 (plaintext temporary password in OpenAPI) and KI-007 (leave rejection vs pending balance).
-- Remaining Medium/Low findings require the owning agents and/or founder decisions; they are tracked in [[KNOWN-ISSUES]] and the completion report.
+## Evidence and limitations
+- `openapi.yaml` parses (SA report: 32 paths, 51 schemas, 46 operations, no duplicate operationId). No OpenAPI linter was run.
+- No test was executed; all 106 QA scenarios are `not-run`.
+- Final independent review: 0 Critical, 0 High, 6 Medium, 10 Low. It confirmed decision traceability, tenant isolation, reset behavior, leave balance, attendance rules, database integrity, agent ownership, and scope discipline; it flagged remaining documentation inconsistencies.
+- Production location retention and Indonesian HR/privacy rules still require legal verification.
 
 ## Blockers / open
-- Review findings are not fully reconciled.
-- Founder approval of technical contracts is pending.
-- Auth parameters and attendance/leave open questions remain (see [[KNOWN-ISSUES]]).
-- No application scaffold exists; development has not started.
+- Six Medium and ten Low documentation findings remain; owners are SA (BACKEND/FRONTEND/MOBILE/contracts), BA/SA (work-location field permissions), and orchestrator (plan wording).
+- Founder approval of the technical documentation set is pending.
+- Remaining open questions: token TTLs, cookie/CSRF, rate-limit thresholds, inactive-account response, approved-cancellation effective date, several attendance/leave OQs (see [[KNOWN-ISSUES]]).
 
 ## Exact next actions
-1. Founder decides the remaining contract questions (password delivery, login tenant resolution, confirmation of D-002/D-003).
-2. Owning agents reconcile the High/Medium findings.
-3. Re-run the reviewer on the changed documents.
-4. Update [[CURRENT-STATE]] and this handoff, then request founder approval.
-5. Only after approval: scaffold the monorepo and start SYS/ORG/EMP.
+1. Reconcile the remaining Medium/Low findings with their owning agents.
+2. Re-run the reviewer only on the changed documents.
+3. Update this handoff and request founder approval of the technical documentation set.
+4. Only after approval: scaffold the monorepo and start SYS/ORG/EMP.
 
 ## Proposed memory updates from specialists
-- PM, BA, SA, BE, FE, and mobile-engineer reports proposed index registration and open-item tracking. The orchestrator applied only the verified parts; no specialist recommendation is treated as an approved decision.
+- SA, BA, BE, FE, mobile-engineer, PM, and QA proposed status updates. The orchestrator recorded only reconciled facts and kept unresolved items marked as in review or open.

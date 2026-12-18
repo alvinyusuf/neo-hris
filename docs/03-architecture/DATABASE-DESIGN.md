@@ -10,12 +10,12 @@ tags: [hris, database, prisma, postgresql]
 
 # Database Design
 
-> **Status: proposed.** This document translates founder-approved decisions (D-004 … D-016) and the proposed BRD/SRS into a technical data design. It is not an approved implementation contract and no Prisma schema exists yet. Items marked **Open** are not decided and must not be invented by implementers.
+> **Status: proposed.** This document translates founder-approved decisions (D-004 … D-024) and the proposed BRD/SRS into a technical data design. It is not an approved implementation contract and no Prisma schema exists yet. Items marked **Open** are not decided and must not be invented by implementers.
 
 ## 1. Scope and source requirements
 
 - MVP data model for the modular monolith (`SYS`, `ORG`, `EMP`, `ATT`, `LEV`, `RPT`) described in [[SYSTEM-ARCHITECTURE]].
-- Sources: [[HRIS-MVP-demo]] §3/§6, [[BRD-ATTENDANCE]], [[BRD-LEAVE]], [[SRS-ATTENDANCE]], [[SRS-LEAVE]], [[PERMISSION-MATRIX]], and the founder decisions D-006, D-007, D-008, D-009, D-014, D-015 in [[DECISION-REGISTER]].
+- Sources: [[HRIS-MVP-demo]] §3/§6, [[BRD-ATTENDANCE]], [[BRD-LEAVE]], [[SRS-ATTENDANCE]], [[SRS-LEAVE]], [[PERMISSION-MATRIX]], and the founder decisions D-006, D-007, D-008, D-009, D-014, D-015, D-017–D-024 in [[DECISION-REGISTER]].
 - Database: PostgreSQL. ORM: Prisma. No schema files are produced by this task.
 
 ### 1.1 Conventions
@@ -108,20 +108,21 @@ Cardinality/optionality notes:
 | default_timezone | text | No | 'Asia/Jakarta' | IANA zone used when a location has none (**Open** fallback rule, OQ-ATT-05). |
 | default_work_start_time | time | No | '08:00' | Tenant default schedule start (D-006). Demo value, configurable. |
 | default_work_end_time | time | No | '17:00' | Tenant default schedule end. |
-| late_grace_minutes | integer | No | 15 | D-006 demo value; configurable, not hardcoded. |
-| gps_accuracy_threshold_m | numeric(6,2) | No | 50 | D-006 quality gate; must not expand radius. |
+| default_working_days | smallint[] | No | '{1,2,3,4,5}' | ISO weekday numbers (Mon=1). Default working days; a work location may override. |
+| default_late_grace_minutes | integer | No | 15 | Tenant default grace period (D-006); the effective value is owned by `work_locations`. Configurable, not hardcoded. |
+| default_gps_accuracy_threshold_m | numeric(6,2) | No | 50 | Tenant default accuracy quality gate; the effective value is owned by `work_locations`. Must not expand the radius. |
 | annual_leave_entitlement_days | numeric(5,1) | No | 12 | D-007 demo default for annual grant; configurable. |
 | status | tenant_status | No | 'ACTIVE' | `ACTIVE`, `SUSPENDED`. |
 | created_at / updated_at | timestamptz | No | now() | |
 
-Note: policy values live in the database so they are configurable (BRULE-ATT-011, BRULE-LEV-014). Exact column placement (tenant vs a dedicated settings table) is an implementation detail; a future `settings` table is **Open**.
+Note: policy values live in the database so they are configurable (BRULE-ATT-011, BRULE-LEV-014). Tenant-level values are **defaults**; `work_locations` holds the effective GPS, accuracy, grace, schedule, working-day, and timezone values used by attendance. A future dedicated `settings` table is **Open**.
 
 ### 4.2 `users`
 
 | Column | Type | Nullable | Default | Notes |
 |---|---|---|---|---|
-| employee_id | uuid | Yes | — | Optional link to an employee (composite FK). |
-| email | citext | No | — | Login identity. Unique per tenant: `(tenant_id, email)`. Global-vs-tenant email uniqueness for login resolution is **Open** and owned by [[AUTHENTICATION-ARCHITECTURE]]. |
+| employee_id | uuid | Yes | — | Optional link to an employee (composite FK). At most one account per employee via partial unique `(tenant_id, employee_id) WHERE employee_id IS NOT NULL` (§6.1). |
+| email | citext | No | — | Login identity. Unique per tenant: `(tenant_id, email)`. Login resolves the tenant from the email plus an optional `company_code` (D-019); global uniqueness is not required. |
 | password_hash | text | No | — | Argon2id (D-008). Never logged. |
 | must_change_password | boolean | No | false | Set true after admin reset (D-014). |
 | role | user_role | No | 'EMPLOYEE' | MVP fixed role: `COMPANY_ADMIN`, `HR_ADMIN`, `MANAGER`, `EMPLOYEE`. Permission checks map role → permissions in application code (D-005); normalization to role/permission tables is **Open** (owned by auth design). |
@@ -183,14 +184,19 @@ Note: policy values live in the database so they are configurable (BRULE-ATT-011
 | name | text | No | — | Unique per tenant: `(tenant_id, name)`. |
 | latitude | numeric(9,6) | No | — | Geofence centre. |
 | longitude | numeric(9,6) | No | — | Geofence centre. |
-| radius_m | integer | No | — | Geofence radius in metres (demo: 100). Configurable; no hardcoding (D-006). Boundary inclusivity is **Open** (OQ-ATT-03). |
+| gps_radius_m | integer | No | — | Geofence radius in metres (demo: 100). Configurable; no hardcoding (D-006). Boundary inclusivity is **Open** (OQ-ATT-03). |
+| gps_accuracy_threshold_m | numeric(6,2) | Yes | NULL | Accuracy quality gate (demo: 50). NULL = tenant default. It must **not** extend `gps_radius_m` (D-006). |
+| late_grace_minutes | integer | Yes | NULL | Lateness grace period (demo: 15). NULL = tenant default (D-006). |
 | timezone | text | No | — | IANA zone (e.g. `Asia/Makassar` = WITA). Required by D-006. |
 | work_start_time | time | Yes | NULL | Per-location schedule override; NULL = tenant default. |
 | work_end_time | time | Yes | NULL | Per-location schedule override. |
+| working_days | smallint[] | Yes | NULL | ISO weekday numbers that are working days; NULL = tenant default. |
 | is_active | boolean | No | true | |
 | created_at / updated_at | timestamptz | No | now() | |
 
-`CHECK (latitude BETWEEN -90 AND 90)`, `CHECK (longitude BETWEEN -180 AND 180)`, `CHECK (radius_m > 0)`.
+`CHECK (latitude BETWEEN -90 AND 90)`, `CHECK (longitude BETWEEN -180 AND 180)`, `CHECK (gps_radius_m > 0)`, `CHECK (gps_accuracy_threshold_m IS NULL OR gps_accuracy_threshold_m > 0)`, `CHECK (late_grace_minutes IS NULL OR late_grace_minutes >= 0)`.
+
+`work_locations` owns the effective GPS radius, accuracy threshold, grace period, timezone, schedule, and working days used by attendance. Tenant values in §4.1 are defaults only; resolution order is work location → tenant default. The configuration API is `PATCH /work-locations/{id}`; permission is `attendance_config:manage` ([[PERMISSION-MATRIX]]).
 
 ### 4.8 `employees`
 
@@ -230,9 +236,9 @@ No `deleted_at`. Deactivation is via `status` (see §7).
 | type | attendance_event_type | No | — | `IN` or `OUT`. |
 | occurred_at | timestamptz | No | now() | Server UTC timestamp (OQ-ATT-07 open). |
 | source | attendance_source | No | 'GPS' | Adapter source; GPS is first (MVP brief §4). |
-| latitude | numeric(9,6) | Yes | — | Precise location = personal data. Never logged. |
-| longitude | numeric(9,6) | Yes | — | Personal data. |
-| accuracy_m | numeric(6,2) | Yes | — | GPS accuracy at capture. |
+| latitude | numeric(9,6) | Yes | — | Precise location = personal data. Never logged. Purged after the configured retention window (D-023, §9). |
+| longitude | numeric(9,6) | Yes | — | Personal data. Purged with latitude (D-023). |
+| accuracy_m | numeric(6,2) | Yes | — | GPS accuracy at capture. Purged with the coordinates (D-023). |
 | work_location_id | uuid | Yes | — | Location used for validation (composite FK). |
 | idempotency_key | text | No | — | Client-generated key, reused on retry. |
 | created_at | timestamptz | No | now() | No `updated_at`: rows are immutable. |
@@ -338,7 +344,8 @@ No `deleted_at`. Deactivation is via `status` (see §7).
 |---|---|---|
 | `tenants` | `UNIQUE (slug)` | Global tenant identifier. |
 | all tenant-owned tables | `UNIQUE (tenant_id, id)` | Composite-FK target for tenant consistency. |
-| `users` | `UNIQUE (tenant_id, email)` | Login identity within tenant (global uniqueness **Open**). |
+| `users` | `UNIQUE (tenant_id, email)` | Login identity within tenant; tenant resolved with optional `company_code` (D-019). |
+| `users` | `UNIQUE (tenant_id, employee_id) WHERE employee_id IS NOT NULL` | At most one account per employee (partial unique). |
 | `sessions` | `UNIQUE (refresh_token_hash)` | Prevent duplicate token material. |
 | `employees` | `UNIQUE (tenant_id, employee_number)` | Employee ID unique per company. |
 | `departments` | `UNIQUE (tenant_id, name)` | |
@@ -426,32 +433,44 @@ ALTER TABLE leave_requests
 ```
 
 - A request that overlaps any PENDING or APPROVED request for the same employee is rejected at the database level (defence in depth for BRULE-LEV-008), in addition to the service-level check that returns `LEV_OVERLAP`.
+- PENDING and APPROVED are exactly the reserving statuses (D-018).
 - REJECTED and CANCELLED requests do not reserve dates.
 - The service still performs the check to return a clean domain error; the constraint protects against races.
 
-### 8.4 Leave approval transaction and row locking
+### 8.4 Leave balance transaction and row locking
 
-Availability is `entitlement_days - used_days - pending_days`. PENDING requests hold `pending_days`, so available balance is correct between submit and approve (D-007).
+Available is `entitlement_days - used_days - pending_days` (D-007). The reservation model is approved as D-018: **PENDING and APPROVED requests reserve their dates**; REJECTED and CANCELLED reserve nothing. A PENDING request holds `pending_days`; approval moves the hold into `used_days`.
 
 **Submit (create PENDING):**
 
 1. `BEGIN`.
 2. Lock the balance row: `SELECT ... FROM leave_balances WHERE tenant_id = $1 AND employee_id = $2 AND leave_type_id = $3 AND leave_year = $4 FOR UPDATE`.
 3. Recompute available; if available < working days → rollback `LEV_INSUFFICIENT_BALANCE`.
-4. Insert `leave_requests` (PENDING), `pending_days += n`, insert ledger row (`component = PENDING`, `delta = +n`, idempotency key), write audit.
+4. Insert `leave_requests` (PENDING); `pending_days += n`; insert ledger row (`component = PENDING`, `delta = +n`, idempotency key `submit:{request_id}`); write audit.
 5. `COMMIT`.
 
-**Approve / reject / cancel:**
+**Approve / reject / cancel (PENDING):**
 
 1. `BEGIN`.
 2. `SELECT ... FROM leave_requests WHERE tenant_id = $1 AND id = $2 FOR UPDATE`; verify `status = PENDING` (`LEV_INVALID_STATE`), approver authorization, and not self-approval.
 3. `SELECT ... FROM leave_balances WHERE ... FOR UPDATE` (same row as submit).
-4. **Approve:** revalidate available; `pending_days -= n`, `used_days += n`; ledger rows; status APPROVED; audit. **Reject:** `pending_days -= n`; ledger; status REJECTED; audit. **Cancel (PENDING):** `pending_days -= n`; ledger; status CANCELLED; audit.
+4. Apply exactly one branch:
+   - **Approve:** revalidate the hold (`pending_days >= n`) and that available does not go negative; on failure roll back with `LEV_INSUFFICIENT_BALANCE` and leave the request PENDING (SRS-LEAVE EX-LEV-09). Otherwise `pending_days -= n`, `used_days += n`; ledger rows (`PENDING −n`, `USED +n`, key `approve:{request_id}`); status APPROVED; audit.
+   - **Reject:** `pending_days -= n`; ledger row (`PENDING −n`, key `reject:{request_id}`); status REJECTED; audit. `used_days` is unchanged.
+   - **Cancel (PENDING, self):** `pending_days -= n`; ledger row (`PENDING −n`, key `cancel:{request_id}`); status CANCELLED; audit. `used_days` is unchanged.
 5. `COMMIT`.
 
-**Cancel (APPROVED, HR/Admin):** lock request and balance, set CANCELLED, write audit. Whether `used_days` is restored is **Open** (OQ-LEV-02); do not implement a reversal until decided.
+**Cancel (APPROVED, HR/Company Admin, D-024):**
 
-**Lock ordering rule:** always lock `leave_requests` first, then `leave_balances`, to avoid deadlocks. Approval decisions are idempotent: a repeated decision on a non-PENDING request returns `LEV_INVALID_STATE` without a second deduction, and the ledger `idempotency_key = approve:{request_id}` prevents double application if retried.
+1. `BEGIN`.
+2. Lock the request `FOR UPDATE`; require `status = APPROVED` and `leave_request:cancel:admin`.
+3. Determine the unused portion of the approved leave as of the cancellation date (leave policy, [[SRS-LEAVE]]). Only the unused portion is returned; consumed days are not automatically refunded.
+4. `used_days -= returned`; ledger row (`component = USED`, `delta = -returned`, key `cancel-approved:{request_id}`); status CANCELLED; audit with actor, timestamp, reason, and adjustment details.
+5. `COMMIT`.
+
+**Exactly-once guarantee:** `leave_balance_transactions` has `UNIQUE (tenant_id, idempotency_key)`. Every balance mutation writes a ledger row with a deterministic key; a retry finds the existing key and does not reapply the change. Balance changes and the request status change commit together or not at all.
+
+**Lock ordering rule:** always lock `leave_requests` first, then `leave_balances`, to avoid deadlocks. A repeated decision on a non-PENDING request returns `LEV_INVALID_STATE` without a second deduction.
 
 ## 9. Audit/history strategy
 
@@ -460,7 +479,7 @@ Availability is `entitlement_days - used_days - pending_days`. PENDING requests 
 - **`leave_balance_transactions`**: append-only ledger. The balance row is a materialized total that must be reconcilable from the ledger.
 - **`leave_requests`**: status transitions audited; final states `REJECTED`/`CANCELLED` are terminal (SRS-LEAVE §9.1).
 - **Employees/users/tenants**: soft state only; no hard delete.
-- **Retention** of location data and audit logs is **Open** (OQ-ATT-01).
+- **Location retention (D-023):** precise coordinates, accuracy, and computed distance on `attendance_events` are purged after a configurable window (demo default 90 days) by a scheduled purge job. Non-location attendance facts (`attendance_days`, event type, timestamps, late flags) are retained as business records. The purge job must be idempotent, audited (counts only), and must not touch leave or audit records. Audit-log retention remains **Open**.
 
 ## 10. Migration and backfill plan
 
@@ -474,19 +493,19 @@ Availability is `entitlement_days - used_days - pending_days`. PENDING requests 
 
 | ID | Question | Status |
 |---|---|---|
-| OQ-ATT-01 | Location-data retention and deletion | Open |
+| OQ-ATT-01 | Location-data retention and deletion | Resolved: D-023 (90-day configurable purge; attendance facts retained) |
 | OQ-ATT-03 | Radius boundary inclusive vs exclusive | Open |
 | OQ-ATT-04 | Whether repeated events are all stored and whether clock-out without clock-in is accepted | Open |
 | OQ-ATT-05 | Timezone when a location has none or the employee moves mid-day | Open |
 | OQ-ATT-06 | Mock-GPS detection in MVP | Open |
 | OQ-ATT-07 | Server clock vs device clock as event time | Open (server proposed) |
-| OQ-LEV-02 | Balance restoration when an APPROVED request is cancelled | Open |
+| OQ-LEV-02 | Balance restoration when an APPROVED request is cancelled | Resolved: D-024 (return only unused days, exactly once, ledger + audit) |
 | OQ-LEV-04 | Unpaid leave type that does not deduct balance | Open |
 | OQ-LEV-05 | Whether available balance may be negative | Open |
 | OQ-LEV-06 | Proration for employees joining mid-year | Open |
 | OQ-LEV-08 | National vs company holidays | Open |
 | DB-OQ-01 | UUID version (v4 vs v7) | Open |
-| DB-OQ-02 | Whether login email is globally unique | Open |
+| DB-OQ-02 | Whether login email is globally unique | Resolved: no; unique per tenant, login uses optional `company_code` (D-019) |
 | DB-OQ-03 | Employee status catalog beyond ACTIVE/INACTIVE | Open |
 | DB-OQ-04 | Whether `attendance_days` is recomputed per event or by job | Open |
 | DB-OQ-05 | Normalizing roles/permissions into tables | Open |

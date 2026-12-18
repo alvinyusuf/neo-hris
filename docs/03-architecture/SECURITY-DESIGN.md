@@ -10,7 +10,7 @@ tags: [hris, security, privacy]
 
 # Security and Privacy Design
 
-> **Decision status:** Controls below marked **approved** come from founder decisions D-005, D-008, D-009, D-014, and D-015 ([[DECISION-REGISTER]]). Details marked *(open)* are not decided and are not implementation contracts. This document summarizes and links; it does not duplicate the detailed designs in [[AUTHENTICATION-ARCHITECTURE]] and [[TENANT-ISOLATION-ARCHITECTURE]].
+> **Decision status:** Controls below marked **approved** come from founder decisions D-005, D-008, D-009, D-014, D-015, D-017, D-019, D-022, D-023, and D-024 ([[DECISION-REGISTER]]). Details marked *(open)* are not decided and are not implementation contracts. This document summarizes and links; it does not duplicate the detailed designs in [[AUTHENTICATION-ARCHITECTURE]] and [[TENANT-ISOLATION-ARCHITECTURE]].
 
 ## 1. Data sensitivity
 
@@ -47,9 +47,11 @@ Summary of approved controls:
 - Web: refresh token in an `HttpOnly; Secure; SameSite` cookie; access token in memory (never `localStorage`).
 - Flutter: refresh token in platform secure storage; access token in memory.
 - Argon2id password hashing.
-- Admin-assisted reset issues a temporary password and forces a password change at next login (D-014).
+- Admin-assisted reset: the administrator supplies a temporary password; the server validates policy, stores only an Argon2id hash, revokes all sessions, sets `must_change_password`, returns `204` with no body, and never returns or logs the password (D-014, D-017).
+- Login resolves the tenant server-side from `email` plus an optional `company_code`; ambiguous matches return the generic credential error (D-019).
+- Password policy: minimum 12 characters, passphrases allowed, no mandatory composition, rate limiting, no forced periodic expiry (D-022).
 
-Open: token lifetimes, signing algorithm/key management, login tenant resolution, password policy, Argon2id cost, CSRF mechanism, refresh concurrency, temporary-password delivery, lockout thresholds ([[AUTHENTICATION-ARCHITECTURE]] §2.3).
+Open: token lifetimes, signing algorithm/key management, Argon2id cost, CSRF mechanism, refresh concurrency, lockout thresholds ([[AUTHENTICATION-ARCHITECTURE]] §2.3).
 
 ## 4. Authorization
 
@@ -77,7 +79,7 @@ Summary of approved controls:
 - Negative integration tests with two tenants are mandatory.
 - Self-hosted single-tenant deployments use the same schema and enforcement, with no bypass flag.
 
-Open: RLS timeline, per-tenant uniqueness, cross-tenant error semantics, raw SQL allowlist, exempt tables, background-job context ([[TENANT-ISOLATION-ARCHITECTURE]] §2.3).
+Open: RLS timeline, per-tenant uniqueness, raw SQL allowlist, exempt tables, background-job context ([[TENANT-ISOLATION-ARCHITECTURE]] §2.3). Cross-tenant error semantics are resolved: `400 TENANT_CONTEXT_FORBIDDEN` for a supplied tenant field, `404` for a cross-tenant resource.
 
 ## 6. Transport, cookies, and browser security
 
@@ -92,8 +94,8 @@ Open: RLS timeline, per-tenant uniqueness, cross-tenant error semantics, raw SQL
 
 - Argon2id for passwords and temporary passwords (D-008).
 - Credential errors are generic to reduce account enumeration; perform a dummy hash for unknown users.
-- Password policy (length, complexity, expiry, lockout) is **open** ([[HRIS-MVP-demo]] Annex A.5; AUTH-OQ-04).
-- Temporary passwords are single-use in effect via forced change and session revocation.
+- Password policy (D-022): minimum 12 characters, passphrases allowed, no mandatory composition rules, rate limiting, no forced periodic expiry. Lockout/rate-limit thresholds remain open.
+- Temporary passwords are single-use in effect via forced change and session revocation; they are supplied by the administrator, hashed with Argon2id, and never returned or logged (D-017).
 - Secrets (JWT keys, database credentials) come from environment/secret storage, never the repository.
 
 ## 8. Audit and monitoring
@@ -106,28 +108,28 @@ Open: retention period, alert thresholds, whether cross-tenant denials are audit
 
 - Precise location is not logged by the application; it is stored only as required attendance data ([[SRS-ATTENDANCE]] §10).
 - Access to attendance and leave reasons is scoped by role and object ownership.
-- Personal data retention/deletion/export is **open**; see also OQ-ATT-01 (location retention) and OQ-LEV-02.
+- **Location retention (D-023):** precise coordinates, accuracy, and computed distance are retained for a configurable window (demo default 90 days) and removed by a scheduled purge job. Non-location attendance facts (event type, timestamps, daily summary, late flags) are retained as business records. The 90-day value is demo configuration, not a claim of universal legal compliance; production retention requires legal/regulatory verification.
+- **Leave balance audit (D-024):** cancelling approved leave records the actor, timestamp, reason, and the exact ledger adjustment; consumed leave is not silently refunded.
+- Personal-data export and broader deletion workflows remain **open**; see OQ-LEV-02 for the cancelled-leave edge cases.
 - No production personal data in demo/test/screenshots.
 
 ## 10. Open security items
 
 | Item | Source |
 |---|---|
-| Password policy, lockout, rate limits | AUTH-OQ-04 |
+| Rate-limit and lockout thresholds | AUTH-OQ-04 (control decided by D-022; thresholds open) |
 | Token lifetimes, signing keys, Argon2id cost | AUTH-OQ-02/03/05 |
 | CSRF mechanism and cookie policy | AUTH-OQ-07 |
-| Login tenant resolution | AUTH-OQ-01 |
-| Temporary-password delivery | AUTH-OQ-09 |
 | Concurrent refresh behavior | AUTH-OQ-10 |
-| Location data retention | OQ-ATT-01 |
 | RLS adoption | TEN-OQ-06 |
-| Cross-tenant error semantics | TEN-OQ-03 |
 | Audit retention and access | [[PERMISSION-MATRIX]] §9 |
 | CSP adoption | This document §6 |
 
+Resolved and no longer open: password policy (D-022), login tenant resolution (D-019), temporary-password delivery (D-017), location data retention (D-023), cross-tenant error semantics (TEN-OQ-03).
+
 ## 11. Compliance caution
 
-Do not claim legal or regulatory compliance based only on these controls. Payroll, tax, employment, and privacy obligations must be validated against current rules and qualified advice before commercial deployment.
+Do not claim legal or regulatory compliance based only on these controls. Payroll, tax, employment, and privacy obligations must be validated against current rules and qualified advice before commercial deployment. The 90-day location retention is demo configuration and is not claimed to satisfy any jurisdiction's requirements.
 
 ## Related documents
 
@@ -151,3 +153,4 @@ Do not claim legal or regulatory compliance based only on these controls. Payrol
 |---|---|---|
 | 2026-12-15 | Initial security and privacy baseline. | SA |
 | 2026-12-17 | Linked and summarized the approved authentication/session and tenant-isolation controls (D-005, D-008, D-009, D-014, D-015); added ADR links; kept open items open. | SA |
+| 2026-12-17 | Applied D-017 (admin-supplied temporary password, never returned), D-019 (login tenant resolution), D-022 (password policy), D-023 (location retention and purge), D-024 (approved-cancellation audit); removed resolved items from the open list. | SA |

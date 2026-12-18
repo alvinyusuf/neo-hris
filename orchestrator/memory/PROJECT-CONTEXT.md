@@ -19,7 +19,7 @@ tags: [project-context, memory]
 - Backend: NestJS; web: Next.js; mobile: Flutter.
 - Database: PostgreSQL; ORM: Prisma; architecture: modular monolith.
 - API contract direction: OpenAPI.
-- These are current documented assumptions. D-002 (modular monolith) and D-003 (stack) remain `proposed` in [[DECISION-REGISTER]] until the founder confirms them; changes require founder approval. See [[SYSTEM-ARCHITECTURE]].
+- These are current documented assumptions. D-002 (modular monolith) and D-003 (stack) were confirmed by the founder on 2026-12-17 via D-020/D-021; changes require founder approval. See [[SYSTEM-ARCHITECTURE]] and [[DECISION-REGISTER]].
 
 ## Product constraints
 - MVP demo covers employee creation, mobile GPS attendance, HR attendance view, leave request, manager approval, employee status/decision, and HR dashboard summary.

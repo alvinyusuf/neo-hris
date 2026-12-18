@@ -10,7 +10,7 @@ tags: [hris, architecture, modular-monolith]
 
 # System Architecture
 
-> **Status: proposed.** Reconciled with founder-approved decisions D-004 … D-016 and the proposed BRD/SRS. Not an approved implementation contract. Open items are marked.
+> **Status: proposed.** Reconciled with founder-approved decisions D-004 … D-024 and the proposed BRD/SRS. Not an approved implementation contract. Open items are marked.
 
 ## 1. Context
 
@@ -30,7 +30,7 @@ HRIS is a web + mobile application backed by a central API and PostgreSQL databa
 | Local runtime | Docker Compose + PostgreSQL | D-011 |
 | Hosted demo | VPS with HTTPS | D-011; cost deferred |
 
-D-002 (modular monolith) and D-003 (stack) remain listed as proposed in the decision register; this document assumes them as the working baseline and does not treat them as founder-approved.
+D-002 (modular monolith) and D-003 (stack) are **confirmed** by the founder (D-020 and D-021 respectively) and are the approved baseline for the MVP.
 
 ## 3. Architecture style
 
@@ -57,8 +57,8 @@ Allowed direction (a module may depend only on modules above it):
 ```
 RPT ─────────────► EMP, ATT, LEV (read contracts only)
 ESS ─────────────► EMP, ATT, LEV
-ATT ─────────────► ORG, EMP
-LEV ─────────────► EMP, ORG
+ATT ─────────────► EMP
+LEV ─────────────► EMP
 EMP ─────────────► ORG, SYS
 ORG ─────────────► SYS
 SYS ─────────────► (none)
@@ -67,7 +67,8 @@ SYS ─────────────► (none)
 Rules:
 
 - `SYS` is the kernel: identity, tenant resolution, authorization, audit. Every module depends on it.
-- `ORG` and `EMP` are core. `ATT` and `LEV` depend on employee/organization contracts, not their tables.
+- `ORG` and `EMP` are core. `ATT` and `LEV` depend on **EMP contracts only**; they never import ORG repositories or read ORG tables.
+- Attendance obtains work-location data (geofence radius, accuracy threshold, grace, timezone, schedule, working days) through an EMP service/read model. EMP owns that read model and is the only module that reads ORG's `work_locations` table.
 - `ESS` is a composition layer for the mobile experience, not a data owner.
 - `RPT` reads through module query contracts; it does not write business tables.
 - Cross-module interaction uses exported module services or explicit domain events, never direct SQL into another module's tables.
@@ -147,9 +148,10 @@ Single-tenant installation via Docker Compose with a license key. Not part of MV
 | Redis/BullMQ for notifications/jobs | Deferred until needed |
 | CI/CD pipeline and hosting provider | Open |
 | Backup/restore and monitoring | Open |
-| Location-data retention | Open (OQ-ATT-01) |
+| Location-data retention | Resolved (D-023): configurable 90-day demo retention with purge |
 | Refresh-token transport details | Open (auth design) |
-| Employee status catalog and login-email uniqueness | Open (see [[DATABASE-DESIGN]] §11) |
+| Employee status catalog | Open (see [[DATABASE-DESIGN]] §11) |
+| Login-email uniqueness | Resolved (D-019): unique per tenant; optional `company_code` |
 
 ## 11. Related documents
 

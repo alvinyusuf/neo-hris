@@ -12,7 +12,7 @@ tags: [hris, architecture, adr, api]
 
 ## Status
 
-Proposed. Technical decision by SA, pending reviewer/founder confirmation where it constrains web and mobile consumers.
+Proposed. Technical decision by SA, pending reviewer/founder confirmation where it constrains web and mobile consumers. The authentication error vocabulary has been consolidated into the single registry in [[API-CONTRACT]] §7.
 
 ## Context
 
@@ -49,7 +49,7 @@ The MVP is a modular monolith consumed by a Next.js web app and a Flutter mobile
 Adopt **Option A**:
 
 1. **Path versioning** `/api/v1`. Breaking changes require a new path version or an approved deprecation window. Additive changes are non-breaking.
-2. **Problem Details (RFC 9457)** for every error response, with extension members `code` (stable domain code), `trace_id`, and `errors[]` for field validation. No `{ success: false }` wrapper.
+2. **Problem Details (RFC 9457)** for every error response, with extension members `code` (stable domain code), `trace_id`, and `errors[]` for field validation. No `{ success: false }` wrapper. The error registry in [[API-CONTRACT]] §7 is the single source of code values; other documents reference it and do not redefine codes.
 3. **Cursor pagination** for collections: `limit`, `cursor`; response `{ data, pagination: { next_cursor, has_more } }`. Cursors are opaque and sorting is deterministic.
 4. **Generated OpenAPI with a drift gate**: `openapi.yaml` is generated from NestJS DTO/controller decorators, committed to `docs/03-architecture/`, and CI fails if the regenerated spec differs from the committed one. Flutter types are generated from the same spec.
 5. **Tenant is never client-supplied**: `tenant_id` in body/query/header is rejected with `TENANT_CONTEXT_FORBIDDEN` (D-009), rather than silently ignored, so tests are deterministic.

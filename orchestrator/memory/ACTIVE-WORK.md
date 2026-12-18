@@ -12,9 +12,9 @@ tags: [active-work, memory]
 ## Active tasks
 | Task ID | Objective | Status | Owner | Blocker | Next action | Source |
 |---|---|---|---|---|---|---|
-| TASK-INIT-001 | Initialization documentation (Phase A–F) | REVIEW | orchestrator | Review findings and founder contract approval pending | Reconcile findings; resolve founder decisions; update handoff | [[DECISION-REGISTER]] |
+| TASK-INIT-001 | Initialization documentation and decision reconciliation | REVIEW | orchestrator | Final independent re-review and founder technical approval pending | Run final reviewer; update handoff; request approval | [[DECISION-REGISTER]] |
 
-Independent review completed 2026-12-17: 0 Critical, 2 High, 17 Medium, 11 Low.
+Founder decisions FD-01–FD-08 registered 2026-12-17 (D-017–D-024). QA designed 106 MVP test scenarios, 0 traceability orphans, none executed.
 
 ## Notes
 - No development task is active. Application scaffolding requires explicit founder approval.

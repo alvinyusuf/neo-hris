@@ -3,7 +3,7 @@ id: HRIS-MVP-001
 type: mvp-scope
 status: approved
 owner: PM
-version: 1.0
+version: 1.1
 updated: 2026-12-17
 tags:
   - hris
@@ -57,6 +57,7 @@ Agar demo bisa diteruskan menjadi produk:
 - Absensi lewat `AttendanceProvider`, dengan GPS sebagai adapter pertama.
 - Cek hak akses di backend.
 - Pencatatan audit log di backend, walau belum ada tampilannya.
+- Ketergantungan modul dijaga: `ATT` mengambil data lokasi kerja melalui `EMP`, dan `EMP` bergantung pada `ORG` (lihat [[HRIS-basic-knowledge]] §5.1). Modul tidak membaca tabel modul lain secara langsung.
 
 Redis baru diperlukan saat ada notifikasi atau job terjadwal.
 
@@ -140,13 +141,20 @@ MVP memakai **4 peran tetap**: Company Admin, HR Admin, Manager, dan Employee. S
 
 Tanggung jawab tidak dicampur (D-010).
 
-### A.5 Masih terbuka
+### A.5 Rincian kebijakan: yang sudah diputuskan dan yang masih terbuka
 
-Item berikut belum diputuskan; jangan dianggap final:
+Keputusan berikut sudah disetujui founder dan tidak lagi terbuka (lihat [[DECISION-REGISTER]]):
+
+- **Reset password (D-014, D-017):** reset oleh admin memakai password sementara yang diberikan admin. Server memvalidasi kebijakan, menyimpan hanya hash Argon2id, mencabut semua sesi, menetapkan `must_change_password = true`, mengembalikan HTTP 204, dan tidak pernah mengembalikan atau mencatat plaintext password. Pengiriman lewat email ditunda.
+- **Kebijakan password (D-022):** minimum 12 karakter, passphrase didukung, tanpa aturan komposisi wajib, hashing Argon2id, rate limiting autentikasi, dan tanpa kedaluwarsa berkala paksa di MVP.
+- **Login (D-019):** company code + email + password. Company code opsional bila email unik pada satu tenant, dan wajib untuk klien hosted bila email cocok dengan beberapa tenant. Pesan error tidak mengungkap keberadaan tenant atau keanggotaan pengguna.
+- **Retensi data lokasi (D-023):** konfigurasi demo 90 hari, dapat dikonfigurasi, dengan strategi purge terdokumentasi; catatan bisnis absensi dipisahkan dari data lokasi presisi bila memungkinkan. Retensi produksi memerlukan verifikasi legal/regulasi; 90 hari bukan klaim kepatuhan universal.
+
+Item berikut tetap terbuka; jangan dianggap final:
 
 - Rincian profil perusahaan demo selain perkiraan ~50 karyawan (nama fiktif, departemen, struktur organisasi).
-- Durasi retensi data lokasi.
-- Rincian kebijakan password selain Argon2id (panjang minimum, kompleksitas, masa berlaku, lockout).
+- Parameter autentikasi yang belum diputuskan: masa berlaku token dan password sementara, detail cookie/CSRF, serta mekanisme lockout selain rate limiting.
+- Angka retensi data lokasi final untuk produksi (menunggu verifikasi legal/regulasi).
 
 ### A.6 Kontrak teknis
 
@@ -161,6 +169,7 @@ Kontrak teknis belum final dan belum boleh dianggap sebagai bukti implementasi:
 | Tanggal | Perubahan | Penulis |
 |---|---|---|
 | 2026-12-17 | Status MVP disetujui founder (D-004) dan ditambahkan Annex A berisi keputusan D-004 s.d. D-016, konfigurasi numerik demo, set 4 peran, kepemilikan implementasi, dan item terbuka. Scope dan alur demo tidak berubah. | PM |
+| 2026-12-17 | Annex A.5 diperbarui untuk keputusan yang sudah disetujui (D-017 reset password, D-019 login company code, D-022 kebijakan password, D-023 retensi lokasi); ketergantungan modul `ATT`→`EMP`→`ORG` dicatat; parameter yang benar-benar terbuka dipertahankan. Alur 7 langkah dan tabel scope tidak berubah. | PM |
 
 ---
 

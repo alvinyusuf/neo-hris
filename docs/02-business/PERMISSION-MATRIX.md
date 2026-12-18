@@ -10,9 +10,11 @@ tags: [hris, security, rbac, authorization]
 
 # Permission Matrix — MVP HRIS
 
+> Konvensi bahasa (D-013): judul bagian mengikuti template berbahasa Inggris; prosa, tabel, dan istilah bisnis ditulis dalam Bahasa Indonesia.
+
 ## 1. Purpose and scope
 
-Matriks ini memetakan peran MVP ke izin tingkat sumber daya dan aturan scoping tingkat objek untuk modul yang masuk MVP (kehadiran, cuti, karyawan/organisasi, dashboard, pengaturan). Arsitektur otorisasi berbasis izin (permission-based) mengikuti D-005 sehingga peran dapat berkembang tanpa mengubah pemeriksaan inti. Keputusan akses: D-005, D-009, D-015 ([[DECISION-REGISTER]]).
+Matriks ini memetakan peran MVP ke izin tingkat sumber daya dan aturan scoping tingkat objek untuk modul yang masuk MVP (kehadiran, cuti, karyawan/organisasi, dashboard, pengaturan). Arsitektur otorisasi berbasis izin (permission-based) mengikuti D-005 sehingga peran dapat berkembang tanpa mengubah pemeriksaan inti. Keputusan akses: D-005, D-009, D-015; autentikasi dan reset password: D-014, D-017, D-019, D-022 ([[DECISION-REGISTER]]).
 
 Matriks ini adalah kontrak bisnis; penamaan izin dan penegakan teknis dirinci bersama [[API-CONTRACT]] dan [[SECURITY-DESIGN]]. Perilaku fungsional: [[SRS-ATTENDANCE]], [[SRS-LEAVE]].
 
@@ -37,7 +39,8 @@ Konvensi penamaan: `<resource>:<action>[:<scope>]`. Penamaan final milik [[API-C
 | `attendance:clock` | attendance_event | create | Clock-in/out untuk diri sendiri |
 | `attendance:read:own` | attendance_event | read | Riwayat kehadiran sendiri |
 | `attendance:read:tenant` | attendance_event | read | Kehadiran seluruh tenant |
-| `attendance_config:manage` | work_location/schedule | update | Radius, akurasi, tenggang, jadwal, zona waktu |
+| `work_location:manage` | work_location | create/update | Data lokasi kerja: nama, titik koordinat, zona waktu IANA |
+| `attendance_config:manage` | attendance_policy | update | Kebijakan kehadiran: radius, ambang akurasi, tenggang, jadwal default/override |
 | `leave_request:create` | leave_request | create | Mengajukan cuti |
 | `leave_request:read:own` | leave_request | read | Pengajuan sendiri |
 | `leave_request:read:team` | leave_request | read | Pengajuan bawahan langsung |
@@ -50,8 +53,8 @@ Konvensi penamaan: `<resource>:<action>[:<scope>]`. Penamaan final milik [[API-C
 | `leave_type:manage` | leave_type | create/update | Jenis cuti |
 | `holiday:manage` | holiday | create/update/delete | Kalender hari libur |
 | `employee:manage` | employee | create/update | Data karyawan |
-| `user:manage` | user | create/update | Akun dan peran |
-| `company_settings:manage` | company | update | Pengaturan perusahaan |
+| `user:manage` | user | create/update/reset-password | Akun, peran, dan reset password admin-assisted |
+| `company_settings:manage` | company | update | Pengaturan perusahaan (profil, konfigurasi dasar) |
 | `dashboard:read:tenant` | dashboard | read | Ringkasan HR |
 | `audit_log:read` | audit_log | read | Melihat audit (tampilan belum ada di MVP) |
 
@@ -63,12 +66,13 @@ Legenda: ✓ = diizinkan; – = tidak diizinkan; Self = hanya objek milik sendir
 |---|---|---|---|---|---|
 | attendance_event | clock | – | – | Self | Self |
 | attendance_event | read | Tenant | Tenant | Self | Self |
-| work_location/schedule | manage | ✓ | – | – | – |
+| work_location | manage | ✓ | – | – | – |
+| attendance_policy | manage | ✓ | – | – | – |
 | leave_request | create | – | – | Self | Self |
 | leave_request | read | Tenant | Tenant | Team | Self |
 | leave_request | decide | – | Fallback | Team | – |
 | leave_request | cancel (PENDING) | – | – | Self | Self |
-| leave_request | cancel (APPROVED) | – | ✓ | – | – |
+| leave_request | cancel (APPROVED) | ✓ | ✓ | – | – |
 | leave_balance | read | Tenant | Tenant | Self | Self |
 | leave_type | manage | ✓ | ✓ | – | – |
 | holiday | manage | ✓ | ✓ | – | – |
@@ -82,6 +86,11 @@ Catatan:
 - HR Admin `decide` hanya sebagai **fallback** ketika karyawan tidak memiliki manager, dan tetap tunduk pada larangan self-approval.
 - Manager `read`/`decide` cuti hanya untuk bawahan langsung (D-015); kehadiran tim tidak termasuk MVP.
 - Tampilan audit log belum ada di MVP; izin disiapkan untuk masa depan.
+- **Reset password** (D-014, D-017) berada di bawah `user:manage`: admin menyuplai password sementara; server memvalidasi kebijakan, menyimpan hash Argon2id, mencabut semua sesi, menetapkan wajib ganti password, mengembalikan HTTP 204, dan tidak pernah mengembalikan atau mencatat plaintext. Pengiriman email ditunda.
+- **Kebijakan password** (D-022): minimal 12 karakter, passphrase didukung, tanpa aturan komposisi wajib, rate limiting, dan tanpa kedaluwarsa berkala di MVP.
+- **Login** (D-019): email + password + kode perusahaan opsional; kode perusahaan wajib bagi klien hosted bila email cocok ke banyak tenant; pesan error tidak mengungkap keberadaan atau keanggotaan tenant.
+- **Jenis cuti dan hari libur** (D-015): HR Admin mengelola secara operasional; Company Admin memiliki override administratif.
+- **Kebijakan kehadiran** (`attendance_policy`): radius, ambang akurasi, tenggang, jadwal default/override; `work_location` menyimpan nama, titik koordinat, dan zona IANA.
 
 ## 5. Object-level rules
 
@@ -92,7 +101,8 @@ Aturan tingkat objek tidak dapat ditegakkan oleh guard rute saja; wajib diperiks
 - **HR Admin:** seluruh tenant, tetapi tidak boleh memutus pengajuan miliknya sendiri (separasi tugas).
 - **Company Admin:** seluruh tenant untuk administrasi; bukan approver otomatis.
 - **Tenant:** selalu dari principal; `tenant_id` dari body/query/header klien tidak dipercaya (D-009).
-- **Status objek:** pembatalan APPROVED hanya oleh HR/Admin; keputusan hanya pada PENDING.
+- **Status objek:** pembatalan APPROVED hanya oleh HR Admin atau Company Admin berwenang (D-024); keputusan hanya pada PENDING.
+- **Reset password:** hanya melalui `user:manage`; server tidak pernah mengembalikan plaintext; sesi pengguna target dicabut dan wajib ganti password ditetapkan.
 
 ## 6. Tenant and separation-of-duties rules
 
@@ -100,6 +110,7 @@ Aturan tingkat objek tidak dapat ditegakkan oleh guard rute saja; wajib diperiks
 - **Tanpa self-approval:** approver ≠ pemohon untuk setiap peran, termasuk HR Admin fallback dan Manager.
 - **Satu tingkat (MVP):** approver adalah manager langsung atau HR Admin fallback; tidak ada eskalasi berjenjang.
 - **Pemisahan administratif:** hanya Company Admin yang mengelola `user` dan `company_settings`; HR Admin mengelola operasional HR.
+- **Otoritas konfigurasi (D-015):** HR Admin mengelola jenis cuti dan hari libur secara operasional; Company Admin memiliki override administratif. Reset password mengikuti `user:manage` (D-014, D-017).
 - **Super Admin** tidak ada di MVP; bila ditambahkan kelak, ia peran platform, bukan anggota tenant biasa.
 
 ## 7. Enforcement mapping
@@ -115,8 +126,8 @@ Aturan tingkat objek tidak dapat ditegakkan oleh guard rute saja; wajib diperiks
 | `leave_request:decide` | Ya | Bawahan langsung/fallback; bukan self; tenant | AC-LEV-004, 007, 008, 011, NT-02, 03, 10, 12 |
 | `leave_request:cancel:own` | Ya | `employee_id = principal`; status PENDING | AC-LEV-010, NT-05 |
 | `leave_request:cancel:admin` | Ya | Tenant; status APPROVED; audit | AC-LEV-009 |
-| `attendance_config:manage` | Ya | Tenant | NT-07 |
-| `user:manage` / `company_settings:manage` | Ya | Tenant; peran Company Admin | NT-07 |
+| `attendance_config:manage` / `work_location:manage` | Ya | Tenant; kebijakan lokasi/jadwal | NT-07 |
+| `user:manage` / `company_settings:manage` | Ya | Tenant; peran Company Admin; reset password tanpa plaintext | NT-07, NT-13 |
 
 Prinsip: **guard** menegakkan izin kasar (sudah login, punya izin); **service** menegakkan kepemilikan, scoping objek, status, dan tenant.
 
@@ -136,14 +147,16 @@ Negative test cases (setiap kasus harus gagal dengan aman):
 - **NT-10** Employee memutus pengajuan miliknya sendiri → ditolak.
 - **NT-11** Manager mengubah saldo cuti secara langsung → ditolak.
 - **NT-12** HR Admin memutus pengajuan miliknya sendiri → ditolak (self-approval).
+- **NT-13** Pengguna tanpa `user:manage` (mis. HR Admin atau Manager) mencoba reset password pengguna lain → ditolak; respons reset yang diizinkan tidak memuat plaintext.
 
 Setiap izin positif minimal punya satu uji positif dan satu uji negatif. Bukti eksekusi dilaporkan QA ([[TEST-STRATEGY]]).
 
 ## 9. Open questions
 
 - Apakah HR Admin boleh melihat detail alasan cuti medis, atau dibatasi? (Open)
-- Apakah Manager boleh melihat saldo cuti bawahan? Matriks saat ini: tidak (hanya self). (Open)
 - Apakah Company Admin juga boleh menjadi approver? Matriks saat ini: tidak. (Open)
+- Apakah HR Admin juga boleh melakukan reset password operasional, atau tetap hanya Company Admin melalui `user:manage`? (Open)
+- Apakah Manager boleh melihat saldo cuti bawahan? Matriks saat ini: tidak (hanya self). (Open)
 - Apakah tampilan kehadiran tim untuk Manager masuk MVP berikutnya? (Deferred/Open)
 - Format kode izin final menunggu [[API-CONTRACT]]. (Open)
 
@@ -159,3 +172,9 @@ Setiap izin positif minimal punya satu uji positif dan satu uji negatif. Bukti e
 - [[DATABASE-DESIGN]]
 - [[TEST-STRATEGY]]
 - [[GLOSSARY]]
+
+## Change history
+
+| Tanggal | Perubahan | Penulis |
+|---|---|---|
+| 2026-12-17 | Memisahkan `work_location:manage` dan `attendance_config:manage` (radius, akurasi, tenggang, jadwal, zona waktu) untuk M-07; menambahkan reset password di bawah `user:manage` (D-014/D-017), kebijakan password (D-022), login (D-019); menyelaraskan otoritas jenis cuti/hari libur (D-015); menambah NT-13; mencatat konvensi bahasa D-013. | BA |

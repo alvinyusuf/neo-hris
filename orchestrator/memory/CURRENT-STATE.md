@@ -9,7 +9,7 @@ tags: [project-state, memory]
 
 # Current Project State
 
-> Verified by direct repository inspection on 2026-12-17 (initialization session). Independent review is still pending; treat non-reviewed documents as draft/proposed rather than contracts.
+> Verified by direct repository inspection on 2026-12-17 (initialization session). The initial independent review is complete and its findings were reconciled; the final re-review found no Critical/High but several Medium/Low documentation items remain. Treat non-reviewed documents as draft/proposed rather than contracts.
 
 ## Repository baseline (verified)
 - Git branch `main`, commit `0f52ebd initial commit`; working tree clean at session start.
@@ -25,16 +25,20 @@ tags: [project-state, memory]
 - [x] ADR-001, ADR-002, ADR-003.
 - [x] Test strategy updated.
 - [x] Decision register records D-004 to D-016 as founder-approved.
-- [x] Independent reviewer validation complete (findings open: 2 High, 17 Medium, 11 Low).
+- [x] Initial independent review completed; findings reconciled through the decision-closure phase.
+- [x] Founder decisions FD-01 to FD-08 registered as D-017 to D-024; D-002/D-003 confirmed.
+- [x] QA designed 106 MVP test scenarios with zero traceability orphans (none executed).
+- [ ] Final independent re-review of the reconciled documents.
 - [ ] Founder approval of technical contracts.
 
 ## Implementation snapshot
 No application implementation exists. Attendance, leave, authentication, tenant isolation, and mobile capabilities are documented only. Do not infer completion from documentation.
 
 ## Remaining documentation gaps
-- Independent review findings not yet fully reconciled (see [[KNOWN-ISSUES]]).
+- Final independent re-review of the reconciled set is pending (see [[KNOWN-ISSUES]]).
 - Open questions remain in the SRS and architecture documents (see [[KNOWN-ISSUES]]).
-- Authentication parameters (token TTLs, login tenant resolution, password policy, CSRF) are still open.
+- Remaining authentication parameters: token TTLs, cookie/CSRF details, rate-limit thresholds (tenant login resolution and password policy are decided).
+- Production location-retention duration still requires legal verification.
 - The OpenAPI contract may change after review.
 
 ## Update policy

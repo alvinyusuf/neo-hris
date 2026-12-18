@@ -10,6 +10,8 @@ tags: [hris, attendance, functional-specification]
 
 # SRS — Manajemen Kehadiran (Attendance)
 
+> Konvensi bahasa (D-013): judul bagian mengikuti template berbahasa Inggris; prosa, tabel, dan istilah bisnis ditulis dalam Bahasa Indonesia.
+
 ## 1. Purpose and scope
 
 Dokumen ini menjabarkan perilaku fungsional modul kehadiran MVP: clock-in/clock-out GPS, validasi lokasi dan akurasi, idempotensi, penentuan keterlambatan, ringkasan harian, serta tampilan untuk karyawan dan HR Admin. Basis bisnis ada di [[BRD-ATTENDANCE]]; keputusan founder pada D-006 ([[DECISION-REGISTER]]).
@@ -19,7 +21,7 @@ Di luar cakupan: koreksi kehadiran, approval kehadiran, integrasi fingerprint/QR
 ## 2. References
 
 - [[BRD-ATTENDANCE]] — kebutuhan dan aturan bisnis (BR-ATT-xxx, BRULE-ATT-xxx).
-- [[DECISION-REGISTER]] — D-005 (peran), D-006 (kebijakan kehadiran), D-009 (isolasi tenant), D-013 (bahasa), D-015 (akses manager).
+- [[DECISION-REGISTER]] — D-005 (peran), D-006 (kebijakan kehadiran), D-009 (isolasi tenant), D-013 (bahasa), D-015 (akses manager), D-023 (retensi data lokasi).
 - [[PERMISSION-MATRIX]] — otorisasi dan scoping.
 - [[API-CONTRACT]] — kontrak API dan kode error final.
 - [[DATABASE-DESIGN]] — skema `attendance_events`, `attendance_days`.
@@ -70,6 +72,7 @@ Semua akses wajib terautentikasi. Tenant hanya diambil dari principal terautenti
 | FR-ATT-011 | Sistem memakai zona waktu lokasi kerja untuk interpretasi jadwal dan menyimpan UTC. | Wajib | BR-ATT-004 |
 | FR-ATT-012 | Sistem memakai jadwal default tenant dengan override per lokasi kerja. | Wajib | BR-ATT-004 |
 | FR-ATT-013 | Event kehadiran tidak dapat diubah atau dihapus (append-only). | Wajib | BR-ATT-001 |
+| FR-ATT-014 | Sistem menerapkan minimasi dan retensi data lokasi presisi: konfigurasi demo 90 hari dengan purge terjadwal yang terdokumentasi, memisahkan lokasi presisi dari fakta bisnis kehadiran. Nilai 90 hari bukan klaim kepatuhan universal. | Wajib | BR-ATT-005 |
 
 ## 6. Main flow
 
@@ -112,7 +115,7 @@ Kode error final milik [[API-CONTRACT]]. Kode pada tabel ini `proposed` sampai k
 
 ## 9. Business rules
 
-Aturan bisnis kanonik ada di [[BRD-ATTENDANCE#9. Business rules]] (BRULE-ATT-001 … BRULE-ATT-011, D-006). SRS ini tidak mengulang isinya. Ringkasannya: zona waktu per lokasi + penyimpanan UTC, jadwal tenant + override, radius 100 m, quality gate 50 m tanpa memperluas radius, masa tenggang 15 menit, idempotency key, online-only, tolak tanpa izin lokasi, append-only, ringkasan first-in/last-out, semua nilai konfigurabel.
+Aturan bisnis kanonik ada di [[BRD-ATTENDANCE#9. Business rules]] (BRULE-ATT-001 … BRULE-ATT-012, D-006/D-023). SRS ini tidak mengulang isinya. Ringkasannya: zona waktu per lokasi + penyimpanan UTC, jadwal tenant + override, radius 100 m, quality gate 50 m tanpa memperluas radius, masa tenggang 15 menit, idempotency key, online-only, tolak tanpa izin lokasi, append-only, ringkasan first-in/last-out, semua nilai konfigurabel, serta retensi/minimasi lokasi (default demo 90 hari, konfigurabel, verifikasi legal terbuka).
 
 ## 10. Data requirements
 
@@ -121,7 +124,7 @@ Kebutuhan data tingkat bisnis (skema rinci di [[DATABASE-DESIGN]]):
 - **Event kehadiran** (`attendance_events`): tenant, karyawan, tipe (IN/OUT), timestamp UTC, sumber (GPS), koordinat dan akurasi (data pribadi), lokasi kerja, idempotency key, waktu dibuat. Append-only.
 - **Ringkasan harian** (`attendance_days`): tenant, karyawan, tanggal, clock-in pertama, clock-out terakhir, penanda terlambat, menit terlambat.
 
-Data lokasi presisi diperlakukan sebagai data pribadi: tidak di-log ke log aplikasi, akses dibatasi ([[SECURITY-DESIGN]]).
+Data lokasi presisi diperlakukan sebagai data pribadi: tidak di-log ke log aplikasi, akses dibatasi, dan disimpan dengan retensi konfigurabel (default demo 90 hari) serta purge terjadwal (D-023, [[SECURITY-DESIGN]]). Fakta bisnis kehadiran (mis. penanda terlambat, ringkasan harian) dipisahkan dari koordinat presisi sejauh memungkinkan.
 
 ## 11. Validation and error behavior
 
@@ -141,7 +144,7 @@ Kode `proposed`; finalisasi di [[API-CONTRACT]]. Penolakan tidak boleh membuat e
 
 ## 12. Non-functional requirements
 
-- **Privasi & keamanan:** autentikasi, otorisasi, isolasi tenant (D-009); data lokasi presisi tidak di-log dan aksesnya terbatas.
+- **Privasi & keamanan:** autentikasi, otorisasi, isolasi tenant (D-009); data lokasi presisi tidak di-log dan aksesnya terbatas. Retensi lokasi default demo 90 hari, konfigurabel, dengan purge terdokumentasi; nilai ini bukan klaim kepatuhan universal dan memerlukan verifikasi privasi/legal sebelum produksi (D-023).
 - **Waktu:** penyimpanan UTC; tampilan memakai zona IANA lokasi kerja.
 - **Audit:** event append-only sehingga jejak kehadiran tidak hilang.
 - **Konektivitas:** online-only; tidak ada mode offline.
@@ -158,33 +161,36 @@ Kode `proposed`; finalisasi di [[API-CONTRACT]]. Penolakan tidak boleh membuat e
 | AC-ATT-005 | Idempotency key sama dikirim dua kali | Kirim ulang | Hanya satu event tersimpan |
 | AC-ATT-006 | Ada dua clock-in dan dua clock-out | Ringkasan harian dibentuk | Memakai clock-in pertama dan clock-out terakhir |
 | AC-ATT-007 | Karyawan clock-in setelah jam mulai + 15 menit | Clock-in | Ditandai terlambat; sebelum/sebatas masa tenggang tidak terlambat |
-| AC-ATT-008 | Perangkat offline | Clock-in | Ditolak/indikasi online-only; tidak ada event |
+| AC-ATT-008 | Perangkat offline | Karyawan menekan clock-in | Klien menampilkan indikasi online-only dan tidak mengantrekan/mengirim event; tidak ada event dibuat di server (asersi UX klien mobile) |
 | AC-ATT-009 | Event tersimpan | Coba ubah atau hapus | Ditolak (append-only) |
 | AC-ATT-010 | Karyawan tenant A | HR tenant B mengakses | Tidak terlihat (isolasi tenant) |
 | AC-ATT-011 | Lokasi zona WITA | Event pukul 08:00 waktu setempat | Disimpan UTC ekuivalen dan ditampilkan kembali 08:00 WITA |
 | AC-ATT-012 | HR Admin | Membuka kehadiran | Hanya data tenant-nya |
 | AC-ATT-013 | Karyawan lain | Melihat riwayat | Hanya riwayat miliknya |
+| AC-ATT-014 | Lokasi kerja memiliki override jadwal | Karyawan clock-in | Keterlambatan dihitung memakai jadwal override (bukan default tenant), ditampilkan pada zona IANA lokasi |
+| AC-ATT-015 | Konfigurasi retensi lokasi 90 hari dan event melewati masa retensi | Purge terjadwal berjalan | Koordinat/akurasi presisi dihapus; fakta bisnis kehadiran tetap; nilai retensi dapat diubah tanpa kode |
 
 ## 14. Traceability
 
 | FR | BR | BRULE | Decision | AC |
 |---|---|---|---|---|
-| FR-ATT-001/002 | BR-ATT-001/002 | BRULE-ATT-001, 006, 007 | D-006 | AC-ATT-001, 005, 008 |
+| FR-ATT-001/002 | BR-ATT-001 | BRULE-ATT-006, 007 | D-006 | AC-ATT-001, 005, 008 |
 | FR-ATT-003 | BR-ATT-001 | BRULE-ATT-003 | D-006 | AC-ATT-002 |
 | FR-ATT-004 | BR-ATT-001 | BRULE-ATT-004 | D-006 | AC-ATT-003 |
 | FR-ATT-005 | BR-ATT-001 | BRULE-ATT-006 | D-006 | AC-ATT-005 |
 | FR-ATT-006 | BR-ATT-004 | BRULE-ATT-005 | D-006 | AC-ATT-007 |
 | FR-ATT-007 | BR-ATT-004 | BRULE-ATT-010 | D-006 | AC-ATT-006 |
-| FR-ATT-008 | BR-ATT-001 | BRULE-ATT-009 | D-006 | AC-ATT-013 |
-| FR-ATT-009 | BR-ATT-003 | BRULE-ATT-001 | D-006, D-009 | AC-ATT-010, 012 |
+| FR-ATT-008 | BR-ATT-001 | – | D-006 | AC-ATT-013 |
+| FR-ATT-009 | BR-ATT-003 | – | D-006, D-009 | AC-ATT-010, 012 |
 | FR-ATT-010 | BR-ATT-001 | BRULE-ATT-008 | D-006 | AC-ATT-004 |
 | FR-ATT-011 | BR-ATT-004 | BRULE-ATT-001, 011 | D-006 | AC-ATT-011 |
-| FR-ATT-012 | BR-ATT-004 | BRULE-ATT-002, 011 | D-006 | AC-ATT-007 |
+| FR-ATT-012 | BR-ATT-004 | BRULE-ATT-002, 011 | D-006 | AC-ATT-014 |
 | FR-ATT-013 | BR-ATT-002 | BRULE-ATT-009 | D-006 | AC-ATT-009 |
+| FR-ATT-014 | BR-ATT-005 | BRULE-ATT-012 | D-023 | AC-ATT-015 |
 
 ## 15. Open questions
 
-- OQ-ATT-01 Retensi data lokasi. (Open)
+- OQ-ATT-01 Retensi data lokasi. (Dipersempit D-023: default demo 90 hari, konfigurabel; durasi final dan verifikasi legal terbuka)
 - OQ-ATT-02 UX akurasi buruk di luar quality gate. (Open)
 - OQ-ATT-03 Semantik batas radius (inklusif/eksklusif). (Open)
 - OQ-ATT-04 Apakah semua event berulang disimpan; apakah clock-out tanpa clock-in diterima. (Open)
@@ -203,3 +209,9 @@ Kode `proposed`; finalisasi di [[API-CONTRACT]]. Penolakan tidak boleh membuat e
 - [[TEST-STRATEGY]]
 - [[HRIS-MVP-demo]]
 - [[GLOSSARY]]
+
+## Change history
+
+| Tanggal | Perubahan | Penulis |
+|---|---|---|
+| 2026-12-17 | Menambahkan FR-ATT-014 dan AC-ATT-015 (retensi/minimasi lokasi, D-023); menambah AC-ATT-014 (override jadwal per lokasi); merapikan traceability M-09; menulis ulang AC-ATT-008 sebagai asersi UX klien (M-14); mencatat konvensi bahasa D-013. | BA |

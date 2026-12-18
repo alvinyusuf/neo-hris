@@ -10,7 +10,7 @@ tags: [hris, architecture, authentication, session, security]
 
 # Authentication and Session Architecture
 
-> **Decision status:** The core approach is **approved** by the founder as D-008 ([[DECISION-REGISTER]]). The admin-assisted reset is **approved** as D-014. Concrete parameters (token lifetimes, login tenant resolution, password policy, cookie/CSRF details) are **open** and marked as such; they must not be treated as implementation contracts until decided.
+> **Decision status:** The core approach is **approved** by the founder as D-008 ([[DECISION-REGISTER]]). The admin-assisted reset is **approved** as D-014 and refined by D-017. Login tenant resolution is approved as D-019 and the password policy as D-022. Remaining parameters (token lifetimes, signing, Argon2id cost, cookie/CSRF details, refresh concurrency) are **open** and marked as such; they must not be treated as implementation contracts until decided.
 
 ## 1. Context and scope
 
@@ -40,6 +40,9 @@ Multi-factor authentication and single sign-on are **not specified** in the appr
 |---|---|
 | D-008 | Hybrid short-lived JWT access token plus rotating refresh token; refresh rotation with hashing and reuse detection; session revocation; secure `httpOnly` cookie for web; secure storage for Flutter; Argon2id password hashing. |
 | D-014 | Admin-assisted password reset issues a temporary password and forces a password change at next login. |
+| D-017 | The administrator supplies the temporary password. The server validates policy, stores only an Argon2id hash, revokes all sessions, sets `must_change_password = true`, returns HTTP `204`, and never returns or logs the plaintext. Email delivery is deferred. |
+| D-019 | Login is `email` + `password` with an optional `company_code`. The company code is optional when the email maps to exactly one tenant and required by hosted clients when it maps to several; ambiguous resolution returns the generic credential error without disclosing tenant existence or membership. |
+| D-022 | Password policy: minimum 12 characters, passphrases allowed, no mandatory composition rules, rate limiting, no forced periodic expiry. |
 | D-005 | Authorization is permission-based; roles are collections of permissions. |
 | D-009 | Tenant identity comes only from the authenticated principal, never from client input. |
 | D-015 | Managers act on direct reports only; Company Admin has company-level administrative access. |
@@ -52,21 +55,28 @@ Multi-factor authentication and single sign-on are **not specified** in the appr
 - Web and mobile share the API contract; only token *storage* differs.
 - Passwords, tokens, cookies, and precise personal data must never be logged ([[SECURITY-DESIGN]]).
 
-### 2.3 Open parameters (not decided)
+### 2.3 Parameters
+
+**Open (not decided):**
 
 | ID | Open item | Impact |
 |---|---|---|
-| AUTH-OQ-01 | How the tenant is resolved during login (globally unique login identifier vs company slug/subdomain). | Login contract and user lookup. |
 | AUTH-OQ-02 | Access token TTL, refresh token TTL, absolute session lifetime, clock-skew leeway. | Security/usability balance. |
 | AUTH-OQ-03 | Signing algorithm and key management for the access JWT (e.g., HMAC vs asymmetric, rotation). | Deployment and verification model. |
-| AUTH-OQ-04 | Password policy details (minimum length, complexity, expiry, lockout/rate-limit thresholds). | UI validation and brute-force resistance. See [[HRIS-MVP-demo]] Annex A.5. |
 | AUTH-OQ-05 | Argon2id cost parameters. | Hashing cost benchmark-dependent. |
 | AUTH-OQ-06 | Refresh token hash function (a fast hash such as SHA-256/HMAC is sufficient for high-entropy random tokens; Argon2id is for passwords). | Storage and verification cost. |
 | AUTH-OQ-07 | CSRF protection for the refresh cookie endpoint (SameSite policy plus double-submit token or required custom header). | Web security. |
 | AUTH-OQ-08 | How the API distinguishes web (cookie) from mobile (JSON body) refresh-token delivery. | API contract shape. |
-| AUTH-OQ-09 | Temporary-password delivery channel and expiry. | D-014 implementation. |
 | AUTH-OQ-10 | Concurrent refresh handling (strict rotation can produce false reuse detection on retries; a short grace window or per-session serialization may be needed). | Mobile reliability vs reuse detection. |
 | AUTH-OQ-11 | Whether a locked/disabled account returns a distinct error or the generic credential error. | Enumeration resistance vs UX. |
+
+**Resolved by founder decision:**
+
+| ID | Resolution | Decision |
+|---|---|---|
+| AUTH-OQ-01 | Login resolves the tenant server-side from `email` plus an optional `company_code`; ambiguous matches return the generic credential error. | D-019 |
+| AUTH-OQ-04 | Minimum 12 characters, passphrases allowed, no mandatory composition, rate limiting, no periodic expiry. | D-022 |
+| AUTH-OQ-09 | The administrator supplies the temporary password; it is never returned or logged; delivery is out of band (email deferred). | D-017 |
 
 ## 3. Component/module boundaries
 
@@ -143,16 +153,16 @@ sequenceDiagram
     participant S as Session/Token service
     participant D as PostgreSQL
 
-    C->>A: POST /auth/login {identifier, password}
-    A->>D: Resolve user by identifier (tenant resolution: AUTH-OQ-01)
-    alt User not found
+    C->>A: POST /auth/login {email, password, company_code?}
+    A->>D: Resolve user by email (+ company_code when supplied) → tenant
+    alt No match, or email matches multiple tenants without company_code
         A->>P: Verify against dummy hash (timing equalization)
-        A-->>C: 401 generic credential error
+        A-->>C: 401 AUTH_INVALID_CREDENTIALS (generic; no tenant disclosure)
         A->>D: Audit login.failed
     else User found
         A->>P: Verify Argon2id hash
         alt Invalid password or inactive user/tenant
-            A-->>C: 401 generic credential error
+            A-->>C: 401 AUTH_INVALID_CREDENTIALS
             A->>D: Audit login.failed
         else Valid credentials
             A->>S: Create session (tenant, user)
@@ -171,6 +181,7 @@ sequenceDiagram
 Notes:
 
 - Credential errors are deliberately generic to reduce account enumeration.
+- Tenant resolution is server-side (D-019): the user is looked up by `email`. When `company_code` is supplied it narrows the lookup to that tenant. When it is omitted and the email matches exactly one tenant, that tenant is used. When it is omitted and the email matches several tenants, the API returns the same generic `AUTH_INVALID_CREDENTIALS` as a wrong password and never reveals that the email exists in multiple tenants.
 - Login creates a **new** session (no fixation of pre-login state).
 - When `must_change_password` is set, the client may only call change-password and logout; the restricted token has the shortest feasible lifetime *(open)*.
 
@@ -187,11 +198,11 @@ sequenceDiagram
     C->>A: POST /auth/refresh (cookie on web / body on mobile)
     A->>S: Hash presented token, look up refresh row
     alt Not found or expired
-        A-->>C: 401 AUTH_REFRESH_INVALID (clear cookie)
-    else Found but already rotated/revoked
+        A-->>C: 401 AUTH_UNAUTHENTICATED (clear cookie)
+    else Found but already rotated (reuse) or revoked
         A->>D: Revoke entire token family and session
         A->>D: Audit token.reuse_detected (security event)
-        A-->>C: 401 AUTH_REFRESH_REUSED (clear cookie; force login)
+        A-->>C: 401 AUTH_TOKEN_REUSED (reuse) or AUTH_SESSION_REVOKED (clear cookie; force login)
     else Active
         A->>D: Validate session not revoked, user/tenant active
         A->>S: Mark old token rotated
@@ -244,23 +255,29 @@ sequenceDiagram
     participant D as PostgreSQL
     participant U as Target user
 
-    Admin->>A: POST /users/{id}/reset-password (user:manage)
-    A->>D: Authorize admin, tenant check, target in tenant
-    A->>A: Generate temporary password
-    A->>D: Set password hash (Argon2id), must_change_password = true
-    A->>D: Revoke all target sessions; audit password.reset.requested
-    A-->>Admin: 202 (no password in logs)
-    Admin->>U: Deliver temporary password out-of-band (channel: AUTH-OQ-09)
-    U->>A: POST /auth/login {identifier, temporary password}
-    A->>D: Credentials valid; must_change_password = true
-    A-->>U: 200 { passwordChangeRequired: true, restricted access }
-    U->>A: POST /auth/change-password {current, new}
-    A->>D: Verify current, validate policy, store new Argon2id hash
-    A->>D: Clear must_change_password; revoke other sessions; audit password.changed
-    A-->>U: 204 (normal login follows)
+    Admin->>A: POST /users/{userId}/password-reset (user:manage) {temporary_password, reason?}
+    A->>A: Validate temporary_password against policy (D-022)
+    alt Policy rejected
+        A-->>Admin: 400 AUTH_PASSWORD_POLICY (no password echoed)
+    else Policy accepted
+        A->>D: Authorize admin, tenant check, target in tenant
+        A->>D: Store Argon2id hash, must_change_password = true
+        A->>D: Revoke all target sessions; audit password.reset.requested
+        A-->>Admin: 204 No Content (no body, never the password)
+        Admin->>U: Deliver temporary password out-of-band (email deferred)
+        U->>A: POST /auth/login {email, password, company_code?}
+        A->>D: Credentials valid; must_change_password = true
+        A-->>U: 200 { passwordChangeRequired: true, restricted access }
+        U->>A: POST /auth/change-password {current_password, new_password}
+        A->>D: Verify current, validate policy, store new Argon2id hash
+        A->>D: Clear must_change_password; revoke other sessions; audit password.changed
+        A-->>U: 204 (normal login follows)
+    end
 ```
 
 Only roles holding `user:manage` may trigger a reset; in the MVP matrix that is Company Admin ([[PERMISSION-MATRIX]]). HR Admin does not hold `user:manage` unless the matrix changes.
+
+The temporary password is supplied by the administrator in the request body. The server validates it, stores only its Argon2id hash, and returns `204 No Content` with no body. It must never be returned in a response, written to logs, or stored in the audit trail; the audit event records only the acting admin, target user, tenant, and optional reason. Delivery is out of band because email infrastructure is deferred.
 
 ## 5. Data flow
 
@@ -286,11 +303,13 @@ Endpoint names, payloads, and error codes below are **proposed**; the final cont
 | Method | Path | Purpose | Success | Proposed errors |
 |---|---|---|---|---|
 | POST | `/auth/login` | Authenticate, create session. | 200 access token (+ cookie/refresh body) | `AUTH_INVALID_CREDENTIALS`, `AUTH_ACCOUNT_DISABLED`, `AUTH_RATE_LIMITED` |
-| POST | `/auth/refresh` | Rotate refresh token, issue access token. | 200 access token (+ rotated refresh) | `AUTH_REFRESH_INVALID`, `AUTH_REFRESH_REUSED`, `AUTH_SESSION_REVOKED` |
+| POST | `/auth/refresh` | Rotate refresh token, issue access token. | 200 access token (+ rotated refresh) | `AUTH_UNAUTHENTICATED`, `AUTH_TOKEN_REUSED`, `AUTH_SESSION_REVOKED` |
 | POST | `/auth/logout` | Revoke current session. | 204 | `AUTH_UNAUTHENTICATED` |
 | POST | `/auth/change-password` | Change own password (including forced change). | 204 | `AUTH_INVALID_CREDENTIALS`, `AUTH_PASSWORD_POLICY` |
-| POST | `/users/{id}/reset-password` | Admin reset (D-014). | 202 | `AUTH_FORBIDDEN`, `AUTH_NOT_FOUND` |
+| POST | `/users/{userId}/password-reset` | Admin sets a temporary password (D-014, D-017). | 204 (no body) | `AUTH_PASSWORD_POLICY`, `AUTH_FORBIDDEN`, `NOT_FOUND` |
 | GET | `/auth/me` | Resolve current principal/profile. | 200 | `AUTH_UNAUTHENTICATED` |
+
+The canonical error-code registry lives in [[API-CONTRACT]] §7. This document references those codes and must not redefine them.
 
 Contract rules:
 
@@ -303,17 +322,19 @@ Contract rules:
 
 | Failure | Behavior |
 |---|---|
-| Unknown identifier or wrong password | Same generic 401; dummy Argon2id verification; audit failure; rate-limit *(threshold open)*. |
-| Inactive user or tenant | Reject; do not issue tokens *(error shape AUTH-OQ-11)*. |
-| Access token expired | 401 `AUTH_ACCESS_EXPIRED`; client performs one refresh and retries; no infinite retry loop. |
-| Refresh token missing/expired/revoked | 401 `AUTH_REFRESH_INVALID`; clear cookie; force login. |
-| Refresh token reused | Revoke family + session; audit security event; 401 and force login. |
-| Session revoked (logout, reset, password change) | Access token rejected on next request because the session check fails. |
+| Unknown email or wrong password | Same generic 401 `AUTH_INVALID_CREDENTIALS`; dummy Argon2id verification; audit failure; rate-limit → `AUTH_RATE_LIMITED` *(threshold open)*. |
+| Inactive user or tenant | Reject; do not issue tokens (`AUTH_ACCOUNT_DISABLED`, 403; exact shape AUTH-OQ-11). |
+| Access token expired | 401 `AUTH_TOKEN_EXPIRED`; client performs one refresh and retries; no infinite retry loop. |
+| Refresh token missing/expired | 401 `AUTH_UNAUTHENTICATED`; clear cookie; force login. |
+| Refresh token revoked | 401 `AUTH_SESSION_REVOKED`; clear cookie; force login. |
+| Refresh token reused | Revoke family + session; audit security event; 401 `AUTH_TOKEN_REUSED` and force login. |
+| Session revoked (logout, reset, password change) | Access token rejected on next request with `AUTH_SESSION_REVOKED` because the session check fails. |
 | Concurrent refresh *(AUTH-OQ-10)* | Must not corrupt the family; resolution open (serialize or short grace window). |
 | Database unavailable | Fail closed (503); never skip authentication or tenant checks. |
 | Clock skew | Small configured leeway *(open)*; do not disable expiry checks. |
 | Token `tid`/`sub` mismatch with session | Revoke session; audit `principal_mismatch`; 401. |
 | Change-password attempted while not in forced state | Treated as a normal self-service change if allowed; otherwise 409 *(open)*. |
+| Protected endpoint while `must_change_password` | 403 `AUTH_PASSWORD_CHANGE_REQUIRED`; only change-password and logout are allowed. |
 | Cookie absent on web refresh | 401; do not fall back to a header or body token on web. |
 
 ## 8. Security and tenant isolation
@@ -334,8 +355,8 @@ Contract rules:
 ### 8.3 Password and credential handling
 
 - Argon2id for all password and temporary-password hashes (D-008). Parameters *(AUTH-OQ-05)* must be benchmarked, not guessed.
-- Password policy details remain open (AUTH-OQ-04; [[HRIS-MVP-demo]] Annex A.5).
-- Temporary passwords are single-use in effect: `must_change_password` forces replacement; all prior sessions are revoked.
+- Password policy (D-022): minimum 12 characters; passphrases allowed; no mandatory composition rules; authentication rate limiting; no forced periodic expiry. Forced change applies only after an admin reset.
+- Temporary passwords are single-use in effect: `must_change_password` forces replacement; all prior sessions are revoked. They are never returned or logged (D-017).
 - Credentials are compared with constant-time verification where applicable.
 
 ### 8.4 Token and JWT hardening
@@ -349,7 +370,7 @@ Contract rules:
 
 - The principal's tenant is derived from the session/user, not from the request (D-009).
 - The access token `tid` is a convenience claim that must match the server-side session/user tenant; it is never authoritative by itself.
-- If any client-supplied tenant value is present, it is ignored or rejected (see [[TENANT-ISOLATION-ARCHITECTURE]]).
+- A client-supplied tenant value in body, query, or header is rejected with `400 TENANT_CONTEXT_FORBIDDEN` (see [[TENANT-ISOLATION-ARCHITECTURE]]).
 
 ### 8.6 Threat summary
 
@@ -373,7 +394,7 @@ Audit events (names proposed) must never contain passwords, tokens, hashes, or p
 | Event | Actor | Minimum safe fields |
 |---|---|---|
 | `auth.login.succeeded` | user | userId, tenantId, sessionId, requestId |
-| `auth.login.failed` | anonymous/user | identifier hash or userId if known, requestId, reason category |
+| `auth.login.failed` | anonymous/user | email hash (or userId if known), requestId, reason category |
 | `auth.token.refreshed` | user | userId, tenantId, sessionId |
 | `auth.token.reuse_detected` | user | userId, tenantId, sessionId, familyId |
 | `auth.session.revoked` | user/admin/system | sessionId, reason |
@@ -426,3 +447,4 @@ No data migration is required for a greenfield database. Parameter values must b
 | Date | Change | Author |
 |---|---|---|
 | 2026-12-17 | Initial authentication/session architecture from D-008, D-014, D-009, D-005. Core approach approved; parameters marked open. | SA |
+| 2026-12-17 | Reconciled with D-017 (admin-supplied temporary password, 204, no secret returned), D-019 (email + optional company_code tenant resolution), D-022 (password policy); aligned error codes to the API-CONTRACT registry. | SA |

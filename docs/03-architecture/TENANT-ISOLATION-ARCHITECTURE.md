@@ -57,11 +57,12 @@ Out of scope: authentication mechanics ([[AUTHENTICATION-ARCHITECTURE]]), role/p
 |---|---|---|
 | TEN-OQ-01 | Exact Prisma extension API version and behavior for each operation (including `findUnique` handling). | Backend implementation. |
 | TEN-OQ-02 | Whether uniqueness is global or per tenant for each natural key (email, employee number, idempotency key). | Schema constraints. |
-| TEN-OQ-03 | Error semantics for cross-tenant access: always `404` vs `403` for identified-but-forbidden resources. Current proposal: `404` to avoid existence disclosure. | API contract. |
 | TEN-OQ-04 | Which tables are exempt from the tenant extension (`tenants` lookup, global reference data). | Extension registry. |
 | TEN-OQ-05 | Raw SQL allowlist and review process. | Security process. |
 | TEN-OQ-06 | Timing and scope of PostgreSQL RLS adoption. | Deferred hardening. |
 | TEN-OQ-07 | Tenant context for background jobs and seed/reset scripts. | Operational tooling. |
+
+**Resolved:** TEN-OQ-03 (cross-tenant error semantics) is resolved: a client-supplied tenant field is rejected with `400 TENANT_CONTEXT_FORBIDDEN`; a cross-tenant resource identifier returns `404`. See §6.
 
 ## 3. Component/module boundaries
 
@@ -183,7 +184,8 @@ Some operations run before a tenant can be known: resolving a user during login,
 Rules:
 
 - Auth persistence is accessed only by the SYS auth module, through a dedicated repository.
-- Lookups use a unique credential value (login identifier, refresh token hash), never an arbitrary list/scan.
+- Lookups use a unique credential value (login email, refresh token hash), never an arbitrary list/scan.
+- Login resolves the tenant server-side from `email` plus an optional `company_code` (D-019). When the email matches several tenants and no company code is supplied, the response is the generic `AUTH_INVALID_CREDENTIALS`; tenant existence or membership is never disclosed.
 - The tenant is read from the found row and then validated against the user/session; it is never supplied by the client.
 - If auth tables are exempted from the tenant extension (TEN-OQ-04), that exemption is explicit in the registry, covered by tests, and limited to these tables.
 - Background jobs and admin scripts likewise receive an explicit tenant context from trusted input (TEN-OQ-07), not an implicit global context.
@@ -192,8 +194,8 @@ Rules:
 ## 6. API interactions
 
 - Tenant is never an API input. DTOs must not expose `tenantId` for write or filter.
-- If a client sends `tenant_id` in body/query/header: ignore it or reject it. Current proposed code: `TENANT_CONTEXT_FORBIDDEN` (as used in [[DATABASE-DESIGN]] §8) *(TEN-OQ-03)*; the permission matrix NT-09 accepts ignored-or-rejected.
-- Responses for resources outside the tenant should look like they do not exist (`404`), not like "forbidden but exists" *(open)*.
+- If a client sends `tenant_id` in body/query/header: reject it with `400 TENANT_CONTEXT_FORBIDDEN`. It is never silently ignored or trusted (TEN-OQ-03 resolved; matches [[PERMISSION-MATRIX]] NT-09 "rejected" and [[DATABASE-DESIGN]] §8).
+- A resource identifier that exists only in another tenant returns `404`, never `403` and never data (TEN-OQ-03 resolved).
 - Pagination, aggregates (dashboard), and exports are tenant-scoped automatically by the extension.
 - Error codes are finalized in [[API-CONTRACT]].
 
@@ -203,8 +205,9 @@ Rules:
 |---|---|
 | Missing tenant context | Throw; request fails closed (500/403), never unscoped query. |
 | Unknown/unregistered model | Fail closed unless explicitly exempt. |
-| Cross-tenant id in read | `404`/empty, never data. |
+| Cross-tenant id in read | `404`, never data. |
 | Cross-tenant id in update/delete | Zero rows affected → `404`. |
+| Client-supplied tenant field | `400 TENANT_CONTEXT_FORBIDDEN`; the principal tenant is still the only authority. |
 | Create/update with foreign `tenant_id` | Rejected by the extension and/or FK. |
 | Nested `connect` to foreign record | Rejected by composite FK / service check. |
 | Raw SQL without tenant predicate | Banned by policy; caught in review and tests. |
@@ -322,3 +325,4 @@ These extend the business negative tests NT-01…NT-12 in [[PERMISSION-MATRIX]];
 | Date | Change | Author |
 |---|---|---|
 | 2026-12-17 | Initial tenant isolation architecture from D-009; extension, composite FK, raw SQL policy, self-hosted parity, RLS path, two-tenant negative tests. | SA |
+| 2026-12-17 | Resolved TEN-OQ-03: client-supplied tenant field is rejected with `400 TENANT_CONTEXT_FORBIDDEN`; cross-tenant resources return `404`. Documented D-019 login tenant resolution in the pre-authentication section. | SA |

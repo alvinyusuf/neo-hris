@@ -12,7 +12,7 @@ tags: [hris, architecture, adr, multi-tenancy, security]
 
 ## Status
 
-**Accepted.** Founder-approved as D-009 in [[DECISION-REGISTER]] (2026-12-17). Implementation details and the RLS timeline remain open (see [[TENANT-ISOLATION-ARCHITECTURE]] §2.3).
+**Accepted.** Founder-approved as D-009 in [[DECISION-REGISTER]] (2026-12-17). Cross-tenant error semantics are resolved (client-supplied tenant field → `400 TENANT_CONTEXT_FORBIDDEN`; cross-tenant resource → `404`). Implementation details and the RLS timeline remain open (see [[TENANT-ISOLATION-ARCHITECTURE]] §2.3).
 
 ## Context
 
@@ -56,6 +56,7 @@ Adopt **Option D**:
 6. Negative integration tests with two tenants are mandatory for every tenant-scoped repository and endpoint.
 7. PostgreSQL RLS is a deferred hardening step, not an MVP requirement; the application extension remains even after RLS is added.
 8. Self-hosted single-tenant deployments use the same schema and enforcement with one seeded tenant; no bypass flag.
+9. A client-supplied tenant field is rejected with `400 TENANT_CONTEXT_FORBIDDEN`; a resource identifier that exists only in another tenant returns `404` (TEN-OQ-03).
 
 ## Consequences
 

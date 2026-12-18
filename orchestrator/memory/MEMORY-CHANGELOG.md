@@ -9,13 +9,24 @@ tags: [memory, changelog]
 
 # Memory Changelog
 
+## 2026-12-17 — Final independent review
+- Result: 0 Critical, 0 High, 6 Medium, 10 Low; development readiness PARTIALLY READY.
+- Remaining Medium items: stale resolved-item list in BACKEND §12.5; pre-approval wording in DECISION-CLOSURE-PLAN; inactive-account response ambiguity; stale M-03/M-16 references in FRONTEND/MOBILE; work-location field-permission split.
+- Memory corrected: KI-002 narrowed, CURRENT-STATE review status clarified, and the historical D-002/D-003 note annotated as superseded.
+
+## 2026-12-17 — Founder decision closure (FD-01 to FD-08)
+- Registered founder approvals D-017 to D-024 and confirmed D-002/D-003 via D-020/D-021.
+- Reconciled product, business (BRD/SRS/permission matrix), architecture (auth, tenant, database, API/OpenAPI, backend, frontend, mobile), and ADR documentation.
+- QA designed 106 MVP scenarios with zero traceability orphans; none executed.
+- Updated project context, current state, active work, known issues, agent knowledge, and handoff. Final independent re-review pending.
+
 ## 2026-12-17 — Initialization documentation and founder decisions
 - Recorded founder-approved decisions D-004 to D-016 in [[DECISION-REGISTER]].
 - Added the `mobile-engineer` agent definition and orchestrator permission routing.
 - Authored/updated MVP, BRD, SRS, permission matrix, architecture, ADR, OpenAPI, and test documentation.
 - Reconciled [[CURRENT-STATE]], [[ACTIVE-WORK]], [[KNOWN-ISSUES]], [[AGENT-KNOWLEDGE]], [[LESSONS-LEARNED]], and [[AGENT-HANDOFF]].
 - No application source exists; implementation status remains unverified by design.
-- Post-review reconciliation (2026-12-17): corrected the stale SRS availability claim, clarified that D-002/D-003 remain proposed, updated the orchestrator description and handoff, and indexed the independent review findings.
+- Post-review reconciliation (2026-12-17): corrected the stale SRS availability claim, clarified that D-002/D-003 remain proposed *(superseded later the same day by D-020/D-021)*, updated the orchestrator description and handoff, and indexed the independent review findings.
 
 ## 2026-12-17 — Persistent memory framework introduced
 - Added project context, current state, active work, lessons, known issues, agent knowledge, and handoff files.

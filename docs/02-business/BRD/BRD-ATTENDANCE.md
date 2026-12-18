@@ -10,7 +10,9 @@ tags: [hris, attendance, business-requirement]
 
 # BRD — Manajemen Kehadiran (Attendance)
 
-> Draf awal diturunkan dari dokumen produk/MVP saat ini. Aturan yang bersumber dari keputusan founder ditandai dengan referensi keputusan (D-006); item lain tetap terbuka sampai diputuskan.
+> Draf awal diturunkan dari dokumen produk/MVP saat ini. Aturan yang bersumber dari keputusan founder ditandai dengan referensi keputusan (D-006, D-023); item lain tetap terbuka sampai diputuskan.
+>
+> Konvensi bahasa (D-013): judul bagian mengikuti template berbahasa Inggris; prosa, tabel, dan istilah bisnis ditulis dalam Bahasa Indonesia.
 
 ## 1. Purpose
 
@@ -84,10 +86,11 @@ Belum ada implementasi aplikasi kehadiran di repository ini. Proses bisnis saat 
 | BR-ATT-002 | Kehadiran dikaitkan dengan karyawan dan tenant yang benar | Wajib | Diusulkan |
 | BR-ATT-003 | HR Admin dapat melihat catatan kehadiran | Wajib | Diusulkan |
 | BR-ATT-004 | Sistem dapat menandai keterlambatan berdasarkan jadwal kerja yang dikonfigurasi | Wajib | Diusulkan; kebijakan jadwal kini ditetapkan D-006, detail di [[SRS-ATTENDANCE]] |
+| BR-ATT-005 | Data lokasi presisi dikelola dengan minimasi dan retensi yang dapat dikonfigurasi | Wajib | Diusulkan; arah retensi ditetapkan D-023 |
 
 ## 9. Business rules
 
-Aturan di bawah diturunkan dari **D-006** (founder, 2026-12-17) dan berstatus disetujui. Nilai angka adalah konfigurasi demo, bukan kebijakan universal.
+Aturan di bawah diturunkan dari **D-006** dan **D-023** (founder, 2026-12-17) dan berstatus disetujui. Nilai angka adalah konfigurasi demo, bukan kebijakan universal.
 
 | ID | Rule | Source | Status |
 |---|---|---|---|
@@ -102,6 +105,7 @@ Aturan di bawah diturunkan dari **D-006** (founder, 2026-12-17) dan berstatus di
 | BRULE-ATT-009 | Event kehadiran bersifat append-only: tidak ada pembaruan atau penghapusan event. Koreksi berada di luar MVP. | D-006; [[HRIS-MVP-demo]] | Disetujui |
 | BRULE-ATT-010 | Ringkasan harian memakai clock-in pertama dan clock-out terakhir pada hari tersebut. | D-006 | Disetujui |
 | BRULE-ATT-011 | Semua nilai (radius, ambang akurasi, masa tenggang, jadwal, zona waktu) dapat dikonfigurasi dan tidak ditulis mati di kode. | D-006 | Disetujui |
+| BRULE-ATT-012 | Data lokasi presisi (koordinat/akurasi) dipisahkan dari fakta bisnis kehadiran sejauh memungkinkan dan disimpan dengan retensi yang dapat dikonfigurasi (default demo 90 hari) serta purge terjadwal yang terdokumentasi. Nilai 90 hari bukan klaim kepatuhan universal; verifikasi privasi/legal diperlukan sebelum produksi. | D-023 | Disetujui (konfigurasi; verifikasi legal terbuka) |
 
 ## 10. Constraints and dependencies
 
@@ -118,7 +122,7 @@ Aturan di bawah diturunkan dari **D-006** (founder, 2026-12-17) dan berstatus di
 
 - GPS tidak akurat di dalam gedung dapat memblokir clock-in yang sah melalui quality gate.
 - Pemalsuan lokasi (mock location) belum ditangani; deteksi masih usulan.
-- Data lokasi adalah data pribadi; retensi dan akses harus dibatasi (durasi retensi masih terbuka).
+- Data lokasi adalah data pribadi; retensi dan akses harus dibatasi. Default demo 90 hari (konfigurabel, D-023), namun durasi final dan kepatuhan legal masih memerlukan verifikasi.
 - Kesalahan zona waktu dapat menghasilkan keterlambatan yang salah.
 - Ketergantungan koneksi online dapat menghambat absensi saat jaringan buruk.
 - Pengiriman ganda tanpa idempotency key yang benar dapat menggandakan event.
@@ -129,7 +133,7 @@ Aturan di bawah diturunkan dari **D-006** (founder, 2026-12-17) dan berstatus di
 
 | ID | Pertanyaan | Status |
 |---|---|---|
-| OQ-ATT-01 | Berapa durasi retensi data lokasi (koordinat/akurasi) dan kapan dihapus? | Open |
+| OQ-ATT-01 | Berapa durasi retensi data lokasi (koordinat/akurasi) dan kapan dihapus? | Dipersempit (D-023): default demo 90 hari, konfigurabel, purge terdokumentasi; durasi final dan verifikasi legal masih terbuka |
 | OQ-ATT-02 | Bagaimana UX persis saat akurasi buruk di luar quality gate (pesan, saran mencoba ulang, apakah tombol dinonaktifkan)? | Open |
 | OQ-ATT-03 | Apakah batas radius inklusif (≤ 100 m) atau eksklusif (< 100 m)? | Open |
 | OQ-ATT-04 | Bila ada beberapa clock-in dalam satu hari, apakah semua event disimpan dan hanya ringkasan yang memakai first-in/last-out? (Event append-only menyiratkan semua disimpan; perlu penegasan.) | Open |
@@ -155,3 +159,9 @@ Aturan di bawah diturunkan dari **D-006** (founder, 2026-12-17) dan berstatus di
 - [[SECURITY-DESIGN]]
 - [[TEST-STRATEGY]]
 - [[GLOSSARY]]
+
+## Change history
+
+| Tanggal | Perubahan | Penulis |
+|---|---|---|
+| 2026-12-17 | Menambahkan BR-ATT-005 dan BRULE-ATT-012 (retensi/minimasi lokasi, D-023); memperbarui risiko dan OQ-ATT-01; mencatat konvensi bahasa D-013. | BA |

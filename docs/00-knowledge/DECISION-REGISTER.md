@@ -14,8 +14,8 @@ Record only decisions explicitly confirmed by the founder. Recommendations and a
 | ID | Topic | Decision | Status | Source |
 |---|---|---|---|---|
 | D-001 | Current delivery target | MVP demo is the immediate delivery target | Confirmed in project brief | [[HRIS-MVP-demo]] |
-| D-002 | Backend architecture | Modular monolith | Proposed in product brief; confirm before treating as binding | [[HRIS-basic-knowledge]] |
-| D-003 | Tech stack | NestJS, Next.js, Flutter, PostgreSQL, Prisma | Proposed in product brief; confirm repository alignment | [[HRIS-basic-knowledge]] |
+| D-002 | Backend architecture | Modular monolith | Confirmed 2026-12-17 by founder (FD-04) → see D-020; previously proposed in product brief | [[HRIS-basic-knowledge]] |
+| D-003 | Tech stack | NestJS, Next.js, Flutter, PostgreSQL, Prisma | Confirmed 2026-12-17 by founder (FD-05) → see D-021; previously proposed in product brief | [[HRIS-basic-knowledge]] |
 
 ## Approved decisions (founder, 2026-12-17)
 
@@ -36,13 +36,21 @@ Approved during project initialization after review of the Initialization Decisi
 | D-014 | F-11 | Password reset | Admin-assisted reset issues a temporary password and forces a password change at next login. | Business/Security |
 | D-015 | F-12 | Access scope | Managers access direct reports only. Company Admin has company-level administrative access. | Business/Security |
 | D-016 | F-13 | Half-day leave | Deferred from the MVP. | Product |
+| D-017 | FD-01 | Temporary password delivery | Admin-assisted reset with an admin-supplied temporary password. The server validates policy, stores only an Argon2id hash, revokes all sessions, sets `must_change_password = true`, returns HTTP 204, and never returns or logs the plaintext password. Email delivery is deferred. | Security |
+| D-018 | FD-02 | Pending leave reservation | Pending requests reserve available balance. Rejection and pending cancellation release the reservation exactly once without changing used balance, using a transaction-safe, idempotent ledger. | Business/Technical |
+| D-019 | FD-03 | Tenant login resolution | Login uses company code + email + password. Company code is optional when the email uniquely identifies one tenant and required by hosted clients when it matches multiple tenants. Authentication errors do not disclose tenant existence or membership. Tenant context is established server-side; client tenant IDs are never trusted. | Security |
+| D-020 | FD-04 | Architecture | Modular monolith approved for the MVP, with clear module boundaries and no unnecessary distributed-system complexity. Confirms D-002. | Architecture |
+| D-021 | FD-05 | Technology stack | MVP stack approved: NestJS, Next.js, Flutter/Dart, PostgreSQL, Prisma. Redis, BullMQ, and object storage are deferred until justified. Confirms D-003. | Technical |
+| D-022 | FD-06 | Password policy | Minimum 12 characters, passphrases supported, no mandatory composition rules, Argon2id hashing, authentication rate limiting, and no forced periodic expiration in the MVP. | Security |
+| D-023 | FD-07 | Location data retention | Demo retention configuration is 90 days, configurable, with a documented purge strategy. Attendance business records are separated from precise location data where feasible. Privacy implications documented; production retention requires legal/regulatory verification. 90 days is not claimed as universally compliant. | Privacy |
+| D-024 | FD-08 | Approved leave cancellation | HR Admin or authorized Company Admin may cancel approved leave. Only the unused portion is returned; consumed leave is not automatically refunded. Transaction-safe ledger with exactly-once adjustment, recording actor, timestamp, reason, and adjustment details. HR adjustments are auditable. | Business |
 
 Detailed business rules live in [[BRD-ATTENDANCE]], [[BRD-LEAVE]], and the SRS documents once authored. Canonical technical design lives in `docs/03-architecture/`.
 
 ## Decision status summary
 
-- **Approved:** D-001 (project brief), D-004 through D-016 (founder, 2026-12-17).
-- **Proposed, awaiting confirmation:** D-002 (modular monolith), D-003 (stack) as written. Deployment-related stack items are covered by D-011.
+- **Approved:** D-001 (project brief), D-004 through D-024 (founder; D-017 to D-024 approved 2026-12-17).
+- **Confirmed 2026-12-17:** D-002 (see D-020), D-003 (see D-021).
 - **Deferred:** see below.
 
 ## Deferred decisions
@@ -84,3 +92,4 @@ Use [[TEMPLATE-ADR]] for technical decisions and update this register with links
 | Date | Change | Author |
 |---|---|---|
 | 2026-12-17 | Recorded founder-approved initialization decisions D-004 to D-016; marked attendance/leave rules addressed; documented deferred items, demo assumptions, and limitations. | orchestrator |
+| 2026-12-17 | Registered founder approvals FD-01 to FD-08 as D-017 to D-024; confirmed D-002/D-003 via D-020/D-021. | orchestrator |

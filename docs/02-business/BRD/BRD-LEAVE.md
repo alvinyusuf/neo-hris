@@ -10,7 +10,9 @@ tags: [hris, leave, business-requirement]
 
 # BRD — Manajemen Cuti (Leave)
 
-> Draf awal diturunkan dari dokumen produk/MVP. Kebijakan jatah dan kalender yang telah diputuskan ditandai dengan referensi keputusan (D-007, D-016); item lain tetap terbuka.
+> Draf awal diturunkan dari dokumen produk/MVP. Kebijakan jatah dan kalender yang telah diputuskan ditandai dengan referensi keputusan (D-007, D-016, D-018, D-024); item lain tetap terbuka.
+>
+> Konvensi bahasa (D-013): judul bagian mengikuti template berbahasa Inggris; prosa, tabel, dan istilah bisnis ditulis dalam Bahasa Indonesia.
 
 ## 1. Purpose
 
@@ -42,8 +44,8 @@ Kriteria penerimaan terperinci ada di [[SRS-LEAVE]].
 
 - **Employee** — mengajukan, membatalkan pengajuan pending, melihat status dan saldo.
 - **Manager** — menyetujui/menolak pengajuan bawahan langsung.
-- **HR Admin** — melihat pengajuan/ringkasan, membatalkan pengajuan yang sudah disetujui dengan audit, dan menjadi approver fallback.
-- **Company Admin** — konfigurasi jenis cuti/hari libur (tunduk pada [[PERMISSION-MATRIX]]).
+- **HR Admin** — melihat pengajuan/ringkasan, membatalkan pengajuan yang sudah disetujui dengan audit, mengelola jenis cuti dan hari libur secara operasional, dan menjadi approver fallback.
+- **Company Admin** — override administratif atas konfigurasi jenis cuti/hari libur (D-015), tunduk pada [[PERMISSION-MATRIX]].
 
 ## 5. Scope
 
@@ -88,7 +90,7 @@ Belum ada implementasi cuti di repository ini. Pengajuan cuti saat ini diasumsik
 
 ## 9. Business rules
 
-Aturan di bawah diturunkan dari **D-007** dan **D-016** (founder, 2026-12-17). Angka adalah konfigurasi demo, bukan aturan hukum universal, dan kebijakan harus tetap dapat dikonfigurasi per perusahaan.
+Aturan di bawah diturunkan dari **D-007**, **D-016**, **D-018**, dan **D-024** (founder, 2026-12-17). Angka adalah konfigurasi demo, bukan aturan hukum universal, dan kebijakan harus tetap dapat dikonfigurasi per perusahaan.
 
 | ID | Rule | Source | Status |
 |---|---|---|---|
@@ -97,15 +99,17 @@ Aturan di bawah diturunkan dari **D-007** dan **D-016** (founder, 2026-12-17). A
 | BRULE-LEV-003 | Tahun cuti mengikuti tahun kalender. | D-007 | Disetujui |
 | BRULE-LEV-004 | Tidak ada carry-over pada MVP demo. | D-007 | Disetujui |
 | BRULE-LEV-005 | Hanya hari kerja yang dihitung; akhir pekan dan hari libur dikecualikan. | D-007 | Disetujui |
-| BRULE-LEV-006 | Saldo dikurangi pada saat approval, bukan saat pengajuan. | D-007 | Disetujui |
-| BRULE-LEV-007 | Pengajuan PENDING dihitung terhadap validasi saldo tersedia. | D-007 | Disetujui |
+| BRULE-LEV-006 | Saldo terpakai bertambah (perpindahan pending → used) pada saat approval, bukan saat pengajuan. | D-007, D-018 | Disetujui |
+| BRULE-LEV-007 | Pengajuan PENDING dihitung terhadap validasi saldo tersedia. | D-007, D-018 | Disetujui |
 | BRULE-LEV-008 | Pengajuan yang tumpang tindih ditolak. | D-007 | Disetujui |
 | BRULE-LEV-009 | Pengajuan dengan saldo tidak cukup ditolak. | D-007 | Disetujui |
 | BRULE-LEV-010 | Cuti setengah hari ditunda dari MVP. | D-016 | Disetujui |
-| BRULE-LEV-011 | Pembatalan pengajuan PENDING diizinkan. | D-007 | Disetujui |
-| BRULE-LEV-012 | Pembatalan pengajuan yang sudah APPROVED dilakukan melalui HR/Admin dengan audit. | D-007 | Disetujui |
+| BRULE-LEV-011 | Pembatalan pengajuan PENDING diizinkan. | D-007, D-018 | Disetujui |
+| BRULE-LEV-012 | Pembatalan pengajuan yang sudah APPROVED dilakukan melalui HR Admin atau Company Admin berwenang dengan audit. | D-007, D-024 | Disetujui |
 | BRULE-LEV-013 | Bila karyawan tidak memiliki manager, HR Admin menjadi approver fallback. | D-007 | Disetujui |
 | BRULE-LEV-014 | Nilai demo bukan aturan legal universal; kebijakan cuti harus dapat dikonfigurasi per perusahaan. | D-007 | Disetujui |
+| BRULE-LEV-015 | Penolakan (REJECTED) dan pembatalan PENDING melepas reservasi saldo pending tepat sekali tanpa mengubah saldo terpakai, memakai ledger transaksional yang idempoten. | D-018 | Disetujui |
+| BRULE-LEV-016 | Pembatalan APPROVED mengembalikan hanya hari yang belum terpakai tepat sekali; hari yang sudah terpakai tidak otomatis dikembalikan; ledger dan audit mencatat aktor, waktu, alasan, dan rincian penyesuaian. | D-024 | Disetujui |
 
 ## 10. Constraints and dependencies
 
@@ -123,7 +127,7 @@ Aturan di bawah diturunkan dari **D-007** dan **D-016** (founder, 2026-12-17). A
 - Saldo tidak konsisten bila approval bersamaan tidak atomik.
 - Perbedaan definisi hari kerja/hari libur antara HR dan sistem.
 - Karyawan tanpa manager dapat terblokir bila fallback tidak diterapkan.
-- Pembatalan yang sudah approved dapat mengubah saldo secara retroaktif (lihat pertanyaan terbuka).
+- Pembatalan yang sudah approved dapat mengubah saldo secara retroaktif; D-024 membatasi pengembalian pada porsi belum terpakai dengan audit (lihat pertanyaan terbuka).
 - Kesalahan konfigurasi jatah demo disalahartikan sebagai aturan hukum.
 
 ## 12. Open questions and assumptions
@@ -133,7 +137,7 @@ Aturan di bawah diturunkan dari **D-007** dan **D-016** (founder, 2026-12-17). A
 | ID | Pertanyaan | Status |
 |---|---|---|
 | OQ-LEV-01 | Bagaimana perlakuan cuti bersama (collective leave) di luar akhir pekan/hari libur? | Open |
-| OQ-LEV-02 | Apakah pembatalan pengajuan APPROVED memulihkan saldo, dan pada tanggal efektif apa? | Open |
+| OQ-LEV-02 | Apakah pembatalan pengajuan APPROVED memulihkan saldo, dan pada tanggal efektif apa? | Dipersempit (D-024): hanya porsi belum terpakai, tepat sekali, dengan ledger/audit. Tanggal efektif (diusulkan tanggal pembatalan) masih terbuka |
 | OQ-LEV-03 | Apakah pengajuan dapat diubah (amendment) sebelum diputus, atau hanya dibatalkan lalu diajukan ulang? | Open |
 | OQ-LEV-04 | Apakah ada jenis cuti tak berbayar yang tidak memotong saldo? | Open |
 | OQ-LEV-05 | Apakah saldo boleh negatif (mis. setelah pembatalan approved)? | Open |
@@ -158,3 +162,9 @@ Aturan di bawah diturunkan dari **D-007** dan **D-016** (founder, 2026-12-17). A
 - [[API-CONTRACT]]
 - [[TEST-STRATEGY]]
 - [[GLOSSARY]]
+
+## Change history
+
+| Tanggal | Perubahan | Penulis |
+|---|---|---|
+| 2026-12-17 | Menambahkan BRULE-LEV-015/016 (D-018, D-024); memperbarui BRULE-LEV-007/011/012; menyelaraskan otoritas jenis cuti/hari libur (D-015); mempersempit OQ-LEV-02; mencatat konvensi bahasa D-013. | BA |

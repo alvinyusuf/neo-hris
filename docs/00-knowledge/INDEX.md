@@ -43,6 +43,7 @@ Entry point for project knowledge. Read this first, then follow only relevant li
 - [[ADR-001-authentication-and-session]] — authentication/session decision.
 - [[ADR-002-tenant-isolation]] — tenant isolation decision.
 - [[ADR-003-api-contract-conventions]] — API contract conventions.
+- [[DECISION-CLOSURE-PLAN]] — founder decisions, review triage, and reconciliation plan.
 - [[DOCUMENTATION-STANDARDS]] — metadata, templates, linking, lifecycle.
 - [[DECISION-REGISTER]] — founder decisions and unresolved questions.
 

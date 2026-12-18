@@ -28,6 +28,7 @@ No validated project-specific notes yet.
 ## Mobile Engineer
 - Flutter ESS owns the employee mobile experience only; Next.js web remains with FE. Evidence: D-010, [[DECISION-REGISTER]].
 - Access token stays in memory; refresh token in platform secure storage. Evidence: D-008, [[AUTHENTICATION-ARCHITECTURE]].
+- Single-flight refresh, forced-change blocks the shell, and the app never displays a temporary password. Evidence: [[MOBILE-ARCHITECTURE]], D-017/D-018.
 ## Orchestrator
 - Child agents may have fresh context. Pass exact paths and required context in every delegation prompt. Evidence: [[ORCHESTRATOR]].
 - Adding an agent requires both its definition file and an allow entry in the orchestrator's subagent permissions; otherwise invocation is rejected. Evidence: initialization session 2026-12-17 (permission.rejected, then success after the permission edit).

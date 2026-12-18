@@ -12,7 +12,7 @@ tags: [hris, architecture, adr, authentication, security]
 
 ## Status
 
-**Accepted.** Founder-approved as D-008 and D-014 in [[DECISION-REGISTER]] (2026-12-17). Parameters not covered by those decisions remain open (see [[AUTHENTICATION-ARCHITECTURE]] §2.3).
+**Accepted.** Founder-approved as D-008 and D-014 in [[DECISION-REGISTER]] (2026-12-17), refined by D-017 (admin-supplied temporary password), D-019 (login tenant resolution), and D-022 (password policy). Parameters not covered by those decisions remain open (see [[AUTHENTICATION-ARCHITECTURE]] §2.3).
 
 ## Context
 
@@ -54,7 +54,9 @@ Adopt **Option C**:
 3. Session state lives in PostgreSQL (the `sessions` table defined in [[DATABASE-DESIGN]] and described in [[AUTHENTICATION-ARCHITECTURE]] §5). Every protected request checks that the session family is not revoked.
 4. Web: refresh token in an `HttpOnly; Secure; SameSite` cookie; access token in memory. Mobile: refresh token in platform secure storage; access token in memory.
 5. Passwords and temporary passwords use Argon2id.
-6. Admin-assisted reset sets a temporary password, `must_change_password = true`, and revokes all target sessions (D-014).
+6. Admin-assisted reset: the administrator supplies a temporary password; the server validates policy, stores only its Argon2id hash, sets `must_change_password = true`, revokes all target sessions, and returns `204` with no body. The password is never returned or logged (D-014, D-017).
+7. Login is `email` + `password` with an optional `company_code`; the tenant is resolved server-side and ambiguous matches return the generic credential error (D-019).
+8. Password policy is a minimum of 12 characters with passphrases allowed, no mandatory composition, rate limiting, and no periodic expiry (D-022).
 
 ## Consequences
 
@@ -76,7 +78,7 @@ Adopt **Option C**:
 - Must pin the JWT algorithm and validate all registered claims.
 - Must never log tokens, cookies, or credentials.
 - CSRF protection is required on the cookie-based refresh endpoint (AUTH-OQ-07).
-- Password policy, token lifetimes, lockout thresholds, and Argon2id parameters remain open and must be decided before implementation is considered complete.
+- Token lifetimes, lockout thresholds, and Argon2id parameters remain open and must be decided before implementation is considered complete. Password policy is decided (D-022).
 - Session-table retention for audit is open.
 
 ## Migration / rollout plan

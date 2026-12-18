@@ -53,6 +53,12 @@ Requirements come from [[HRIS-MVP-demo]] (approved scope, Annex A), [[SRS-ATTEND
 | D-014 Password reset | Admin-assisted reset issues a temporary password and forces a password change at next login. |
 | D-015 Access scope | Managers access direct reports only; Company Admin has company-level administrative access. Separation of duties and no self-approval. |
 | D-016 Half-day leave | Deferred; the backend rejects half-day requests in the MVP. |
+| D-017 Temporary password delivery | Admin supplies the temporary password; server validates policy, stores only an Argon2id hash, revokes all sessions, sets `must_change_password`, returns 204, and never returns or logs the plaintext. |
+| D-018 Pending leave reservation | PENDING reserves available balance; rejection and pending cancellation release the reservation exactly once via an idempotent ledger without changing used balance. |
+| D-019 Tenant login resolution | Login uses company code + email + password; company code optional when the email is unique, required when ambiguous; no tenant disclosure in errors. |
+| D-022 Password policy | Minimum 12 characters, passphrases allowed, no composition rules, Argon2id, rate limiting, no forced periodic expiry. |
+| D-023 Location data retention | Configurable retention (demo 90 days) with a documented purge strategy; precise location separated from attendance business facts where feasible. |
+| D-024 Approved leave cancellation | HR Admin or authorized Company Admin cancels approved leave; only unused days returned exactly once with ledger and audit. |
 
 ### 2.2 Technical constraints
 
@@ -151,12 +157,18 @@ The shared kernel must not import a feature module. Feature modules may import t
 
 ### 4.2 Authentication flows
 
-**Login**
-1. Validate credentials with Argon2id verification against the stored hash.
-2. Reject inactive/deactivated users.
-3. If the account has a forced password change (admin reset, D-014), issue only a restricted token/session that can reach the change-password operation; no normal permissions.
-4. Otherwise create a session and issue a short-lived access token plus a rotating refresh token.
-5. Web refresh token is delivered in a secure, httpOnly cookie; Flutter receives it through the defined API contract and stores it in secure storage.
+**Login (D-019)**
+Request fields: `email`, `password`, and optional `company_code`. There is no client-supplied `tenant_id`; tenant context is resolved server-side during login, before authentication succeeds.
+
+1. Resolve the tenant: if `company_code` is supplied, it selects the tenant and the email is matched within it; if omitted, the email is matched across tenants and is accepted only when it identifies exactly one tenant. If the email exists in multiple tenants and no `company_code` was supplied, fail with the generic credential error (do not list or hint at tenants).
+2. Validate credentials with Argon2id verification against the stored hash; perform dummy-hash timing equalization when the user is not found.
+3. Reject inactive/deactivated users or tenants.
+4. Authentication errors are generic and identical whether the tenant, user, or password is wrong: the response never discloses tenant existence, tenant membership, or which factor failed.
+5. If the account has a forced password change (admin reset, D-017), issue only a restricted token/session that can reach the change-password operation; no normal permissions.
+6. Otherwise create a session and issue a short-lived access token plus a rotating refresh token.
+7. Web refresh token is delivered in a secure, httpOnly cookie; Flutter receives it through the defined API contract and stores it in secure storage.
+
+Password policy (D-022): minimum 12 characters, passphrases supported, no mandatory composition rules, Argon2id hashing, authentication rate limiting, and no forced periodic expiration in the MVP. The only forced change is after an admin reset. Token lifetimes, cookie attributes, and rate-limit thresholds remain open ([[AUTHENTICATION-ARCHITECTURE]], [[SECURITY-DESIGN]]).
 
 **Refresh (rotation)**
 1. Validate the refresh token by hash against the session record.
@@ -167,11 +179,13 @@ The shared kernel must not import a feature module. Feature modules may import t
 **Logout / revocation**
 - Revoke the current session (or all sessions for admin reset/deactivation). Access tokens are short-lived; the guard checks session validity so revocation takes effect on the next request.
 
-**Admin reset (D-014)**
-- Admin sets a temporary password (hashed with Argon2id), sets a "must change password" flag, and revokes all sessions for that user.
-- Next login only allows changing the password. The temporary password is never logged or returned after the operation.
+**Admin reset (D-017)**
+- Endpoint: `POST /users/{userId}/password-reset`, body `{ temporary_password, reason? }`, guarded by `user:manage`.
+- The administrator supplies the temporary password; the server validates it against the password policy (D-022), stores only its Argon2id hash, sets `must_change_password = true`, and revokes all sessions for that user.
+- Response is `204 No Content`: the temporary password is never echoed in the response and never written to logs, audit payloads, or error details. The administrator communicates it out-of-band; email delivery is deferred.
+- Next login only allows changing the password. Session revocation is effective immediately because the guard checks session validity on every request.
 
-Token lifetimes, cookie attributes, and password policy details (minimum length, lockout) are **TODO** ([[SECURITY-DESIGN]], [[HRIS-MVP-demo]] Annex A.5).
+Token lifetimes, cookie attributes, and rate-limit thresholds are **TODO** ([[SECURITY-DESIGN]], [[HRIS-MVP-demo]] Annex A.5).
 
 ### 4.3 Principal and tenant context
 
@@ -200,7 +214,7 @@ The authenticated principal carries at minimum: user id, tenant id, employee id 
 
 **GPS validation.**
 - Coordinates and accuracy come from the device but are untrusted input; they are validated for range and plausibility.
-- The server resolves the employee's work location, its coordinates, radius, and IANA timezone.
+- The server resolves the employee's work location through `EMP`. **Work-location policy fields are owned by `work_locations`** (coordinates, `radius_m`, IANA `timezone`, `work_start_time`/`work_end_time` override) and tenant defaults (`late_grace_minutes`, `gps_accuracy_threshold_m`) are read through `EMP`; `ATT` consumes them but does not redefine or duplicate them. All values are configurable, never hardcoded (D-006).
 - **Haversine is computed server-side.** The client-reported distance is never trusted.
 - **Radius:** accept only when the computed distance is within the configured radius (100 m demo). Boundary inclusivity/exclusivity is **TODO** (OQ-ATT-03).
 - **Accuracy quality gate:** reject when reported accuracy exceeds the configured threshold (50 m demo). This check is independent and **must not** widen the radius (never `radius + accuracy`). A reading that is accurate but outside the radius is rejected for distance; a reading inside the radius but inaccurate is rejected for accuracy.
@@ -237,28 +251,36 @@ The authenticated principal carries at minimum: user id, tenant id, employee id 
 **Submission (PENDING).**
 1. Validate range (`end >= start`), at least one working day, not half-day (D-016).
 2. Count working days excluding weekends and holidays.
-3. Compute available balance = granted balance − approved used − **sum of pending working days** for the same type and leave year. Pending requests count.
-4. Reject overlap with any non-cancelled request for the same employee and period.
+3. Compute available balance = entitlement − used − **pending** (working days) for the same type and leave year. PENDING requests reserve available balance (D-018).
+4. Reject overlap with any `PENDING` or `APPROVED` request for the same employee and period; `REJECTED`/`CANCELLED` requests do not block (D-018).
 5. Reject insufficient available balance.
-6. Persist as `PENDING`.
+6. Persist as `PENDING` and increase `pending_days` in the same transaction (see §5.3.1).
 
 **Approval (row-locked transaction).**
 1. Authorize: approver is the employee's direct manager, or HR Admin fallback when there is no manager; never the requester (no self-approval, including HR Admin).
 2. Ensure the request is still `PENDING` (idempotent decision).
-3. In one database transaction: lock the balance row (`SELECT ... FOR UPDATE`), revalidate the available balance, deduct the working days, set `APPROVED` with approver and decision time, write the balance movement/ledger entry, and write the audit record.
+3. In one database transaction: lock the request then the balance row (`SELECT ... FOR UPDATE`, fixed lock order), revalidate the available balance, move the working days from pending to used (`pending_days -= n`, `used_days += n`), set `APPROVED` with approver and decision time, write the ledger entry, and write the audit record.
 4. Two concurrent approvals cannot both succeed; the balance must not go negative unless a decision explicitly allows it (OQ-LEV-05 is open).
 5. On any failure, the whole transaction rolls back; status and balance remain unchanged.
 
-**Rejection:** authorized approver sets `REJECTED`; no balance change; audit recorded.
+**Rejection:** authorized approver sets `REJECTED`; `pending_days` is released exactly once (`pending_days -= n`, `used_days` unchanged), a ledger entry is written, and audit is recorded. The release is idempotent: a ledger idempotency key keyed to the request prevents a double release if the decision is retried.
 
 **Cancellation.**
-- `PENDING` by the owning employee: `CANCELLED`; the pending reservation is released because pending never deducted the balance.
-- `APPROVED` by HR/Admin only, with audit. Whether and when the balance is restored is **TODO** (OQ-LEV-02) and must not be decided in code.
+- `PENDING` by the owning employee: `CANCELLED`; the pending reservation is released exactly once (`pending_days -= n`, `used_days` unchanged) with a ledger entry and audit. Pending never deducted `used_days`.
+- `APPROVED` by HR Admin or authorized Company Admin only (D-024), with audit. Only the unused portion is returned: `used_days` is reduced by the unused days exactly once, with a ledger entry recording actor, timestamp, reason, and adjustment details. Consumed leave is not automatically refunded; if the leave has started, HR performs a documented adjustment. The effective date is the cancellation date.
 - No other cancellation paths.
 
-**Ledger and audit.** Every balance movement is recorded in an append-only ledger and an audit entry. Whether the ledger is a dedicated table or derived from `audit_logs` is a data-design decision (**TODO**, [[DATABASE-DESIGN]]).
+**Ledger and audit.** The balance ledger is `leave_balance_transactions` ([[DATABASE-DESIGN#4.14 leave_balance_transactions (ledger, append-only)]]): append-only, with `(tenant_id, idempotency_key)` uniqueness so each movement applies at most once. Every balance movement is recorded there and in an audit entry; the `leave_balances` row is a materialized total that must reconcile from the ledger. The ledger is the source of truth for balance history, not the audit log.
 
 **Holidays and leave types.** Working-day calculation uses tenant holidays. Definition of holidays (national/company) is **TODO** (OQ-LEV-08). Leave type behavior (paid/unpaid, deducts balance) is data-driven.
+
+#### 5.3.1 Balance mutation invariants
+
+- Available = `entitlement_days − used_days − pending_days`.
+- PENDING/APPROVED reserve; REJECTED/CANCELLED do not.
+- Approval moves pending → used. Rejection and pending cancellation release pending exactly once, leaving used unchanged.
+- Approved cancellation returns only unused days exactly once, with ledger and audit.
+- Every mutation is transactional (lock request, then balance) and ledger-idempotent.
 
 ### 5.4 Audit data flow
 
@@ -277,11 +299,11 @@ CI regenerates the specification and compares it with the committed file. Any di
 
 ### 6.3 Error envelope
 
-All errors use a consistent envelope (exact shape **TODO** in [[API-CONTRACT]]) carrying at minimum: stable error code, human-readable message, optional field-level details, and a trace/request id. Requirements:
+The error contract is owned by [[API-CONTRACT#7. Error semantics]]; this document does not invent codes. Errors use RFC 9457 Problem Details (`application/problem+json`) with an application `code` extension, plus `trace_id` and field-level `errors[]` (`{ field, code, message }`). The canonical code registry lives in [[API-CONTRACT]] (for example `ATT_OUT_OF_RADIUS`, `ATT_LOW_ACCURACY`, `LEV_INSUFFICIENT_BALANCE`, `LEV_OVERLAP`, `LEV_NOT_APPROVER`, `LEV_SELF_APPROVAL`, `LEV_INVALID_STATE`, `TENANT_CONTEXT_FORBIDDEN`). Requirements:
 - Never expose stack traces, SQL, tokens, or personal data.
 - Validation errors are field-addressable.
-- Domain rejections use stable codes (for example attendance out-of-radius, low accuracy, duplicate; leave insufficient balance, overlap, not approver, self-approval, invalid state) with final strings **TODO**.
-- Cross-tenant access returns not-found semantics, not existence leaks ([[PERMISSION-MATRIX]] NT-04).
+- Domain rejections use the registry codes; adding a code is a contract change made in [[API-CONTRACT]], not locally.
+- Client-supplied tenant context returns `400 TENANT_CONTEXT_FORBIDDEN`; cross-tenant identifiers return `404 NOT_FOUND` (not `403`) to avoid existence disclosure ([[PERMISSION-MATRIX]] NT-04).
 
 ### 6.4 Idempotency and concurrency in the API
 
@@ -360,7 +382,7 @@ At minimum ([[PERMISSION-MATRIX#8. Verification]]): cross-tenant read/write retu
 
 **Never logged:** passwords or temporary passwords, access/refresh tokens or their hashes, precise GPS coordinates, full personal data payloads, and leave reasons or other sensitive free text beyond what an audit requirement needs. Attendance coordinates are business data stored in `attendance_events` under access control, not application logs.
 
-Retention and access policy are **TODO** ([[SECURITY-DESIGN]]).
+**Location retention and purge (D-023).** Precise location data (coordinates, accuracy, computed distance) is retained for a configurable window (demo: 90 days) and then purged by a backend purge job, while non-location attendance facts (employee, date, in/out times, lateness) are kept as business records. The backend owns: honoring the configured retention value, running the purge, and keeping precise location separable from attendance facts so it can be purged without destroying the business record. Production retention requires legal/regulatory verification; 90 days is not claimed as universally compliant. The exact purge job schedule and audit-log retention remain **TODO** ([[SECURITY-DESIGN]], OQ-ATT-01).
 
 ## 9. Observability
 
@@ -424,11 +446,10 @@ Aligned with [[TEST-STRATEGY]]:
 ### 12.1 Blocks implementation
 
 - Final [[API-CONTRACT]]: endpoint paths, DTO fields, error codes/envelope, pagination.
-- Final [[DATABASE-DESIGN]]: schema, tenant constraints, indexes, ledger choice, summary strategy.
-- Password policy details and token lifetimes ([[SECURITY-DESIGN]]).
+- Final [[DATABASE-DESIGN]]: schema, tenant constraints, indexes, summary strategy (ledger is now fixed as `leave_balance_transactions`).
+- Token lifetimes, cookie/CSRF details, and rate-limit thresholds ([[SECURITY-DESIGN]]); the password policy itself is decided by D-022.
 - Attendance open questions that change behavior: radius boundary (OQ-ATT-03), repeated events and clock-out without clock-in (OQ-ATT-04), timezone edge cases (OQ-ATT-05).
-- Leave open questions that change behavior: balance restoration on approved cancellation (OQ-LEV-02), negative balance (OQ-LEV-05), holidays definition (OQ-LEV-08), revalidation semantics (OQ-LEV-07).
-- Location-data retention (OQ-ATT-01).
+- Leave open questions that change behavior: negative balance (OQ-LEV-05), holidays definition (OQ-LEV-08), revalidation semantics (OQ-LEV-07). Approved-cancellation balance (OQ-LEV-02) is now decided by D-024; location retention (OQ-ATT-01) by D-023.
 
 ### 12.2 Deferrable
 
@@ -455,6 +476,20 @@ Aligned with [[TEST-STRATEGY]]:
 
 Tracked in [[SRS-ATTENDANCE#15. Open questions]], [[SRS-LEAVE#15. Open questions]], [[PERMISSION-MATRIX#9. Open questions]], and [[HRIS-MVP-demo]] Annex A.5. This document does not resolve them.
 
+### 12.5 Contract validation against DATABASE-DESIGN and API-CONTRACT
+
+The backend contract was checked against [[DATABASE-DESIGN]] and [[API-CONTRACT]]. Confirmed consistent: available = `entitlement_days − used_days − pending_days`; `leave_balance_transactions` as the append-only ledger with `(tenant_id, idempotency_key)` uniqueness; row-locked approval with request-then-balance lock order; RFC 9457 error envelope with the `code` extension and `TENANT_CONTEXT_FORBIDDEN`/`404` tenant semantics.
+
+Remaining mismatches, listed as open items rather than silently assumed:
+
+- **Login DTO:** [[API-CONTRACT]] `LoginRequest` currently lists `email` + `password` only; D-019 adds optional `company_code`. The contract must be updated by the contract owner (SA).
+- **Password-reset endpoint:** [[API-CONTRACT]] uses `POST /users/{userId}/password-reset`, while [[AUTHENTICATION-ARCHITECTURE#4.6 Admin-assisted password reset (D-014)]] still shows `POST /users/{id}/reset-password` returning `202` and a server-generated password. D-017 requires an admin-supplied password and `204`; the authentication document needs the same correction (SA-owned).
+- **Approved-cancellation reversal:** [[DATABASE-DESIGN#8.4 Leave approval transaction and row locking]] still marks `used_days` restoration on approved cancellation as open (OQ-LEV-02); D-024 now decides it (return only unused days, exactly once, with ledger/audit). The database section should be updated (SA-owned).
+- **Overlap status set:** neither [[DATABASE-DESIGN]] nor [[SRS-LEAVE]] states explicitly that only `PENDING`/`APPROVED` requests block overlap; this document applies D-018 but the rule should be written into the data and business documents (SA/BA-owned).
+- **Rejection wording:** [[SRS-LEAVE]] A1 ("saldo tidak berubah") and A2 predate D-018's explicit pending-release wording; they should be aligned by BA to avoid ambiguity ("used unchanged, pending released").
+
+These items are outside this document's ownership and are recorded here for the orchestrator to route.
+
 ## Related documents
 
 - [[DECISION-REGISTER]]
@@ -475,3 +510,4 @@ Tracked in [[SRS-ATTENDANCE#15. Open questions]], [[SRS-LEAVE#15. Open questions
 | Date | Change | Author |
 |---|---|---|
 | 2026-12-17 | Created backend architecture design from approved decisions D-005/D-006/D-007/D-008/D-009/D-011/D-014/D-015, mapping them to NestJS modules, tenant isolation, authentication/authorization, attendance/leave domains, and testing. Contract-dependent details marked TODO. | BE |
+| 2026-12-17 | Reconciled decisions D-017–D-024 and review findings: pending-release semantics and overlap statuses (H-02/M-05), `leave_balance_transactions` ledger (M-06), password-reset 204 with admin-supplied temporary password (FD-01/H-01), company-code login and no-disclosure (FD-03/M-01), canonical error registry (M-03), work-location field ownership (M-07), location retention/purge (FD-07), approved-cancellation ledger/audit (FD-08), and a contract-validation open-item list (§12.5). Status remains proposed. | BE |
