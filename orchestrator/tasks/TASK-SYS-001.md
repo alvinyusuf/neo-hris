@@ -1,7 +1,7 @@
 ---
 id: TASK-SYS-001
 type: task
-status: ready
+status: blocked
 owner: be
 created: 2026-12-18
 updated: 2026-12-18
@@ -24,7 +24,7 @@ Login with optional company code; short-lived access JWT; rotating hashed refres
 Tenant context/extension (TASK-SYS-002), authorization catalog (TASK-SYS-003), audit service (TASK-SYS-004), provisioning (TASK-EMP-001).
 
 ## Dependencies
-[[SLICE-001-SYS-EMP-WEB]] scaffold (TASK-SCAF-001, TASK-DB-001).
+[[SLICE-001-SYS-EMP-WEB]] scaffold ([[TASK-SCAF-001]], [[TASK-DB-001]]).
 
 ## Delegation
 | Agent | Responsibility | Expected output |
@@ -50,6 +50,7 @@ ADR-004 defaults are the approved baseline (D-032); values remain configurable.
 
 ## Progress log
 - 2026-12-18: Task record created; not started.
+- 2026-12-18: Status set to **blocked** pending PostgreSQL availability. Unit/contract work is not integration-ready; no test can be claimed until [[TASK-DB-001]] completes.
 
 ## Final report
 Pending.

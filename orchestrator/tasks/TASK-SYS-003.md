@@ -18,7 +18,7 @@ Implement the permission catalog, guard, and scope checks for the four MVP roles
 [[PERMISSION-MATRIX]], [[SRS-EMPLOYEE]], [[API-CONTRACT]] §7, [[DECISION-REGISTER]] D-005/D-015/D-029.
 
 ## Scope
-`@RequirePermission` guard; role→permission map; service-level object scope (`employee:manage`, `employee:read:own`, `employee:read:team`, `user:provision`, `user:manage`, work-location identity/policy split); no self-approval.
+`@RequirePermission` guard; role→permission map; service-level object scope (`employee:manage`, `employee:read:own`, `employee:read:team`, `user:provision`, `user:manage`, work-location identity/policy split); no self-approval. Provisioning endpoint implementation is owned by [[TASK-EMP-001]]; this task owns only the permission catalog/guard.
 
 ## Exclusions
 Authentication (SYS-001), tenant context (SYS-002), audit (SYS-004).

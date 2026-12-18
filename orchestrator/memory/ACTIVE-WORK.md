@@ -14,7 +14,7 @@ tags: [active-work, memory]
 |---|---|---|---|---|---|---|
 | TASK-INIT-001 | Initialization documentation and decision reconciliation | DONE | orchestrator | None | None | [[DECISION-REGISTER]] |
 | TASK-SLICE-001 | Slice 1 scaffold and SYS/EMP foundation | REVIEW | orchestrator | Docker daemon not running; Flutter SDK absent | QA verified the scaffold; next is TASK-SYS-001 | [[SLICE-001-SYS-EMP-WEB]] |
-| TASK-SYS-001 | Authentication implementation | READY | be | PostgreSQL unavailable for integration evidence | Start unit/contract work; run DB tests when Docker is available | [[TASK-SYS-001]] |
+| TASK-SYS-001 | Authentication implementation | BLOCKED | be | PostgreSQL unavailable for integration evidence | Resolve AUTH_SESSION_EXPIRED registry mismatch; run DB tests when Docker is available; unit/contract work only with founder authorization | [[TASK-SYS-001]] |
 
 Founder decisions D-025–D-033 registered 2026-12-18. QA designed 294 MVP test scenarios, 0 traceability orphans, none executed. H-1 and H-2 resolved; documentation checkpoint approved; Slice 1 scaffolding authorized.
 

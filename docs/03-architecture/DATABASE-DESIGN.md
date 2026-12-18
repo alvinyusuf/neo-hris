@@ -139,11 +139,17 @@ Note: policy values live in the database so they are configurable (BRULE-ATT-011
 | refresh_token_hash | text | No | — | Hash only; raw token never stored (D-008). |
 | family_id | uuid | No | — | Rotation family used for reuse detection. |
 | replaced_by_session_id | uuid | Yes | — | Self FK to the rotated successor. |
-| expires_at | timestamptz | No | — | |
+| expires_at | timestamptz | No | — | Sliding refresh expiry (AUTH-P-02); extended on rotation. |
+| absolute_expires_at | timestamptz | No | — | Family anchor: login time + 30 days (AUTH-P-03). Immutable per family and copied unchanged to every successor. Refresh is refused after this instant regardless of sliding `expires_at`. |
+| rotated_at | timestamptz | Yes | NULL | Set on the predecessor when it is rotated. Bounds the 30-second concurrent-refresh grace (AUTH-P-10); a replay is served from the successor only within this window. |
 | revoked_at | timestamptz | Yes | — | Revocation timestamp. |
 | ip_hash | text | Yes | — | Keyed HMAC-SHA-256 of the client IP using a server-held secret; the raw IP is never stored (D-033, AUTH-P-13). Same representation as `audit_logs.ip_hash`. Retained with the session row. |
 | user_agent | text | Yes | — | |
-| created_at | timestamptz | No | now() | No `updated_at`; rotation creates a new row. |
+| created_at | timestamptz | No | now() | No `updated_at`; rotation creates a new row and sets `rotated_at` on the predecessor. |
+
+**Session cleanup and the absolute anchor.** `absolute_expires_at` is the authoritative 30-day cap, not a value re-derived from `MIN(created_at)` of whatever rows remain. Cleanup must never purge the last retained row of a family before `absolute_expires_at`: expiring sliding `expires_at` (or `rotated_at`/`revoked_at`) is not by itself grounds to delete every row that carries the anchor. Indexing and the retention job must preserve at least one anchor-bearing row per family until the cap, even while general expired/revoked-row retention stays **Open**. `rotated_at` lets the refresh path distinguish a retry inside the 30-second grace from reuse outside it without guessing.
+
+The Prisma schema/migration for `absolute_expires_at` and `rotated_at` is part of TASK-SYS-001 implementation, not this documentation-closure task.
 
 ### 4.4 `audit_logs`
 
@@ -383,7 +389,7 @@ The enum is `ACTIVE`, `PROBATION`, `CONTRACT`, `RESIGNED`, `INACTIVE`.
 | Table | Index | Rationale |
 |---|---|---|
 | `users` | `(tenant_id, status)` | Active user listing. |
-| `sessions` | `(tenant_id, user_id)`, `(family_id)`, `(expires_at)` | Session lookup and cleanup. |
+| `sessions` | `(tenant_id, user_id)`, `(family_id)`, `(expires_at)`, `(absolute_expires_at)` | Session lookup, sliding-expiry cleanup, and family-anchor cleanup (the anchor index must not be dropped while retention is open). |
 | `audit_logs` | `(tenant_id, created_at DESC)`, `(tenant_id, entity_type, entity_id)` | Audit query. |
 | `employees` | `(tenant_id, status)`, `(tenant_id, manager_id)`, `(tenant_id, department_id)`, `(tenant_id, work_location_id)` | Status filters, direct-report scoping (D-015), and list filters. `(tenant_id, employee_no)` is covered by the unique constraint. |
 | `emergency_contacts` | `(tenant_id, employee_id)` | |
@@ -559,3 +565,4 @@ Available is `entitlement_days - used_days - pending_days` (D-007). The reservat
 | 2026-12-18 | Finalized the EMP identity contract: renamed `employee_number` → `employee_no`, added `birth_date`, `address`, `user_id`, and `deactivated_at`, removed `end_date`, fixed the five-value `employee_status` enum, and recorded the `(tenant_id, email)` partial unique plus employee indexes. Left the status transition matrix and the dual account link open (EMP-OQ-01/02). | SA |
 | 2026-12-18 | EMP-OQ-02 resolved: `users.employee_id` is the single authoritative account FK; removed `employees.user_id`, its partial unique, and its FK. The API exposes `user_id` as a derived read-only value. No circular FK remains. | SA |
 | 2026-12-18 | D-033: replaced `sessions.ip_address` (`inet`) with `sessions.ip_hash`, and documented `audit_logs.ip_hash` as keyed HMAC-SHA-256 with a server secret. No raw IP columns remain; KI-008 reconciled. | SA |
+| 2026-12-18 | H-1 contract fix: added `sessions.absolute_expires_at` (immutable family anchor for the 30-day cap) and `sessions.rotated_at` (30-second grace bound), with cleanup/index rules that preserve the anchor. Session-row retention stays open. The Prisma change is TASK-SYS-001 implementation, not this task. | SA |

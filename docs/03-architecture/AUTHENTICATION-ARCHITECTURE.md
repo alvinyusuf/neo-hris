@@ -99,7 +99,7 @@ All authentication concerns belong to the backend `SYS` module (identity, users,
 | Property | Access token | Refresh token |
 |---|---|---|
 | Format | Signed JWT | Opaque high-entropy random value (e.g., 256-bit) |
-| Lifetime | 15 minutes (AUTH-P-01) | 7 days sliding, bounded by a 30-day absolute session (AUTH-P-02/03) |
+| Lifetime | 15 minutes (AUTH-P-01) | 7 days sliding, bounded by a 30-day absolute session persisted as the immutable family anchor `sessions.absolute_expires_at` (AUTH-P-02/03) |
 | Storage (web) | In memory (JS variable) | `HttpOnly; Secure; SameSite=Lax; Path=/auth` cookie, no `Domain` (AUTH-P-07) |
 | Storage (mobile) | In memory | Platform secure storage: Keychain `afterFirstUnlockThisDeviceOnly` / Keystore-backed encrypted storage (AUTH-P-09) |
 | Stored server-side | No (verified statelessly, then session-checked) | Yes, hashed only |
@@ -110,7 +110,7 @@ All authentication concerns belong to the backend `SYS` module (identity, users,
 
 - `sub` — user id;
 - `tid` — tenant id;
-- `sid` — session family id (stable across refresh rotation);
+- `sid` — refresh-token family id (stable across refresh rotation), matching `sessions.family_id`;
 - `iat`, `exp`, `jti` (and issuer/audience if configured).
 
 It **must not** carry the authoritative permission list or other mutable profile data. Role and permissions are re-resolved server-side on every request from the session/user state, so a revoked role or disabled user takes effect without waiting for token expiry. Whether a coarse `role` claim is also included is an implementation choice; it can never be the sole authorization source.
@@ -218,7 +218,9 @@ sequenceDiagram
 
 Reuse detection is the core theft signal: a correctly rotated token must never be presented twice. The response to reuse is to invalidate the whole family and session, not just the presented token.
 
-Concurrency (AUTH-P-10): clients serialize refreshes (single-flight). If a retry presents a token that was already rotated **within 30 seconds**, the server returns the existing successor rather than treating it as theft; a presentation **outside** that window is reuse and revokes the family. The grace window does not extend the token's own expiry.
+Concurrency (AUTH-P-10): clients serialize refreshes (single-flight). If a retry presents a token that was already rotated **within 30 seconds**, the server returns the existing successor rather than treating it as theft; a presentation **outside** that window is reuse and revokes the family. The grace window does not extend the token's own expiry. `sid` in the access token is the refresh-token **family id** (`sessions.family_id`), which stays stable across rotation; individual rotated rows are chained by `sessions.replaced_by_session_id`.
+
+**Absolute session anchor and grace (H-1).** Each family has one `absolute_expires_at` (login time + 30 days, AUTH-P-03). It is immutable for the family and copied unchanged to every successor row; it is never recomputed from retained rows. Refresh is refused once `absolute_expires_at` has passed, regardless of how much sliding `expires_at` remains. `rotated_at` is set on the predecessor when it is rotated and bounds the 30-second concurrent-refresh grace (AUTH-P-10): a retry within the grace is served from the successor, and a replay after it is reuse.
 
 Transport (AUTH-P-07/09): web clients present the refresh token only through the `Path=/auth` cookie and receive the rotated successor only through `Set-Cookie`; mobile clients send `refresh_token` in the JSON body and receive the rotated successor as `refresh_token` in the JSON response. OpenAPI models this as cookie **or** body. Refresh tokens, cookies, and their hashes are never logged, echoed in errors, or written to the audit trail.
 
@@ -287,20 +289,22 @@ Only roles holding `user:manage` may trigger a reset; in the MVP matrix that is 
 
 The temporary password is supplied by the administrator in the request body. The server validates it, stores only its Argon2id hash, and returns `204 No Content` with no body. It must never be returned in a response, written to logs, or stored in the audit trail; the audit event records only the acting admin, target user, tenant, and optional reason. Delivery is out of band because email infrastructure is deferred.
 
+**Password-policy error mapping (AMB-02, final):** a password-policy violation (too short, weak, same as the old password, and similar) is always `400 AUTH_PASSWORD_POLICY` — never `422`. `422 VALIDATION_FAILED` is reserved for non-policy request validation: missing or unknown fields, wrong type, or a confirmation mismatch. This applies to change-password, admin password-reset, and account provisioning; the approved policy itself is D-022 and is unchanged.
+
 ## 5. Data flow
 
-Session state is server-side in PostgreSQL. The canonical **proposed** schema is the `sessions` table in [[DATABASE-DESIGN]] §4.3 (not yet approved): one row per refresh token, with `tenant_id`, `user_id`, `refresh_token_hash`, `family_id`, `replaced_by_session_id`, `expires_at`, `revoked_at`, `ip_hash`, `user_agent`, and `created_at`. `ip_hash` is a keyed HMAC-SHA-256 of the client IP using a server-held secret; the raw IP is never stored (D-033, AUTH-P-13).
+Session state is server-side in PostgreSQL. The canonical **proposed** schema is the `sessions` table in [[DATABASE-DESIGN]] §4.3 (not yet approved): one row per refresh token, with `tenant_id`, `user_id`, `refresh_token_hash`, `family_id`, `replaced_by_session_id`, `expires_at`, `absolute_expires_at`, `rotated_at`, `revoked_at`, `ip_hash`, `user_agent`, and `created_at`. `ip_hash` is a keyed HMAC-SHA-256 of the client IP using a server-held secret; the raw IP is never stored (D-033, AUTH-P-13).
 
 Semantics this architecture assumes:
 
-- A login creates the first row of a new rotation family (`family_id`).
-- Each successful refresh marks the presented row as rotated (via `replaced_by_session_id`) and inserts a successor row in the same family.
+- A login creates the first row of a new rotation family (`family_id`) and sets `absolute_expires_at = now() + 30 days`.
+- Each successful refresh sets `rotated_at` on the presented row, marks it rotated (via `replaced_by_session_id`), and inserts a successor row in the same family with the **same** `absolute_expires_at`.
 - Presenting a row that already has a successor, or that is revoked, is theft evidence: revoke every row in the family.
-- The access-token `sid` identifies the **family** (stable across rotation) so the per-request revocation check is a simple lookup. Using the row id and resolving the family is an alternative *(open)*.
+- The access-token `sid` identifies the refresh-token **family** (`sessions.family_id`, stable across rotation), so the per-request revocation check is a simple lookup. A row id is never used as `sid`; rotated rows are chained by `replaced_by_session_id`.
 - Logout revokes the family; password change/reset revokes all families of the user.
 - Only the hash is stored; the raw refresh token never touches the database or logs.
 
-Indexes, unique constraints, and referential actions are recorded in [[DATABASE-DESIGN]]. Retention of expired/revoked rows for audit is **open**.
+Indexes, unique constraints, and referential actions are recorded in [[DATABASE-DESIGN]]. Retention of expired/revoked rows for audit is **open**, but constrained: at least one anchor-bearing row per family must be retained until `absolute_expires_at`, so cleanup can never erase the 30-day cap. The Prisma schema change for `absolute_expires_at`/`rotated_at` is TASK-SYS-001 implementation, not this documentation task.
 
 Cross-document assumption: `sessions` rows are tenant-scoped and are accessed before authentication only through the narrowly-scoped auth repository described in [[TENANT-ISOLATION-ARCHITECTURE]] §4.3.
 
@@ -313,8 +317,8 @@ Endpoint names, payloads, and error codes below are **proposed**; the final cont
 | POST | `/auth/login` | Authenticate, create session. | 200 access token (+ cookie/refresh body) | `AUTH_INVALID_CREDENTIALS`, `AUTH_ACCOUNT_DISABLED`, `AUTH_RATE_LIMITED` |
 | POST | `/auth/refresh` | Rotate refresh token, issue access token. | 200 access token (+ rotated refresh) | `AUTH_UNAUTHENTICATED`, `AUTH_TOKEN_REUSED`, `AUTH_SESSION_REVOKED` |
 | POST | `/auth/logout` | Revoke current session. | 204 | `AUTH_UNAUTHENTICATED` |
-| POST | `/auth/change-password` | Change own password (including forced change). | 204 | `AUTH_INVALID_CREDENTIALS`, `AUTH_PASSWORD_POLICY` |
-| POST | `/users/{userId}/password-reset` | Admin sets a temporary password (D-014, D-017). | 204 (no body) | `AUTH_PASSWORD_POLICY`, `AUTH_FORBIDDEN`, `NOT_FOUND` |
+| POST | `/auth/change-password` | Change own password (including forced change). | 204 | `AUTH_INVALID_CREDENTIALS`; `400 AUTH_PASSWORD_POLICY`; `422 VALIDATION_FAILED` (non-policy only) |
+| POST | `/users/{userId}/password-reset` | Admin sets a temporary password (D-014, D-017). | 204 (no body) | `400 AUTH_PASSWORD_POLICY`; `AUTH_FORBIDDEN`; `NOT_FOUND` |
 | GET | `/auth/me` | Resolve current principal/profile. | 200 | `AUTH_UNAUTHENTICATED` |
 
 The canonical error-code registry lives in [[API-CONTRACT]] §7. This document references those codes and must not redefine them.
@@ -342,6 +346,8 @@ Contract rules:
 | Database unavailable | Fail closed (503); never skip authentication or tenant checks. |
 | Clock skew | Small configured leeway (implementation constant); do not disable expiry checks. |
 | Token `tid`/`sub` mismatch with session | Revoke session; audit `principal_mismatch`; 401. |
+| Password fails the approved policy (change, reset, provisioning) | `400 AUTH_PASSWORD_POLICY`; never `422`; the password is not echoed. |
+| Non-policy request validation (missing/unknown field, wrong type, confirmation mismatch) | `422 VALIDATION_FAILED` with field detail. |
 | Change-password attempted while not in forced state | Treated as a normal self-service change if allowed; otherwise 409 *(open)*. |
 | Protected endpoint while `must_change_password` | 403 `AUTH_PASSWORD_CHANGE_REQUIRED`; only change-password and logout are allowed. |
 | Cookie absent on web refresh | 401; do not fall back to a header or body token on web. |
@@ -460,3 +466,5 @@ No data migration is required for a greenfield database. Parameter values are re
 | 2026-12-18 | Applied [[ADR-004-sys-security-parameters]] (token TTLs, HS256/`kid` rotation, Argon2id baseline, refresh hashing, cookie/CSRF, mobile storage, 30-second refresh grace, rate limits) and resolved AUTH-OQ-11: valid credentials + disabled → `403 AUTH_ACCOUNT_DISABLED`, invalid credentials → generic `401`, lockout → `429`. Aligned §2.3, §4.1, §4.3, §4.4, §7, §8. | SA |
 | 2026-12-18 | Review fixes: documented web-cookie vs mobile-body refresh transport and the rotated successor returned to mobile (H-1), named the `X-CSRF-Token` double-submit header, and replaced `passwordChangeRequired` with `must_change_password` (L-5). | SA |
 | 2026-12-18 | Reconciled with D-032/D-033: ADR-004 defaults described as the founder-approved MVP baseline (configurable, not a legal guarantee; Argon2id benchmark and production security review required), and `sessions.ip_address` replaced by keyed HMAC-SHA-256 `ip_hash` with no raw IP storage. | SA |
+| 2026-12-18 | Contract reconciliation: AMB-02 finalized (`AUTH_PASSWORD_POLICY` = `400`; `422 VALIDATION_FAILED` only for non-policy validation) in §4.6, §6, and §7; AMB-04 finalized (`sid` = refresh-token family id matching `sessions.family_id`, rows chained by `replaced_by_session_id`) in §4.1, §4.4, and §5. | SA |
+| 2026-12-18 | H-1 contract fix: the 30-day cap is persisted as the immutable family anchor `sessions.absolute_expires_at` (copied to every successor, enforced regardless of sliding expiry) with `sessions.rotated_at` bounding the 30-second grace. Row retention stays open but must preserve an anchor-bearing row. The Prisma change is TASK-SYS-001 implementation. | SA |

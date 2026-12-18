@@ -176,18 +176,26 @@ Request fields: `email`, `password`, and optional `company_code`. There is no cl
 
 Password policy (D-022): minimum 12 characters, passphrases supported, no mandatory composition rules, Argon2id hashing, authentication rate limiting, and no forced periodic expiration in the MVP. The only forced change is after an admin reset. Token lifetimes, cookie attributes, and rate-limit thresholds are set by the SYS parameter baseline in §8.8; the upstream [[AUTHENTICATION-ARCHITECTURE]] and [[SECURITY-DESIGN]] open items are reconciled there.
 
+**Password error mapping (final).**
+- A password-policy violation returns `400` with `AUTH_PASSWORD_POLICY` ([[API-CONTRACT#7. Error semantics]]): too short, disallowed/weak value, reused password, or a temporary password that fails D-022. This applies to password set/change, admin reset, and account provisioning.
+- `422 VALIDATION_FAILED` is reserved for non-policy request validation only: missing or unknown field, wrong type/format, or confirmation mismatch (for example `new_password` ≠ `confirm_password`).
+- A policy violation is never reported as `422`, and a schema error is never reported as `400 AUTH_PASSWORD_POLICY`.
+
 **Refresh (rotation)**
 1. Validate the refresh token by hash against the session record.
-2. Detect reuse: a rotated/revoked token presented again revokes the session family and raises an audit security event.
-3. Issue a new refresh token, store only its hash, and rotate.
-4. Issue a new short-lived access token.
+2. Refuse when the family's immutable `absolute_expires_at` has passed, regardless of the sliding expiry (`401 AUTH_SESSION_EXPIRED`; re-login required).
+3. `sid` is the refresh-token **family id** (`sessions.family_id`) and is stable across rotation: it identifies the session family, not an individual row. `replaced_by_session_id` chains each rotated row to its successor.
+4. Detect reuse: a rotated/revoked token presented again revokes the session family and raises an audit security event.
+5. Insert a successor row (same `family_id`, same `absolute_expires_at`), set the predecessor's `replaced_by_session_id` and `rotated_at`, store only the new token hash, and issue a new short-lived access token.
+
+**Session-row retention.** Cleanup never deletes the family anchor before `absolute_expires_at`. Expired/revoked rows may be purged afterward subject to audit needs; the exact retention period for revoked/expired rows is open.
 
 **Logout / revocation**
 - Revoke the current session (or all sessions for admin reset/deactivation). Access tokens are short-lived; the guard checks session validity so revocation takes effect on the next request.
 
 **Admin reset (D-017)**
 - Endpoint: `POST /users/{userId}/password-reset`, body `{ temporary_password, reason? }`, guarded by `user:manage`.
-- The administrator supplies the temporary password; the server validates it against the password policy (D-022), stores only its Argon2id hash, sets `must_change_password = true`, and revokes all sessions for that user.
+- The administrator supplies the temporary password; the server validates it against the password policy (D-022), stores only its Argon2id hash, sets `must_change_password = true`, and revokes all sessions for that user. A policy violation is `400 AUTH_PASSWORD_POLICY` (not `422`); only malformed/missing fields are `422 VALIDATION_FAILED`.
 - Response is `204 No Content`: the temporary password is never echoed in the response and never written to logs, audit payloads, or error details. The administrator communicates it out-of-band; email delivery is deferred.
 - Next login only allows changing the password. Session revocation is effective immediately because the guard checks session validity on every request.
 
@@ -196,7 +204,7 @@ Password policy (D-022): minimum 12 characters, passphrases supported, no mandat
 - Request fields: `email`, `temporary_password`, and optional `role` (default `EMPLOYEE`). Only `EMPLOYEE` is accepted; any other role value is rejected with `403 AUTH_FORBIDDEN` rather than a schema error ([[API-CONTRACT]] `EmployeeAccountProvisionInput`).
 - Caller: **HR Admin only** through `user:provision`. The endpoint always creates an `EMPLOYEE` account for an existing employee in the same tenant. HR Admin never receives `user:manage`. **Company Admin does not call this endpoint**: Company Admin keeps full user/role management through `user:manage` on separate user-administration surfaces (not this endpoint; those surfaces are not necessarily in Slice 1).
 - Response: `201 Created` with the created account summary (id, email, role, employee id); the temporary password is never returned.
-- The service sets `users.employee_id` to the target employee, enforces the partial unique (one account per employee → `409 EMP_USER_ALREADY_LINKED`), validates the password against D-022, sets `must_change_password`, and never returns or logs the plaintext (D-017).
+- The service sets `users.employee_id` to the target employee, enforces the partial unique (one account per employee → `409 EMP_USER_ALREADY_LINKED`), validates the password against D-022 (violation → `400 AUTH_PASSWORD_POLICY`), sets `must_change_password`, and never returns or logs the plaintext (D-017).
 - Tenant comes from the principal context; a target employee from another tenant resolves as `404` on the path resource.
 - Audited as `user.provisioned` with actor from the principal, target employee/user ids, assigned role, and outcome; no password or token is recorded (§8.7, §8.10).
 
@@ -566,10 +574,11 @@ This is the backend's configured baseline for authentication. It enforces D-008,
 | Parameter | Baseline | Backend enforcement |
 |---|---|---|
 | Access token lifetime | 15 minutes | Signed JWT with `exp`; the guard rejects an expired token with `401 AUTH_TOKEN_EXPIRED`. |
-| Refresh token lifetime | 7 days, sliding | Each successful refresh extends the successor token's expiry; the raw token is stored only as a hash. |
-| Absolute session lifetime | 30 days | Hard cap measured from initial authentication; no refresh may extend past it, after which the family is revoked and re-login is required. |
-| Rotation, hashing, reuse detection | Rotate on every refresh; SHA-256 hash at rest; constant-time compare; detect reuse | Rotate the row (`replaced_by_session_id`) and insert a successor in the same family; presenting a rotated token outside the grace window revokes the whole family and session and raises `token.reuse_detected`. |
-| Concurrent-refresh grace | 30 seconds, client single-flight | A rotated token re-presented within 30 s of its rotation returns the already-issued successor result instead of triggering reuse revocation; after 30 s it is treated as reuse. The grace is bounded by the stored rotation timestamp and is never extended by retries. |
+| Refresh token lifetime | 7 days, sliding | Each successful refresh extends the successor token's expiry, but never beyond `absolute_expires_at`; the raw token is stored only as a hash. |
+| Absolute session lifetime | 30 days | `absolute_expires_at` is an immutable family anchor set at initial authentication and copied unchanged to every successor row. Refresh is refused after it regardless of the sliding expiry, after which the family is revoked and re-login is required. |
+| Rotation, hashing, reuse detection | Rotate on every refresh; SHA-256 hash at rest; constant-time compare; detect reuse | `sid` = family id (`sessions.family_id`), stable across rotation. Each refresh inserts a successor in the same family, copies `absolute_expires_at`, and sets the predecessor's `replaced_by_session_id` and `rotated_at`, chaining rows. Presenting a rotated token outside the grace window revokes the whole family and session and raises `token.reuse_detected`. |
+| Concurrent-refresh grace | 30 seconds, client single-flight | A rotated token re-presented within 30 s of its rotation returns the already-issued successor result instead of triggering reuse revocation; after 30 s it is treated as reuse. The grace is bounded by the predecessor's stored `rotated_at` and is never extended by retries. |
+| Session-row cleanup | Expiry/revocation based | Cleanup must never delete the family anchor row before `absolute_expires_at`. Expired or revoked rows may be purged afterward, subject to audit/security-investigation needs; the exact retention period for revoked/expired rows remains open. |
 | Access-token signing | HS256, 256-bit secret, `kid` header, active + previous key, 90-day rotation | The active key signs; the previous key only verifies during rotation overlap. Unknown `kid`, `alg: none`, or a non-HS256 algorithm is rejected. Secrets come from environment/secret manager. |
 | Password hashing | Argon2id, `m=19456` KiB, `t=2`, `p=1`, salt 16 B, hash 32 B | Used for passwords and temporary passwords; verification uses the stored parameters and is tuned upward after benchmarking, never below the baseline. Benchmark before production release (D-032). A dummy verification runs when the account is not found to equalize timing. |
 | Refresh cookie (web) | `HttpOnly; Secure; SameSite=Lax; Path=/auth;` no `Domain`; `Max-Age` = refresh TTL | `Secure` may be relaxed only for localhost development. Set and cleared only by the server; the refresh token never appears in a JSON response body on web. Access token is `Authorization: Bearer`, not a cookie. |
@@ -581,8 +590,10 @@ This is the backend's configured baseline for authentication. It enforces D-008,
 Additional invariants:
 
 - Lockout and rate-limit responses must not disclose whether the account exists; the counter is keyed by normalized email/account and by source IP.
+- Password-policy violations return `400 AUTH_PASSWORD_POLICY`; `422 VALIDATION_FAILED` covers only non-policy request validation (missing/unknown field, wrong type, confirmation mismatch). See §4.2.
 - Admin password reset, password change, deactivation, and reuse detection revoke the affected session(s); the per-request session check makes revocation effective on the next request.
 - A session whose token `tid`/`sub` does not match the stored session/user is revoked and rejected.
+- The Prisma schema/migration change adding `absolute_expires_at` and `rotated_at` belongs to the TASK-SYS-001 implementation; this document records the backend contract only.
 
 ### 8.9 Tenant context lifecycle, transactions, and raw SQL
 
@@ -651,6 +662,10 @@ Each criterion is testable at the API/integration layer with real PostgreSQL unl
 | AC-SYS-AUTH-11 | One source IP across accounts | 21 attempts occur within 15 minutes | `429 AUTH_RATE_LIMITED` for the IP limit. |
 | AC-SYS-AUTH-12 | A web client with the refresh cookie | Refresh is called without the double-submit token or with a foreign Origin | The request is rejected; the cookie is not honored. |
 | AC-SYS-AUTH-13 | A stored password hash | It is inspected | It is Argon2id with `m=19456`, `t=2`, `p=1`; no plaintext is stored or logged. |
+| AC-SYS-AUTH-14 | A password shorter than 12 characters or otherwise failing D-022 | It is submitted on change/reset/provisioning | `400 AUTH_PASSWORD_POLICY`; the password is not stored or logged. |
+| AC-SYS-AUTH-15 | A valid refresh token | It is rotated | `sid`/family id is unchanged; the successor row has the same `family_id`; the predecessor's `replaced_by_session_id` points to the successor. |
+| AC-SYS-AUTH-16 | A change-password request whose confirmation does not match | It is submitted | `422 VALIDATION_FAILED` (non-policy validation), not `400 AUTH_PASSWORD_POLICY`. |
+| AC-SYS-AUTH-17 | A session family whose `absolute_expires_at` has passed | Refresh is attempted with an otherwise valid sliding token | Refresh is refused (`401 AUTH_SESSION_EXPIRED`), the family is revoked, and re-login is required; no successor can extend the cap. Cleanup has not deleted the anchor before that time. |
 
 **Tenant isolation.**
 
@@ -836,3 +851,5 @@ These items are outside this document's ownership and are recorded here for the 
 | 2026-12-18 | Applied founder decisions D-029…D-033: documented `user:provision` (HR Admin, Employee role only, `403` for other roles, tenant-scoped, audited `user.provisioned`) and the EMP/SYS boundary; marked status transition/rehire as deferred (D-030); made manager `employee:read:team` detail-only with no list (D-031); recorded ADR-004 defaults as the approved MVP baseline with an Argon2id pre-production benchmark and mandatory production security review (D-032); removed raw IP in favor of keyed HMAC-SHA-256 `ip_hash` for audit and sessions (D-033, KI-008). Updated §12.5 and EMP/SYS ACs. Status remains proposed. | BE |
 | 2026-12-18 | Final provisioning reconciliation: fixed the endpoint to `POST /employees/{id}/account` (SYS-owned, `user:provision`), aligned request fields (`email`, `temporary_password`), fixed Employee role, `201` response, `403` other roles, `404` cross-tenant, `409` duplicate link. Status remains proposed. | BE |
 | 2026-12-18 | H-1 fix: `POST /employees/{id}/account` is guarded only by `user:provision` (HR Admin) and always creates an EMPLOYEE account; Company Admin does not call it and keeps full user/role management via `user:manage` on separate surfaces; HR Admin never gets `user:manage`. Corrected §4.2, §5.6.7, and §5.6.10 (`employee.created` no longer implies account creation; added `user.provisioned`). Status remains proposed. | BE |
+| 2026-12-18 | TASK-SYS-001 contract reconciliation: password-policy violations now map to `400 AUTH_PASSWORD_POLICY`, while `422 VALIDATION_FAILED` is limited to non-policy request validation (missing/unknown field, wrong type, confirmation mismatch); `sid` documented as the stable refresh-token family id (`sessions.family_id`) with `replaced_by_session_id` chaining rows across rotation. Updated §4.2, §8.8, and added `AC-SYS-AUTH-14…16`. Status remains proposed. | BE |
+| 2026-12-18 | TASK-SYS-001 H-1 fix: documented `absolute_expires_at` as the immutable family anchor copied to successors and `rotated_at` on the predecessor; refresh is refused after the absolute cap regardless of sliding expiry; the 30-second grace is bounded by `rotated_at`; cleanup never deletes the anchor before `absolute_expires_at`. Updated §4.2/§8.8, added `AC-SYS-AUTH-17`, and noted the schema/migration change belongs to implementation. Status remains proposed. | BE |

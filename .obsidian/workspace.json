@@ -183,17 +183,18 @@
   },
   "active": "3724677db88803e8",
   "lastOpenFiles": [
-    "apps/api/dist/tsconfig.tsbuildinfo",
-    "apps/api/dist/main.js",
-    "apps/api/dist/main.js.map",
-    "apps/api/dist/app.module.js",
-    "apps/api/dist/app.module.js.map",
-    "apps/api/dist/prisma/prisma.service.js.map",
-    "apps/api/dist/prisma/prisma.module.js.map",
-    "apps/api/dist/prisma/prisma.service.js",
-    "apps/api/dist/prisma/prisma.module.js",
-    "apps/api/dist/prisma",
-    "apps/api/dist/health/health.module.js.map",
+    "orchestrator/tasks/TASK-DB-001.md",
+    "orchestrator/tasks/TASK-SCAF-001.md",
+    "apps/api/dist/modules/sys/sys.service.js.map",
+    "apps/api/dist/modules/sys/sys.service.js",
+    "apps/api/dist/modules/sys/sys.module.js.map",
+    "apps/api/dist/modules/sys/sys.module.js",
+    "apps/api/dist/modules/sys/sys.controller.js.map",
+    "apps/api/dist/modules/sys/sys.controller.js",
+    "apps/api/dist/modules/rpt/rpt.module.js.map",
+    "apps/api/dist/modules/rpt/rpt.module.js",
+    "apps/api/dist/modules/org/org.module.js.map",
+    "apps/api/dist/modules/org/org.module.js",
     "orchestrator/tasks/TASK-QA-001.md",
     "orchestrator/tasks/TASK-WEB-002.md",
     "orchestrator/tasks/TASK-WEB-001.md",
@@ -217,7 +218,6 @@
     "docs/03-architecture/ADR/ADR-002-tenant-isolation.md",
     "docs/03-architecture/ADR/ADR-001-authentication-and-session.md",
     "docs/03-architecture/TENANT-ISOLATION-ARCHITECTURE.md",
-    "docs/03-architecture/FRONTEND-ARCHITECTURE.md",
-    "docs/02-business/PERMISSION-MATRIX.md"
+    "docs/03-architecture/FRONTEND-ARCHITECTURE.md"
   ]
 }

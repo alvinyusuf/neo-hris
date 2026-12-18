@@ -18,10 +18,10 @@ Implement tenant-scoped employee identity CRUD without hard delete.
 [[SRS-EMPLOYEE]], [[API-CONTRACT]] EMP sections, [[DATABASE-DESIGN]] §4.8, [[BACKEND-ARCHITECTURE]] §5.6, [[PERMISSION-MATRIX]].
 
 ## Scope
-Create/list/detail/update/status; five-value status with create restrictions; required `employee_no`, `full_name`, `join_date`; optional contact/org/manager; cursor pagination, search/filter; manager/self scope; audit events. Account provisioning is separate.
+Create/list/detail/update/status; five-value status with create restrictions; required `employee_no`, `full_name`, `join_date`; optional contact/org/manager; cursor pagination, search/filter; manager/self scope; audit events; Employee account provisioning (`POST /employees/{id}/account`, `user:provision`, Employee role only) as the single owner.
 
 ## Exclusions
-Employee account provisioning (`POST /employees/{id}/account`, TASK-SYS-003), complex transitions/rehire (D-030), Manager list (D-031).
+Complex transitions/rehire (D-030), Manager list (D-031).
 
 ## Dependencies
 TASK-SYS-003, TASK-SYS-004.
