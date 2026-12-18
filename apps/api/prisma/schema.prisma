@@ -1,0 +1,216 @@
+// Neoprism HRIS - Slice 1 baseline schema.
+// Tenant isolation is enforced by the application (tenant_id on every
+// tenant-owned model + the Prisma tenant extension). Composite keys include
+// tenant_id so cross-tenant references can be rejected at the database.
+//
+// No attendance/leave models are defined in Slice 1.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  PROBATION
+  CONTRACT
+  RESIGNED
+  INACTIVE
+
+  @@map("employee_status")
+}
+
+enum AuditActorType {
+  USER
+  SYSTEM
+
+  @@map("audit_actor_type")
+}
+
+/// Company/tenant. All company-owned data carries tenant_id.
+model Tenant {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  companyCode String   @unique @map("company_code")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("tenants")
+}
+
+/// Login identity. users.employee_id is the authoritative employee link.
+/// status/role are strings in Slice 1; role normalization is owned by auth design.
+model User {
+  id                 String    @id @default(uuid()) @db.Uuid
+  tenantId           String    @map("tenant_id") @db.Uuid
+  employeeId         String?   @map("employee_id") @db.Uuid
+  email              String
+  passwordHash       String    @map("password_hash")
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
+  role               String    @default("EMPLOYEE")
+  status             String    @default("ACTIVE")
+  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  employee Employee? @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction)
+  sessions Session[]
+
+  @@unique([tenantId, email])
+  @@unique([tenantId, id])
+  @@unique([tenantId, employeeId])
+  @@map("users")
+}
+
+/// Rotating refresh-token sessions. Only a hash is stored; the raw IP is never stored.
+model Session {
+  id                  String    @id @default(uuid()) @db.Uuid
+  tenantId            String    @map("tenant_id") @db.Uuid
+  userId              String    @map("user_id") @db.Uuid
+  refreshTokenHash    String    @map("refresh_token_hash")
+  familyId            String    @map("family_id") @db.Uuid
+  replacedBySessionId String?   @map("replaced_by_session_id") @db.Uuid
+  expiresAt           DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt           DateTime? @map("revoked_at") @db.Timestamptz(6)
+  ipHash              String?   @map("ip_hash")
+  userAgent           String?   @map("user_agent")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, userId])
+  @@index([familyId])
+  @@map("sessions")
+}
+
+/// Append-only audit log. actor_user_id is a value without an FK so history survives.
+model AuditLog {
+  id           String         @id @default(uuid()) @db.Uuid
+  tenantId     String?        @map("tenant_id") @db.Uuid
+  actorUserId  String?        @map("actor_user_id") @db.Uuid
+  actorType    AuditActorType @default(USER) @map("actor_type")
+  action       String
+  entityType   String         @map("entity_type")
+  entityId     String?        @map("entity_id") @db.Uuid
+  before       Json?
+  after        Json?
+  metadata     Json?
+  requestId    String?        @map("request_id") @db.Uuid
+  ipHash       String?        @map("ip_hash")
+  userAgent    String?        @map("user_agent")
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([tenantId, createdAt])
+  @@index([actorUserId])
+  @@map("audit_logs")
+}
+
+model Department {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  name      String
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  employees Employee[]
+
+  @@unique([tenantId, name])
+  @@unique([tenantId, id])
+  @@map("departments")
+}
+
+model Position {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  name      String
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  employees Employee[]
+
+  @@unique([tenantId, name])
+  @@unique([tenantId, id])
+  @@map("positions")
+}
+
+model WorkLocation {
+  id                      String   @id @default(uuid()) @db.Uuid
+  tenantId                String   @map("tenant_id") @db.Uuid
+  name                    String
+  latitude                Decimal  @db.Decimal(9, 6)
+  longitude               Decimal  @db.Decimal(9, 6)
+  gpsRadiusM              Int      @map("gps_radius_m")
+  gpsAccuracyThresholdM   Decimal? @map("gps_accuracy_threshold_m") @db.Decimal(6, 2)
+  timezone                String
+  isActive                Boolean  @default(true) @map("is_active")
+  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  employees Employee[]
+
+  @@unique([tenantId, name])
+  @@unique([tenantId, id])
+  @@map("work_locations")
+}
+
+/// Employee master data. No hard delete: RESIGNED/INACTIVE + deactivated_at.
+model Employee {
+  id              String         @id @default(uuid()) @db.Uuid
+  tenantId        String         @map("tenant_id") @db.Uuid
+  employeeNo      String         @map("employee_no")
+  fullName        String         @map("full_name")
+  email           String?
+  phone           String?
+  birthDate       DateTime?      @map("birth_date") @db.Date
+  address         String?
+  departmentId    String?        @map("department_id") @db.Uuid
+  positionId      String?        @map("position_id") @db.Uuid
+  workLocationId  String?        @map("work_location_id") @db.Uuid
+  managerId       String?        @map("manager_id") @db.Uuid
+  joinDate        DateTime       @map("join_date") @db.Date
+  status          EmployeeStatus @default(ACTIVE)
+  deactivatedAt   DateTime?      @map("deactivated_at") @db.Timestamptz(6)
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  department      Department?      @relation(fields: [tenantId, departmentId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction, map: "employees_department_id_fkey")
+  position        Position?        @relation(fields: [tenantId, positionId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction, map: "employees_position_id_fkey")
+  workLocation    WorkLocation?    @relation(fields: [tenantId, workLocationId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction, map: "employees_work_location_id_fkey")
+  manager         Employee?        @relation("EmployeeManager", fields: [tenantId, managerId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction, map: "employees_manager_id_fkey")
+  directReports   Employee[]       @relation("EmployeeManager")
+  user            User?
+  emergencyContacts EmergencyContact[]
+
+  @@unique([tenantId, employeeNo])
+  @@unique([tenantId, email])
+  @@unique([tenantId, id])
+  @@index([tenantId, managerId])
+  @@index([tenantId, status])
+  @@index([tenantId, departmentId])
+  @@index([tenantId, workLocationId])
+  @@map("employees")
+}
+
+model EmergencyContact {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  employeeId   String   @map("employee_id") @db.Uuid
+  name         String
+  relationship String?
+  phone        String
+  isPrimary    Boolean  @default(false) @map("is_primary")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([tenantId, employeeId])
+  @@map("emergency_contacts")
+}

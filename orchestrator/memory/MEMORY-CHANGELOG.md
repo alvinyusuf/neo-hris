@@ -9,6 +9,12 @@ tags: [memory, changelog]
 
 # Memory Changelog
 
+## 2026-12-18 — Slice 1 scaffold
+- Created `apps/api`, `apps/web`, `apps/mobile`, `packages/shared`, Prisma schema, Docker Compose, CI, and development documentation.
+- Node typecheck, lint, and build pass; Prisma schema validates.
+- Independent QA: 6 PASS, 1 PARTIAL (Prisma validate passes, connection blocked), 3 BLOCKED (Flutter analyze, PostgreSQL start, initial migration).
+- Next executable task is TASK-SYS-001; DB-backed evidence requires Docker/PostgreSQL, mobile evidence requires the Flutter SDK.
+
 ## 2026-12-18 — D-029–D-033 and Slice 1 authorization
 - Registered D-029–D-033: `user:provision` (HR Admin, Employee only), Slice 1 lifecycle scope, Manager detail-only, ADR-004 baseline approval, and IP privacy (`ip_hash` only).
 - H-1 (provisioning authority) and H-2 (account creation) resolved; independent re-check found no High.

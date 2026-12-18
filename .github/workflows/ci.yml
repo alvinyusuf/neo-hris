@@ -1,0 +1,90 @@
+name: CI
+
+# CI is a pipeline definition only. It is not executed in this environment
+# (no Docker daemon, no Flutter SDK, and no pnpm install has been run yet).
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node:
+    name: Node (lint, typecheck, build)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Enable pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.9.1
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # The lockfile must be committed; the orchestrator installs once locally
+      # before this job can run with --frozen-lockfile.
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Build
+        run: pnpm build
+
+  flutter:
+    name: Flutter (analyze, test)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Detect mobile app
+        id: mobile
+        shell: bash
+        run: |
+          if [ -f apps/mobile/pubspec.yaml ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "apps/mobile is not scaffolded yet; skipping Flutter steps."
+          fi
+
+      - name: Install dependencies
+        if: steps.mobile.outputs.exists == 'true'
+        working-directory: apps/mobile
+        run: flutter pub get
+
+      - name: Analyze
+        if: steps.mobile.outputs.exists == 'true'
+        working-directory: apps/mobile
+        run: flutter analyze
+
+      - name: Test (if tests exist)
+        if: steps.mobile.outputs.exists == 'true'
+        working-directory: apps/mobile
+        shell: bash
+        run: |
+          if [ -d test ] && find test -name '*_test.dart' | grep -q .; then
+            flutter test
+          else
+            echo "No Flutter tests found; skipping."
+          fi

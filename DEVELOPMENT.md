@@ -1,0 +1,127 @@
+# Development Guide
+
+Engineering documentation is written in English (D-013). This guide covers local
+setup for the Neoprism HRIS monorepo. Product and business documentation lives in
+`docs/`.
+
+## 1. Prerequisites
+
+| Tool | Version | Notes |
+|---|---|---|
+| Node.js | >= 22 | CI uses Node 22. The current environment has Node v24. |
+| pnpm | 12.9.1 | Declared in the root `package.json` (`packageManager`). |
+| Docker + Docker Compose | current | Required for PostgreSQL. The Docker CLI is present here, but the daemon is not running. |
+| Flutter / Dart | stable | Only for `apps/mobile`. Not installed in this environment. |
+| Git | current | |
+
+## 2. Install
+
+From the repository root:
+
+```bash
+pnpm install
+```
+
+Do not run installs concurrently with another session. The orchestrator performs
+the first install once; afterwards use the lockfile. CI runs
+`pnpm install --frozen-lockfile`, so `pnpm-lock.yaml` must be committed.
+
+## 3. Environment setup
+
+1. Copy the example file:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Replace every placeholder in `.env`. Generate secrets locally, for example:
+
+   ```bash
+   openssl rand -base64 32
+   ```
+
+   `JWT_SECRET`, `JWT_REFRESH_SECRET`, and `IP_HASH_SECRET` must be random and
+   distinct. `IP_HASH_SECRET` keys the HMAC-SHA-256 used for `ip_hash`; no raw IP
+   is stored (D-033).
+
+3. `.env` is ignored by Git. Never commit real credentials or secrets, and never
+   put production personal data in fixtures.
+
+The demo numeric values in `.env.example` (GPS radius, accuracy threshold, grace
+period, leave entitlement, retention) are configuration, not legal policy.
+
+## 4. Database
+
+PostgreSQL is provided by `docker-compose.yml`.
+
+```bash
+# Requires a running Docker daemon
+docker compose up -d postgres
+docker compose ps
+docker compose down
+```
+
+The compose file can be validated without starting the daemon:
+
+```bash
+docker compose config
+```
+
+`DATABASE_URL` in `.env` must point at the compose database
+(`postgresql://...@localhost:5432/neo_hris?schema=public`). Prisma commands belong
+to the API app; `apps/api` is scaffolded and exposes Prisma scripts in its package.json.
+
+## 5. Build, typecheck, test
+
+```bash
+pnpm build       # recursive build of workspace packages
+pnpm typecheck   # recursive typecheck
+pnpm lint        # recursive lint (where a package defines it)
+pnpm test        # recursive tests (where a package defines them)
+```
+
+Shared package only:
+
+```bash
+pnpm --filter @neo-hris/shared build
+pnpm --filter @neo-hris/shared typecheck
+```
+
+## 6. Workspace layout
+
+```
+apps/                  # api (NestJS), web (Next.js), mobile (Flutter) - scaffolded separately
+packages/shared/       # @neo-hris/shared: Zod schemas + inferred TS types
+docs/                  # product, business, architecture, quality documentation
+orchestrator/          # agent orchestration and persistent memory
+docker-compose.yml     # local PostgreSQL
+.github/workflows/     # CI definitions
+```
+
+`packages/shared` is consumed by TypeScript apps only. Flutter generates its
+types from `openapi.yaml`, not from this package (D-010).
+
+## 7. CI
+
+`.github/workflows/ci.yml` defines two jobs:
+
+- **node** - checkout, pnpm setup, Node 22, `pnpm install --frozen-lockfile`,
+  lint, typecheck, build.
+- **flutter** - `subosito/flutter-action`, then `flutter analyze` and
+  conditional `flutter test` in `apps/mobile`. The steps are skipped until
+  `apps/mobile/pubspec.yaml` exists.
+
+CI is **not executed locally** in this environment. The workflow file is a
+definition; it is not evidence that the pipeline passes.
+
+## 8. Environment limitations (blocked, not passed)
+
+| Item | Status | Consequence |
+|---|---|---|
+| Docker daemon | Not running | Database-backed checks, migrations, and integration tests are **blocked**. `docker compose config` syntax validation is possible. |
+| Flutter / Dart SDK | Not installed | `flutter analyze` and `flutter test` are **blocked**; no mobile acceptance claim can be made. |
+| pnpm install | Completed (pnpm 12.9.1) | Build/typecheck pass for `packages/shared`, `apps/api`, and `apps/web`; Flutter and database checks remain blocked by the SDK/daemon. |
+| OpenAPI validator | Not installed | `openapi.yaml` is checked by parsing + `$ref` resolution, not a full validator. |
+
+Blocked items are not passed. Re-run them when the missing tool or service is
+available and record the evidence.

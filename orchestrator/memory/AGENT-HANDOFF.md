@@ -11,39 +11,36 @@ tags: [handoff, memory]
 
 ## Session summary
 - **Date:** 2026-12-18
-- **Task:** D-029–D-033 registration, final SYS/EMP contract verification, and Slice 1 scaffold authorization.
-- **Status:** Decisions registered; H-1 (provisioning authority) and H-2 (account creation) resolved; independent re-check found no High. QA has 294 designed scenarios. Documentation checkpoint approved; Slice 1 scaffolding authorized.
+- **Task:** D-029–D-033 registration, contract closure, Git checkpoint, and Slice 1 scaffold.
+- **Status:** Documentation checkpoint tagged; scaffold created and independently verified. QA: **6 PASS, 1 PARTIAL, 3 BLOCKED**. Next executable task is **TASK-SYS-001 (Authentication)**.
 
 ## Repository state
-- `main` with 4 commits (`0f52ebd`, `4be4335`, `91e0bf1`, `c8d6f56`, then `878ddf6`); working tree was clean at task start.
-- Documentation changes from this task are pending the checkpoint commit.
-- No application source, package manifest, Prisma schema, test runner, or deployment exists yet.
+- Branch `feat/sys-foundation`, based on `main`; documentation checkpoint commit `4a42c36`, tag `v0.1-docs-approved`.
+- Slice 1 scaffold is uncommitted in the working tree.
+- No feature implementation exists; only scaffolding and placeholders.
 
 ## Changes
 - `DECISION-REGISTER`: D-029–D-033 registered; D-002/D-003 reconfirmed.
-- Business: `SRS-EMPLOYEE` extended for `user:provision`, lifecycle deferral, and Manager detail-only; `PERMISSION-MATRIX` updated.
-- Architecture: provisioning endpoint `POST /employees/{id}/account`, SYS baseline approval, `sessions.ip_hash` and audit `ip_hash`; OpenAPI 34 paths / 48 operations / 56 schemas.
-- Backend/frontend/mobile/test documents aligned.
-- QA: 294 unique scenarios; `SRS-EMPLOYEE` 19 FR / 26 AC with zero orphans.
+- Contracts: `user:provision`, `POST /employees/{id}/account`, Manager detail-only, lifecycle deferral, ADR-004 baseline approval, `ip_hash` in sessions and audit.
+- Scaffold: `apps/api` (NestJS + Prisma), `apps/web` (Next.js), `apps/mobile` (Flutter skeleton), `packages/shared` (Zod), Docker Compose, CI, `DEVELOPMENT.md`, `.env.example`.
+- Task records: `TASK-SYS-001…004`, `TASK-EMP-001`, `TASK-WEB-001/002`, `TASK-QA-001`.
 
-## Evidence and limitations
-- Independent H-1 re-check: RESOLVED; no Critical/High remains.
-- **No test has been executed.** All 294 scenarios are `not-run`.
-- Docker daemon is not running; Flutter/Dart SDK is not installed; Argon2id benchmark and production security/legal review remain.
-- `sessions.ip_hash` uses a keyed HMAC-SHA-256; the secret is deployment-managed and never committed.
+## Verification
+- Node: typecheck, lint, and build pass for shared/api/web; Prisma schema validates.
+- QA independent: backend build PASS, frontend build PASS, CI-equivalent PASS, env docs PASS (minor gaps fixed), no secrets PASS, independent verification PASS; Prisma validate PASS but connection BLOCKED; Flutter analyze, PostgreSQL start, and initial migration BLOCKED.
+- **No application test has been executed.** No feature is claimed working.
 
 ## Blockers / open
-- Docker daemon unavailable → PostgreSQL start, Prisma migration, and DB integration tests blocked.
-- Flutter SDK absent → `flutter analyze`/mobile scaffold acceptance blocked.
-- Production audit/location retention and security review pending.
-- OQ-EMP-04 (later lifecycle), OQ-EMP-12 (Manager list later), update concurrency, personal-field visibility.
+- Docker daemon not running → PostgreSQL, migration, and DB integration tests blocked (KI-011).
+- Flutter/Dart SDK not installed → mobile analyze/test blocked (KI-012).
+- Production security review, Argon2id benchmark, and legal retention verification remain.
+- OQ-EMP-04 (later lifecycle) and OQ-EMP-12 (Manager list later) remain deferred.
 
 ## Exact next actions
-1. Create the documentation checkpoint (commit, tag `v0.1-docs-approved`, branch `feat/sys-foundation`).
-2. Scaffold `apps/api`, `apps/web`, `apps/mobile`, `packages/shared`, Docker Compose, Prisma, CI, and environment templates.
-3. Install dependencies and build the Node apps; report the Docker/Flutter items as blocked.
-4. Create executable task records for SYS/EMP/WEB/QA work.
-5. QA verifies the scaffold independently before any feature implementation.
+1. Founder acknowledges scaffold acceptance status (partial).
+2. Start **TASK-SYS-001 Authentication** (unit/contract work can proceed; DB integration evidence waits for PostgreSQL).
+3. Implement TASK-SYS-002/003/004, then TASK-EMP-001, TASK-WEB-001/002, TASK-QA-001.
+4. Do not mark a task DONE without executed test evidence and independent review.
 
 ## Proposed memory updates from specialists
-- All proposals were verified and consolidated. No recommendation is recorded as an approved decision.
+- Verified scaffold and QA facts were consolidated. No recommendation is recorded as an approved decision.

@@ -1,0 +1,57 @@
+---
+id: TASK-WEB-001
+type: task
+status: backlog
+owner: fe
+created: 2026-12-18
+updated: 2026-12-18
+priority: high
+tags: [hris, task, web, auth]
+---
+
+# TASK-WEB-001 — Authentication UI
+
+## Objective
+Implement the Next.js login, forced-change, logout, and admin-reset UI against the auth contract.
+
+## Context and source documents
+[[FRONTEND-ARCHITECTURE]] §4, [[API-CONTRACT]], [[openapi.yaml]], [[AUTHENTICATION-ARCHITECTURE]].
+
+## Scope
+Login form (email, password, optional company code); generic credential errors; forced password change; logout; admin reset form (admin-supplied temporary password, never generated/displayed/logged); 429/403 states; no token in localStorage.
+
+## Exclusions
+Employee pages (TASK-WEB-002), provisioning (WEB-002).
+
+## Dependencies
+TASK-SYS-001.
+
+## Delegation
+| Agent | Responsibility | Expected output |
+|---|---|---|
+| fe | UI + forms + tests | Pages and component tests |
+| sa | Contract review | Review |
+
+## Acceptance criteria
+- [ ] Login works with/without company code.
+- [ ] Forced change blocks the app shell.
+- [ ] Reset form returns 204 and clears the password state.
+- [ ] No token is stored in localStorage/sessionStorage.
+
+## Files expected to change
+`apps/web/app/login/**`, `apps/web/app/(app)/layout.tsx`, `apps/web/lib/**`, tests.
+
+## Verification plan
+Component tests with mocked API; web smoke against a running API.
+
+## Decisions / assumptions
+Refresh token is httpOnly cookie; access token in memory.
+
+## Progress log
+- 2026-12-18: Task record created.
+
+## Final report
+Pending.
+
+## Related documents
+[[SLICE-001-SYS-EMP-WEB]], [[TEST-STRATEGY]].

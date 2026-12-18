@@ -21,6 +21,8 @@ A concise index of unresolved issues. Detailed issue/task records remain the sou
 | KI-005 | Review reconciliation | H-1 and H-2 resolved; independent re-check found no High; residual Low metadata items | Low | In review | orchestrator | Optional metadata cleanup | [[AGENT-HANDOFF]] |
 | KI-009 | Authorization decision | RESOLVED by D-029: HR Admin uses `user:provision` (Employee only); Company Admin keeps `user:manage` on separate surfaces | High | Resolved | founder/BA/SA | None | [[SRS-EMPLOYEE]] |
 | KI-010 | Business rule | D-030 defers status transitions/rehire; D-031 limits Manager to detail-only in Slice 1; later list scope remains open (OQ-EMP-12) | Medium | Deferred | BA/founder | Revisit after Slice 1 | [[SRS-EMPLOYEE]] |
+| KI-011 | Environment blocker | Docker daemon is not running; PostgreSQL start, migration, and DB integration tests cannot execute | High | Open | orchestrator/be | Start Docker Desktop or provide PostgreSQL | [[DEVELOPMENT]] |
+| KI-012 | Environment blocker | Flutter/Dart SDK is not installed; mobile analyze/test cannot execute | High | Open | mobile-engineer | Install Flutter SDK | [[DEVELOPMENT]] |
 | KI-008 | Privacy consistency | RESOLVED by D-033: `sessions.ip_hash` and audit `ip_hash` use the same keyed HMAC-SHA-256; no raw IP persisted | Low | Resolved | SA | None | [[DATABASE-DESIGN]] |
 | KI-006 | Security contract conflict | Temporary-password delivery reconciled and independently verified (admin-supplied, 204, never returned/logged) | High | Resolved | SA/BE | None | [[AUTHENTICATION-ARCHITECTURE]] |
 | KI-007 | Business rule conflict | Pending release on rejection/cancellation reconciled and independently verified in SRS, backend, and database docs | High | Resolved | BA/BE/SA | None | [[SRS-LEAVE]] |
