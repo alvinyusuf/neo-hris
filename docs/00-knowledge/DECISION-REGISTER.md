@@ -53,12 +53,13 @@ Approved during project initialization after review of the Initialization Decisi
 | D-031 | Founder 2026-12-18 | Manager employee visibility | Manager access remains detail-only under an explicitly authorized direct-report scope. Manager employee list access is not implemented yet and is revisited after business requirements are approved. | Product/Security |
 | D-032 | Founder 2026-12-18 | SYS technical defaults | ADR-004 adopted defaults are approved as the MVP implementation baseline, preserving all configurable parameters and security requirements. Argon2id must be benchmarked before production release; a production security review remains mandatory. | Security/Technical |
 | D-033 | Founder 2026-12-18 | IP privacy | Raw IP addresses are not persisted in audit events. Use a documented privacy-preserving hash strategy and reconcile `sessions.ip_address` with the audit schema consistently, preserving security-investigation needs without unnecessary raw-IP retention. | Privacy/Security |
+| D-034 | Founder 2026-12-18 | Password-change session scope | On a successful self-service password change, revoke all other active session families of the user and preserve the current authenticated family. The current session stays usable; other devices can no longer authenticate or refresh. Audit the password change and revocations without logging passwords, tokens, or secrets. Founder approved Option B. | Security |
 
 Detailed business rules live in [[BRD-ATTENDANCE]], [[BRD-LEAVE]], and the SRS documents once authored. Canonical technical design lives in `docs/03-architecture/`.
 
 ## Decision status summary
 
-- **Approved:** D-001 (project brief), D-004 through D-033 (founder; D-017 to D-024 approved 2026-12-17; D-025 to D-028 and D-029 to D-033 approved 2026-12-18).
+- **Approved:** D-001 (project brief), D-004 through D-034 (founder; D-017 to D-024 approved 2026-12-17; D-025 to D-028 and D-029 to D-034 approved 2026-12-18).
 - **Confirmed 2026-12-17:** D-002 (see D-020), D-003 (see D-021); reconfirmed 2026-12-18 by D-028.
 - **Deferred:** see below.
 
@@ -106,3 +107,4 @@ Use [[TEMPLATE-ADR]] for technical decisions and update this register with links
 | 2026-12-17 | Registered founder approvals FD-01 to FD-08 as D-017 to D-024; confirmed D-002/D-003 via D-020/D-021. | orchestrator |
 | 2026-12-18 | Registered founder approvals D-025 to D-028: four-role reconfirmation, 365-day configurable audit retention (AUD-P-04), first vertical slice, and development architecture reconfirmation. | orchestrator |
 | 2026-12-18 | Registered founder approvals D-029 to D-033: `user:provision` account provisioning, Slice 1 lifecycle scope, Manager detail-only visibility, SYS technical defaults baseline, and IP-privacy reconciliation. | orchestrator |
+| 2026-12-18 | Registered founder approval D-034: self-service password change revokes all other session families while preserving the current session. | orchestrator |

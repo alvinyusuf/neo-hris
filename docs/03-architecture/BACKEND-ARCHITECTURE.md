@@ -183,7 +183,7 @@ Password policy (D-022): minimum 12 characters, passphrases supported, no mandat
 
 **Refresh (rotation)**
 1. Validate the refresh token by hash against the session record.
-2. Refuse when the family's immutable `absolute_expires_at` has passed, regardless of the sliding expiry (`401 AUTH_SESSION_EXPIRED`; re-login required).
+2. Refuse when the family's immutable `absolute_expires_at` has passed, regardless of the sliding expiry (`401 AUTH_SESSION_REVOKED`; re-login required).
 3. `sid` is the refresh-token **family id** (`sessions.family_id`) and is stable across rotation: it identifies the session family, not an individual row. `replaced_by_session_id` chains each rotated row to its successor.
 4. Detect reuse: a rotated/revoked token presented again revokes the session family and raises an audit security event.
 5. Insert a successor row (same `family_id`, same `absolute_expires_at`), set the predecessor's `replaced_by_session_id` and `rotated_at`, store only the new token hash, and issue a new short-lived access token.
@@ -198,6 +198,12 @@ Password policy (D-022): minimum 12 characters, passphrases supported, no mandat
 - The administrator supplies the temporary password; the server validates it against the password policy (D-022), stores only its Argon2id hash, sets `must_change_password = true`, and revokes all sessions for that user. A policy violation is `400 AUTH_PASSWORD_POLICY` (not `422`); only malformed/missing fields are `422 VALIDATION_FAILED`.
 - Response is `204 No Content`: the temporary password is never echoed in the response and never written to logs, audit payloads, or error details. The administrator communicates it out-of-band; email delivery is deferred.
 - Next login only allows changing the password. Session revocation is effective immediately because the guard checks session validity on every request.
+
+**Self-service password change (D-034)**
+- Endpoint is SYS-owned and authenticated (final path owned by [[API-CONTRACT]]); the user supplies the current password plus the new password (and confirmation).
+- Password-policy violations return `400 AUTH_PASSWORD_POLICY`; non-policy request errors (missing/unknown field, wrong type, confirmation mismatch) return `422 VALIDATION_FAILED` (§4.2 password error mapping).
+- On success: revoke **all other active session families** of the user, preserve the current authenticated family, and keep the current session usable. Other devices can no longer authenticate or refresh; their refresh attempts fail with `401 AUTH_SESSION_REVOKED`.
+- Audit `auth.password.changed` plus the revocations (count and reason), never passwords, tokens, hashes, or secrets.
 
 **Employee account provisioning (D-029)**
 - Final endpoint: `POST /employees/{id}/account` ([[API-CONTRACT]]). It is **SYS-owned** and guarded by `user:provision`; the employee path only identifies the target record, and EMP does not write `users` (§3.3).
@@ -591,7 +597,7 @@ Additional invariants:
 
 - Lockout and rate-limit responses must not disclose whether the account exists; the counter is keyed by normalized email/account and by source IP.
 - Password-policy violations return `400 AUTH_PASSWORD_POLICY`; `422 VALIDATION_FAILED` covers only non-policy request validation (missing/unknown field, wrong type, confirmation mismatch). See §4.2.
-- Admin password reset, password change, deactivation, and reuse detection revoke the affected session(s); the per-request session check makes revocation effective on the next request.
+- Admin password reset and deactivation revoke the affected session(s); reuse detection revokes the family. A successful self-service password change (D-034) revokes all other active session families but preserves the current authenticated family, which stays usable; other families' refresh fails with `401 AUTH_SESSION_REVOKED`. The per-request session check makes revocation effective on the next request.
 - A session whose token `tid`/`sub` does not match the stored session/user is revoked and rejected.
 - The Prisma schema/migration change adding `absolute_expires_at` and `rotated_at` belongs to the TASK-SYS-001 implementation; this document records the backend contract only.
 
@@ -665,7 +671,8 @@ Each criterion is testable at the API/integration layer with real PostgreSQL unl
 | AC-SYS-AUTH-14 | A password shorter than 12 characters or otherwise failing D-022 | It is submitted on change/reset/provisioning | `400 AUTH_PASSWORD_POLICY`; the password is not stored or logged. |
 | AC-SYS-AUTH-15 | A valid refresh token | It is rotated | `sid`/family id is unchanged; the successor row has the same `family_id`; the predecessor's `replaced_by_session_id` points to the successor. |
 | AC-SYS-AUTH-16 | A change-password request whose confirmation does not match | It is submitted | `422 VALIDATION_FAILED` (non-policy validation), not `400 AUTH_PASSWORD_POLICY`. |
-| AC-SYS-AUTH-17 | A session family whose `absolute_expires_at` has passed | Refresh is attempted with an otherwise valid sliding token | Refresh is refused (`401 AUTH_SESSION_EXPIRED`), the family is revoked, and re-login is required; no successor can extend the cap. Cleanup has not deleted the anchor before that time. |
+| AC-SYS-AUTH-17 | A session family whose `absolute_expires_at` has passed | Refresh is attempted with an otherwise valid sliding token | Refresh is refused (`401 AUTH_SESSION_REVOKED`), the family is revoked, and re-login is required; no successor can extend the cap. Cleanup has not deleted the anchor before that time. |
+| AC-SYS-AUTH-18 | A user authenticated in family A with other active families B/C | A self-service password change succeeds in A | A stays usable; B/C are revoked; their refresh fails with `401 AUTH_SESSION_REVOKED`; `auth.password.changed` and revocation counts/reason are audited without passwords, tokens, or secrets. |
 
 **Tenant isolation.**
 
@@ -853,3 +860,4 @@ These items are outside this document's ownership and are recorded here for the 
 | 2026-12-18 | H-1 fix: `POST /employees/{id}/account` is guarded only by `user:provision` (HR Admin) and always creates an EMPLOYEE account; Company Admin does not call it and keeps full user/role management via `user:manage` on separate surfaces; HR Admin never gets `user:manage`. Corrected §4.2, §5.6.7, and §5.6.10 (`employee.created` no longer implies account creation; added `user.provisioned`). Status remains proposed. | BE |
 | 2026-12-18 | TASK-SYS-001 contract reconciliation: password-policy violations now map to `400 AUTH_PASSWORD_POLICY`, while `422 VALIDATION_FAILED` is limited to non-policy request validation (missing/unknown field, wrong type, confirmation mismatch); `sid` documented as the stable refresh-token family id (`sessions.family_id`) with `replaced_by_session_id` chaining rows across rotation. Updated §4.2, §8.8, and added `AC-SYS-AUTH-14…16`. Status remains proposed. | BE |
 | 2026-12-18 | TASK-SYS-001 H-1 fix: documented `absolute_expires_at` as the immutable family anchor copied to successors and `rotated_at` on the predecessor; refresh is refused after the absolute cap regardless of sliding expiry; the 30-second grace is bounded by `rotated_at`; cleanup never deletes the anchor before `absolute_expires_at`. Updated §4.2/§8.8, added `AC-SYS-AUTH-17`, and noted the schema/migration change belongs to implementation. Status remains proposed. | BE |
+| 2026-12-18 | Finalized the error-code residual and D-034: replaced the non-canonical session-expired code with the canonical `AUTH_SESSION_REVOKED` (401); documented self-service password change revoking all other active session families while preserving the current family, with other families' refresh failing as revoked and `auth.password.changed` plus revocation counts/reason audited without secrets. Updated §4.2/§8.8 and added `AC-SYS-AUTH-18`. Status remains proposed. | BE |

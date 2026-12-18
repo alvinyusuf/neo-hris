@@ -1,7 +1,7 @@
 ---
 id: TASK-QA-001
 type: task
-status: backlog
+status: blocked
 owner: qa
 created: 2026-12-18
 updated: 2026-12-18

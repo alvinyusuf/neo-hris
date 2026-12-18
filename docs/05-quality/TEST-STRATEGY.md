@@ -202,7 +202,7 @@ Each step has at least one failure-path scenario (§5.6, §5.7).
 
 ### 5.9 Authentication SYS contract (`TC-AUTH-020`+)
 
-Baseline: access token 15 minutes; refresh 7 days sliding; absolute session 30 days; rotation with hashed refresh and reuse detection; 30-second concurrent-refresh grace; HS256 with `kid` rotation; cookie `HttpOnly`/`Secure`/`SameSite=Lax`/`Path=/auth`; CSRF origin + double-submit; rate limit 5/15 min per account and 20/15 min per IP with a 15-minute lockout; inactive account `403` only after valid credentials; admin reset `204` with no secret, all sessions revoked, forced change; Argon2id. The absolute cap is read from `absolute_expires_at`, set at login and immutable across rotation; the grace window is measured from `rotated_at`.
+Baseline: access token 15 minutes; refresh 7 days sliding; absolute session 30 days; rotation with hashed refresh and reuse detection; 30-second concurrent-refresh grace; HS256 with `kid` rotation; cookie `HttpOnly`/`Secure`/`SameSite=Lax`/`Path=/auth`; CSRF origin + double-submit; rate limit 5/15 min per account and 20/15 min per IP with a 15-minute lockout; inactive account `403` only after valid credentials; admin reset `204` with no secret, all sessions revoked, forced change; Argon2id. The absolute cap is read from `absolute_expires_at`, set at login and immutable across rotation; the grace window is measured from `rotated_at`. A self-service password change revokes every other session family and keeps the current family usable (D-034).
 
 | ID | Scenario | Layer | Expected outcome | Traces to |
 |---|---|---|---|---|
@@ -228,7 +228,7 @@ Baseline: access token 15 minutes; refresh 7 days sliding; absolute session 30 d
 | TC-AUTH-039 | Forced password change after reset | Integration | Login with the temporary password issues only a restricted session; protected endpoints return `403 AUTH_PASSWORD_CHANGE_REQUIRED` until the change completes | D-014/D-017; API §7 |
 | TC-AUTH-040 | Stored credential is an Argon2id hash | Integration (DB) | Only an Argon2id hash is stored for passwords and temporary passwords; no plaintext anywhere | D-008/D-022 |
 | TC-AUTH-041 | Reset authorization and tenant scope | Security negative | Company Admin with `user:manage` resets a user in its tenant; a target in another tenant yields `404`; HR Admin or Manager without `user:manage` gets `403 AUTH_FORBIDDEN` | PERMISSION-MATRIX; D-015/D-017 |
-| TC-AUTH-042 | Forced change completes and clears the flag | Integration | After `change-password`, `must_change_password` is false and a normal login is possible; revocation of other sessions is asserted only after AUTH §4.5 decides its scope (see §8) | D-014/D-022; AUTH §4.6 |
+| TC-AUTH-042 | Forced change completes and clears the flag | Integration | After `change-password`, `must_change_password` is false and a normal login is possible; other session families are revoked and the current family stays usable (D-034, TC-AUTH-050) | D-014/D-022; AUTH §4.6; D-034 |
 | TC-AUTH-043 | Logout clears the cookie and revokes the session | Integration | `204`; `Set-Cookie` expires the refresh cookie; the old refresh token is rejected | AUTH §4.5 |
 | TC-AUTH-044 | Access token `tid`/`sub` mismatch with the session | Security negative | Session revoked, `principal_mismatch` audited, `401` | AUTH §4.2/§7; TENANT NT-TEN-09 |
 | TC-AUTH-045 | Web refresh without a cookie | Security negative | `401`; the server does not fall back to a body or header refresh token on web | AUTH §7 |
@@ -236,6 +236,10 @@ Baseline: access token 15 minutes; refresh 7 days sliding; absolute session 30 d
 | TC-AUTH-047 | Change password with a mismatched new-password confirmation | Integration | `422 VALIDATION_FAILED` (request validation, not a password-policy error); no password change | AUTH §7; D-022 |
 | TC-AUTH-048 | Absolute session cap source and immutability | Integration | The session is rejected when now ≥ `absolute_expires_at`; the value is set at login and is unchanged by any number of rotations | AC-SYS-AUTH-17; AUTH §4.1/§4.5; TC-AUTH-022 |
 | TC-AUTH-049 | Concurrent-refresh grace is bounded by `rotated_at` | Integration (concurrency) | A replay within 30 s of `rotated_at` returns the successor without revocation; after that window it is reuse and the family is revoked; a manipulated client clock cannot extend the grace | AC-SYS-AUTH-17; AUTH §4.4; TC-AUTH-024, TC-AUTH-025 |
+| TC-AUTH-050 | Self-service password change with other active session families | Integration | All other session families of the user are revoked; the current authenticated family remains usable for access and refresh | AC-SYS-AUTH-18; D-034 |
+| TC-AUTH-051 | Refresh from a family revoked by a password change | Integration | `401 AUTH_SESSION_REVOKED`; no new access or refresh token is issued | AC-SYS-AUTH-18; D-034 |
+| TC-AUTH-052 | Inspect audit and logs after a password change | Security negative | The password change and the revocation count/reason are recorded with actor and tenant; no password, token, hash, cookie, or secret appears | AC-SYS-AUTH-18; D-034; AC-SYS-AUD-04 |
+| TC-AUTH-053 | Absolute session expiry error code | Integration | At the cap the response is `401 AUTH_SESSION_REVOKED`, not an unregistered `AUTH_SESSION_EXPIRED`; re-login is required | AC-SYS-AUTH-18; D-034; TC-AUTH-022 |
 
 ### 5.10 Tenant isolation SYS contract (`TC-TEN-010`+)
 
@@ -724,6 +728,7 @@ Maps the SYS acceptance criteria used by [[SLICE-001-SYS-EMP-WEB]] to scenarios.
 | AC-SYS-AUTH-15 | TC-AUTH-016, TC-SYS-006 |
 | AC-SYS-AUTH-16 | TC-AUTH-047 |
 | AC-SYS-AUTH-17 | TC-AUTH-022, TC-AUTH-048, TC-AUTH-049 |
+| AC-SYS-AUTH-18 | TC-AUTH-050, TC-AUTH-051, TC-AUTH-052, TC-AUTH-053 |
 | AC-SYS-TEN-01 | TC-SYS-022 |
 | AC-SYS-TEN-02 | TC-SYS-021 |
 | AC-SYS-TEN-03 | TC-SYS-027 |
@@ -750,8 +755,9 @@ Maps the SYS acceptance criteria used by [[SLICE-001-SYS-EMP-WEB]] to scenarios.
 | D-031 | Manager detail-only direct-report access; no list | TC-SYS-041, TC-SYS-042, TC-SYS-043, TC-WEB-EMP-018 |
 | D-032 | ADR-004 SYS defaults are the approved MVP baseline, still configurable | TC-SYS-001 … TC-SYS-035 and §5.9–§5.13 |
 | D-033 | No raw IP persisted; `sessions.ip_hash` and audit `ip_hash` share one keyed HMAC-SHA-256 representation | TC-SYS-044, TC-SYS-045, TC-SYS-046, TC-SYS-047 |
+| D-034 | Self password change revokes other session families, keeps the current one; audit without secrets | TC-AUTH-050, TC-AUTH-051, TC-AUTH-052, TC-AUTH-053 |
 
-D-029 … D-033 are recorded in [[DECISION-REGISTER]] and are now reflected in [[SRS-EMPLOYEE]], [[PERMISSION-MATRIX]], [[API-CONTRACT]], `openapi.yaml`, and the architecture documents. Remaining gaps are tracked in §8.
+D-029 … D-034 are recorded in [[DECISION-REGISTER]] and are now reflected in [[SRS-EMPLOYEE]], [[PERMISSION-MATRIX]], [[API-CONTRACT]], `openapi.yaml`, and the architecture documents. Remaining gaps are tracked in §8.
 
 ## 8. Untestable or blocked criteria
 
@@ -788,7 +794,7 @@ D-029 … D-033 are recorded in [[DECISION-REGISTER]] and are now reflected in [
 | `status` requiredness at create | Partial | SRS §10 makes it optional with default `ACTIVE`; API-CONTRACT §14 flags the SRS as marking it required (TC-EMP-002) |
 | Emergency contacts | Partial | Field validation and business behavior are TODO (OQ-EMP-06); only route existence and authorization are testable |
 | Web inactive-account message | Partial | UI copy is unspecified; assert non-disclosure, not exact text (TC-WEB-EMP-004) |
-| Password-change session scope | Blocked | AUTH §4.5 leaves the scope of revocation open (TC-SYS-013) |
+| Password-change session scope | Resolved | D-034: other families revoked, current family preserved; `AUTH_SESSION_REVOKED` for revoked families and the absolute cap (TC-AUTH-050 … TC-AUTH-053) |
 | `sessions.ip_hash` vs audit `ip_hash` | Resolved in contract | D-033 implemented: [[DATABASE-DESIGN]] uses `sessions.ip_hash` (no `ip_address`) and `audit_logs.ip_hash`, both keyed HMAC-SHA-256; the secret is deployment-held (TC-SYS-045) |
 | IP-hash specification | Specified | Keyed HMAC-SHA-256 with a server-held secret; same representation in sessions and audit; secret rotation makes older hashes non-correlatable by design (TC-SYS-044 … TC-SYS-047) |
 | `user:provision` contract | Resolved | D-029; `user:provision` and `POST /employees/{id}/account` are published in [[PERMISSION-MATRIX]], [[API-CONTRACT]], `openapi.yaml`, and [[SRS-EMPLOYEE]] (TC-SYS-036 … TC-SYS-040) |
@@ -875,3 +881,4 @@ Every run records command, environment, date, expected/actual result, and output
 | 2026-12-18 | Reconciliation with the finished SA/BA revisions (no scenario ID or count change): SRS-EMPLOYEE re-verified at **19 FR / 26 AC** with zero orphans (added FR-EMP-017..019 and AC-EMP-022..026 mappings); D-033 marked implemented (`sessions.ip_hash`, keyed HMAC-SHA-256, no raw IP); `user:provision` and `POST /employees/{id}/account` marked published, removing the contract-pending notes; lifecycle/rehire (D-030) and Manager list (D-031) remain blocked/deferred; 294 unique test IDs re-confirmed. No test has been executed. | QA |
 | 2026-12-18 | TASK-SYS-001 contract reconciliation (no scenario ID or count change): password-policy failures recorded as `400 AUTH_PASSWORD_POLICY`, with `422 VALIDATION_FAILED` restricted to non-policy request validation (missing/unknown field, wrong type, confirmation mismatch); refresh/session cases use `sid` = `sessions.family_id`, stable across rotation, and reuse outside grace revokes the family; verified AC-SYS-AUTH-01 … AC-SYS-AUTH-13 each have at least one test ID; 294 unique test IDs unchanged. No test has been executed. | QA |
 | 2026-12-18 | Closed the AC-SYS-AUTH traceability gaps: added TC-AUTH-047 (confirmation mismatch → `422 VALIDATION_FAILED`), TC-AUTH-048 (`absolute_expires_at` immutable across rotation), and TC-AUTH-049 (grace bounded by `rotated_at`); mapped AC-SYS-AUTH-14 … AC-SYS-AUTH-17 in §7.7 (14 → TC-AUTH-007; 15 → TC-AUTH-016/TC-SYS-006; 16 → TC-AUTH-047; 17 → TC-AUTH-022/048/049); documented the session timestamps in §5.9. 297 unique test IDs, zero orphans. No test has been executed. | QA |
+| 2026-12-18 | D-034 and error-code residual: added TC-AUTH-050 (self password change revokes other families, current family usable), TC-AUTH-051 (revoked family refresh → `401 AUTH_SESSION_REVOKED`), TC-AUTH-052 (audit records change and revocation count/reason without secrets), and TC-AUTH-053 (absolute expiry uses `AUTH_SESSION_REVOKED`, not `AUTH_SESSION_EXPIRED`); mapped AC-SYS-AUTH-18 in §7.7 and added D-034 to §7.8; updated TC-AUTH-042 and the §8 password-change row. 301 unique test IDs, AC-SYS-AUTH-01 … 18 with zero orphans. No test has been executed. | QA |

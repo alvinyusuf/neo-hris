@@ -246,7 +246,7 @@ Revocation sources:
 |---|---|---|
 | User logout | Current session | `logout` |
 | Logout all devices *(endpoint optional)* | All sessions of user | `logout_all` |
-| Password change | All sessions except the current one *(open)* | `password_changed` |
+| Self-service password change (D-034) | All other active session families of the user; the current authenticated family is preserved | `password_changed` |
 | Admin password reset (D-014) | All sessions of target user | `admin_reset` |
 | Account/tenant deactivated | All sessions | `account_disabled` |
 | Refresh reuse detected | Token family/session | `reuse_detected` |
@@ -254,6 +254,10 @@ Revocation sources:
 | Admin revoke *(if exposed)* | Target session(s) | `admin_revoke` |
 
 Because every request checks the session row, revocation is effective immediately even though the access JWT is stateless and not yet expired.
+
+**Password-change scope (D-034, approved 2026-12-18).** On a successful self-service password change, revoke every **other** active session family of the user and preserve the current authenticated family; the current session remains usable. Other devices' refresh tokens fail with `401 AUTH_SESSION_REVOKED`. Admin-assisted reset remains all-sessions (D-014, D-017). Both paths audit `auth.password.changed` and the session revocations with counts and reason codes only — never passwords, tokens, or secrets.
+
+**Absolute session expiry code.** When a refresh is refused because `absolute_expires_at` has passed, the response is `401 AUTH_SESSION_REVOKED` (the canonical registry code in [[API-CONTRACT]] §7). `AUTH_SESSION_EXPIRED` is not a registry code and must not be used.
 
 ### 4.6 Admin-assisted password reset (D-014)
 
@@ -301,7 +305,7 @@ Semantics this architecture assumes:
 - Each successful refresh sets `rotated_at` on the presented row, marks it rotated (via `replaced_by_session_id`), and inserts a successor row in the same family with the **same** `absolute_expires_at`.
 - Presenting a row that already has a successor, or that is revoked, is theft evidence: revoke every row in the family.
 - The access-token `sid` identifies the refresh-token **family** (`sessions.family_id`, stable across rotation), so the per-request revocation check is a simple lookup. A row id is never used as `sid`; rotated rows are chained by `replaced_by_session_id`.
-- Logout revokes the family; password change/reset revokes all families of the user.
+- Logout revokes the family. Self-service password change revokes all **other** families but preserves the current one (D-034); admin reset revokes all families of the target user.
 - Only the hash is stored; the raw refresh token never touches the database or logs.
 
 Indexes, unique constraints, and referential actions are recorded in [[DATABASE-DESIGN]]. Retention of expired/revoked rows for audit is **open**, but constrained: at least one anchor-bearing row per family must be retained until `absolute_expires_at`, so cleanup can never erase the 30-day cap. The Prisma schema change for `absolute_expires_at`/`rotated_at` is TASK-SYS-001 implementation, not this documentation task.
@@ -317,7 +321,7 @@ Endpoint names, payloads, and error codes below are **proposed**; the final cont
 | POST | `/auth/login` | Authenticate, create session. | 200 access token (+ cookie/refresh body) | `AUTH_INVALID_CREDENTIALS`, `AUTH_ACCOUNT_DISABLED`, `AUTH_RATE_LIMITED` |
 | POST | `/auth/refresh` | Rotate refresh token, issue access token. | 200 access token (+ rotated refresh) | `AUTH_UNAUTHENTICATED`, `AUTH_TOKEN_REUSED`, `AUTH_SESSION_REVOKED` |
 | POST | `/auth/logout` | Revoke current session. | 204 | `AUTH_UNAUTHENTICATED` |
-| POST | `/auth/change-password` | Change own password (including forced change). | 204 | `AUTH_INVALID_CREDENTIALS`; `400 AUTH_PASSWORD_POLICY`; `422 VALIDATION_FAILED` (non-policy only) |
+| POST | `/auth/change-password` | Change own password (including forced change); other families revoked, current family preserved (D-034). | 204 | `AUTH_INVALID_CREDENTIALS`; `400 AUTH_PASSWORD_POLICY`; `422 VALIDATION_FAILED` (non-policy only) |
 | POST | `/users/{userId}/password-reset` | Admin sets a temporary password (D-014, D-017). | 204 (no body) | `400 AUTH_PASSWORD_POLICY`; `AUTH_FORBIDDEN`; `NOT_FOUND` |
 | GET | `/auth/me` | Resolve current principal/profile. | 200 | `AUTH_UNAUTHENTICATED` |
 
@@ -341,7 +345,8 @@ Contract rules:
 | Refresh token missing/expired | 401 `AUTH_UNAUTHENTICATED`; clear cookie; force login. |
 | Refresh token revoked | 401 `AUTH_SESSION_REVOKED`; clear cookie; force login. |
 | Refresh token reused | Revoke family + session; audit security event; 401 `AUTH_TOKEN_REUSED` and force login. |
-| Session revoked (logout, reset, password change) | Access token rejected on next request with `AUTH_SESSION_REVOKED` because the session check fails. |
+| Session revoked (logout, admin reset, other-family password change, absolute expiry, admin) | Access token or refresh rejected with `401 AUTH_SESSION_REVOKED` because the session check fails. On self-service password change the current family is not revoked (D-034). |
+| Absolute session cap reached | Refresh refused with `401 AUTH_SESSION_REVOKED` regardless of sliding expiry; family revoked; re-login required. `AUTH_SESSION_EXPIRED` is not used. |
 | Concurrent refresh | Client single-flight; a rotated token replayed within 30 seconds returns the successor; outside the grace window it is reuse and revokes the family (AUTH-P-10). |
 | Database unavailable | Fail closed (503); never skip authentication or tenant checks. |
 | Clock skew | Small configured leeway (implementation constant); do not disable expiry checks. |
@@ -468,3 +473,4 @@ No data migration is required for a greenfield database. Parameter values are re
 | 2026-12-18 | Reconciled with D-032/D-033: ADR-004 defaults described as the founder-approved MVP baseline (configurable, not a legal guarantee; Argon2id benchmark and production security review required), and `sessions.ip_address` replaced by keyed HMAC-SHA-256 `ip_hash` with no raw IP storage. | SA |
 | 2026-12-18 | Contract reconciliation: AMB-02 finalized (`AUTH_PASSWORD_POLICY` = `400`; `422 VALIDATION_FAILED` only for non-policy validation) in §4.6, §6, and §7; AMB-04 finalized (`sid` = refresh-token family id matching `sessions.family_id`, rows chained by `replaced_by_session_id`) in §4.1, §4.4, and §5. | SA |
 | 2026-12-18 | H-1 contract fix: the 30-day cap is persisted as the immutable family anchor `sessions.absolute_expires_at` (copied to every successor, enforced regardless of sliding expiry) with `sessions.rotated_at` bounding the 30-second grace. Row retention stays open but must preserve an anchor-bearing row. The Prisma change is TASK-SYS-001 implementation. | SA |
+| 2026-12-18 | D-034 finalized: self-service password change revokes all other active session families and preserves the current one (admin reset stays all-sessions); other devices receive `401 AUTH_SESSION_REVOKED`. Audited with counts/reasons only. Confirmed `AUTH_SESSION_REVOKED` as the absolute-expiry code; `AUTH_SESSION_EXPIRED` is not registered. | SA |

@@ -108,7 +108,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/TokenResponse'
         '401':
-          $ref: '#/components/responses/Unauthorized'
+          description: AUTH_UNAUTHENTICATED, AUTH_TOKEN_REUSED, or AUTH_SESSION_REVOKED (including absolute session expiry).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '403':
           description: CSRF validation failed (AUTH_FORBIDDEN; missing or invalid X-CSRF-Token / Origin).
           content:

@@ -12,14 +12,14 @@ tags: [active-work, memory]
 ## Active tasks
 | Task ID | Objective | Status | Owner | Blocker | Next action | Source |
 |---|---|---|---|---|---|---|
-| TASK-INIT-001 | Initialization documentation and decision reconciliation | DONE | orchestrator | None | None | [[DECISION-REGISTER]] |
-| TASK-SLICE-001 | Slice 1 scaffold and SYS/EMP foundation | REVIEW | orchestrator | Docker daemon not running; Flutter SDK absent | QA verified the scaffold; next is TASK-SYS-001 | [[SLICE-001-SYS-EMP-WEB]] |
-| TASK-SYS-001 | Authentication implementation | BLOCKED | be | PostgreSQL unavailable for integration evidence | Resolve AUTH_SESSION_EXPIRED registry mismatch; run DB tests when Docker is available; unit/contract work only with founder authorization | [[TASK-SYS-001]] |
+| TASK-SLICE-001 | Slice 1 scaffold and SYS/EMP foundation | REVIEW | orchestrator | PostgreSQL/Docker unavailable; Flutter SDK absent | Scaffold verified for Node; close DB/mobile acceptance when the environment is available | [[SLICE-001-SYS-EMP-WEB]] |
+| TASK-DB-001 | PostgreSQL and Prisma baseline | BLOCKED | be | Docker daemon not running (KI-011); no local PostgreSQL; no `.env` | Start Docker/PostgreSQL, create `.env`, run the initial migration | [[TASK-DB-001]] |
+| TASK-SYS-001 | Authentication implementation | BLOCKED | be | PostgreSQL unavailable for integration evidence | Run DB integration tests when available; unit/contract work only with explicit founder authorization | [[TASK-SYS-001]] |
 
-Founder decisions D-025–D-033 registered 2026-12-18. QA designed 294 MVP test scenarios, 0 traceability orphans, none executed. H-1 and H-2 resolved; documentation checkpoint approved; Slice 1 scaffolding authorized.
+Founder decisions D-025–D-034 registered 2026-12-18. QA designed 301 MVP test scenarios, 0 traceability orphans, none executed. Final auth review: 0 Critical/High; residual Medium (duplicate D-034 row in TEST-STRATEGY) and Low items.
 
 ## Notes
-- No development task is active. Application scaffolding requires explicit founder approval.
+- Slice 1 scaffolding is authorized (D-027) and the Node scaffold exists; SYS-001 implementation is blocked on PostgreSQL for integration evidence.
 - Technical documents are `draft`/`proposed` until reviewed and approved.
 
 ## Rules

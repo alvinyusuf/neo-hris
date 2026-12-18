@@ -173,7 +173,7 @@ This table is the single source of error codes. Other documents (including [[AUT
 | `AUTH_UNAUTHENTICATED` | 401 | Missing or invalid access token | Auth |
 | `AUTH_TOKEN_EXPIRED` | 401 | Access token expired | Auth |
 | `AUTH_TOKEN_REUSED` | 401 | Refresh reuse detected; family and session revoked | D-008 |
-| `AUTH_SESSION_REVOKED` | 401 | Session revoked (logout, reset, password change, admin) | D-008 |
+| `AUTH_SESSION_REVOKED` | 401 | Session revoked (logout, admin reset, other-family password change, absolute session expiry, admin) | D-008, D-034 |
 | `AUTH_ACCOUNT_DISABLED` | 403 | User or tenant disabled | D-005 |
 | `AUTH_PASSWORD_CHANGE_REQUIRED` | 403 | Forced change after admin reset | D-014 |
 | `AUTH_RATE_LIMITED` | 429 | Too many authentication attempts | D-022 |
@@ -213,6 +213,8 @@ Notes:
 - `ATT_DUPLICATE` is not an error: an idempotent replay returns the original result with `Idempotent-Replayed: true`.
 - `ATT_UNAUTHENTICATED` / `LEV_UNAUTHENTICATED` from the SRS are normalized to `AUTH_UNAUTHENTICATED`.
 - Generic `UNAUTHENTICATED`/`FORBIDDEN` from earlier drafts are superseded by `AUTH_UNAUTHENTICATED`/`AUTH_FORBIDDEN`.
+- **D-034 password-change scope (final):** a successful self-service password change revokes all other active session families and preserves the current authenticated family; other devices receive `401 AUTH_SESSION_REVOKED`. Admin reset remains all-sessions.
+- **Absolute session expiry code:** absolute-cap refusal uses the registered `401 AUTH_SESSION_REVOKED`. `AUTH_SESSION_EXPIRED` is not a registry code and must not be introduced.
 - **AMB-02 password-policy mapping (final):** `AUTH_PASSWORD_POLICY` is always `400` for password-policy violations (too short, weak, same as the old password, and similar). `422 VALIDATION_FAILED` is only for non-policy request validation (missing/unknown fields, wrong type, confirmation mismatch). `AUTH_PASSWORD_POLICY` must not appear in a `422` response description for change-password, password-reset, or account provisioning (D-022 policy unchanged).
 - **Validation status convention (standardized 2026-12-18):** `422 VALIDATION_FAILED` (or an EMP-specific `422` code such as `EMP_MANAGER_SELF`) for semantic field validation, with field-level detail in `errors[]`; `400` for malformed input (bad JSON, invalid UUID syntax, unknown/whitelisted property) or `TENANT_CONTEXT_FORBIDDEN`; `409` for duplicates and state conflicts (`EMP_DUPLICATE_*`, `EMP_INVALID_STATUS_TRANSITION`, `EMP_USER_ALREADY_LINKED`). A cross-tenant identifier in the path remains `404`; a cross-tenant reference field in a body is `422 EMP_INVALID_REFERENCE` (see §10).
 
@@ -325,4 +327,5 @@ Canonical EMP contract, 2026-12-18. These are design-level acceptance criteria; 
 | 2026-12-18 | EMP follow-up: EMP-OQ-02 resolved to `users.employee_id` (API `user_id` read-only), validation status standardized (`422` semantic, `400` malformed/tenant, `409` duplicate/state), creation `status` defaulted to `ACTIVE` with the three allowed explicit values, and manager reads aligned to `employee:read:team`/`employee:read:own`. | SA |
 | 2026-12-18 | Final SYS/EMP review fixes: AC-EMP-API-009 now uses `422` for manager/self/cycle/reference errors and documents body-reference `422 EMP_INVALID_REFERENCE` vs path-resource `404`; added `403 AUTH_ACCOUNT_DISABLED` and schema-backed `429 AUTH_RATE_LIMITED` to login; introduced `EmployeeCreateStatus`; removed manager list access (`employee:read:team`) pending OQ-EMP-12. | SA |
 | 2026-12-18 | Recorded D-029 to D-033: added `POST /employees/{id}/account` under `user:provision` (Employee role only, HR Admin without `user:manage`, audited), documented `EmployeeAccountProvisionInput`/`EmployeeAccount` and AC-EMP-API-015..018; deferred lifecycle transitions (D-030); kept Manager visibility detail-only (D-031, OQ-EMP-12); noted the approved ADR-004 baseline (D-032); documented the keyed `ip_hash` with no raw IP persistence (D-033). | SA |
+| 2026-12-18 | D-034 finalized: self-service password change revokes other session families but preserves the current one; admin reset remains all-sessions. Confirmed `AUTH_SESSION_REVOKED` as the canonical code for absolute expiry (no `AUTH_SESSION_EXPIRED`). | SA |
 | 2026-12-18 | Contract reconciliation: AMB-02 finalized (`AUTH_PASSWORD_POLICY` = `400`; `422 VALIDATION_FAILED` only for non-policy validation) and AMB-04 finalized (`sid` = refresh-token family id, chained by `replaced_by_session_id`). | SA |
