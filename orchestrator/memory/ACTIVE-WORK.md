@@ -12,14 +12,18 @@ tags: [active-work, memory]
 ## Active tasks
 | Task ID | Objective | Status | Owner | Blocker | Next action | Source |
 |---|---|---|---|---|---|---|
-| TASK-SLICE-001 | Slice 1 scaffold and SYS/EMP foundation | REVIEW | orchestrator | PostgreSQL/Docker unavailable; Flutter SDK absent | Scaffold verified for Node; close DB/mobile acceptance when the environment is available | [[SLICE-001-SYS-EMP-WEB]] |
-| TASK-DB-001 | PostgreSQL and Prisma baseline | BLOCKED | be | Docker daemon not running (KI-011); no local PostgreSQL; no `.env` | Start Docker/PostgreSQL, create `.env`, run the initial migration | [[TASK-DB-001]] |
-| TASK-SYS-001 | Authentication implementation | BLOCKED | be | PostgreSQL unavailable for integration evidence | Run DB integration tests when available; unit/contract work only with explicit founder authorization | [[TASK-SYS-001]] |
+| TASK-DB-001 | PostgreSQL and Prisma baseline | DONE | be | None | Migration applied and verified 2026-12-18 | [[TASK-DB-001]] |
+| TASK-SYS-001 | Authentication implementation | BLOCKED | be | Founder authorization for implementation pending (PostgreSQL dependency satisfied) | Wait for explicit authorization; then implement AC-SYS-AUTH-01…18 | [[TASK-SYS-001]] |
+| TASK-REV-001 | Independent Slice 1 review | BLOCKED | reviewer | TASK-QA-001 not complete | Read-only review of QA evidence when available | [[TASK-REV-001]] |
 
-Founder decisions D-025–D-034 registered 2026-12-18. QA designed 301 MVP test scenarios, 0 traceability orphans, none executed. Final auth review: 0 Critical/High; residual Medium (duplicate D-034 row in TEST-STRATEGY) and Low items.
+## Milestones and gates
+- **TASK-SLICE-000** — Slice 1 authorization gate (founder approval of the slice and SYS defaults). Satisfied by D-027 and D-032. This is a milestone, not an executable task; no task record exists or is needed.
+
+Founder decisions D-025–D-034 registered 2026-12-18. QA designed 303 MVP test scenarios, 0 duplicate definitions, 0 orphan IDs, none executed. Final auth review: 0 Critical/High; residual Low documentation items.
 
 ## Notes
-- Slice 1 scaffolding is authorized (D-027) and the Node scaffold exists; SYS-001 implementation is blocked on PostgreSQL for integration evidence.
+- TASK-SLICE-001 was an umbrella grouping for the Slice 1 scaffold and SYS/EMP foundation; retired 2026-12-18. Work is now carried by TASK-SCAF-001, TASK-DB-001, TASK-SYS-001…004, TASK-EMP-001, TASK-WEB-001/002, TASK-QA-001, and TASK-REV-001.
+- Slice 1 scaffolding is authorized (D-027) and the Node scaffold exists. PostgreSQL 16 is running via Docker Compose with the initial migration applied; SYS-001 remains blocked only on explicit founder authorization to implement.
 - Technical documents are `draft`/`proposed` until reviewed and approved.
 
 ## Rules

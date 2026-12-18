@@ -52,6 +52,7 @@ ADR-004 defaults are the approved baseline (D-032); values remain configurable.
 - 2026-12-18: Task record created; not started.
 - 2026-12-18: Status set to **blocked** pending PostgreSQL availability. Unit/contract work is not integration-ready; no test can be claimed until [[TASK-DB-001]] completes.
 - 2026-12-18: Acceptance extended to AC-SYS-AUTH-01…18 (D-034 password-change scope) after the final contract review.
+- 2026-12-18: Database dependency satisfied (TASK-DB-001 DONE). Task remains blocked pending explicit founder authorization to implement. Schema gaps to address during implementation: `sessions.refresh_token_hash` unique, `absolute_expires_at`, `rotated_at`.
 
 ## Final report
 Pending.

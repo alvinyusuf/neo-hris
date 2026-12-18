@@ -1,7 +1,7 @@
 ---
 id: TASK-DB-001
 type: task
-status: blocked
+status: done
 owner: be
 created: 2026-12-18
 updated: 2026-12-18
@@ -34,13 +34,13 @@ Application feature code; production database operations.
 
 ## Acceptance criteria
 - [x] Prisma schema validates.
-- [ ] PostgreSQL 16 starts.
-- [ ] Prisma connects.
-- [ ] Initial migration applies.
-- [ ] Tables match the schema.
+- [x] PostgreSQL 16 starts.
+- [x] Prisma connects.
+- [x] Initial migration applies.
+- [x] Tables match the schema.
 
 ## Blockers
-Docker daemon not running (KI-011); no local PostgreSQL; no `.env` with `DATABASE_URL`.
+None (resolved 2026-12-18). Residual session-schema gaps are tracked under TASK-SYS-001/KI-013.
 
 ## Files expected to change
 `apps/api/prisma/migrations/**`, `.env` (local only, never committed).
@@ -53,9 +53,11 @@ No alternative database will be substituted for PostgreSQL.
 
 ## Progress log
 - 2026-12-18: Blocked; `P1001` when attempting migration.
+- 2026-12-18: UNBLOCKED. Docker daemon available; PostgreSQL 16.16 started; migration `20261218081733_init` applied; 9 application tables and 7 composite tenant FKs verified.
+- 2026-12-18: QA independently verified compose health, PostgreSQL 16.16, migration history, 9 tables, 7 composite tenant FKs, and the required unique indexes.
 
 ## Final report
-Pending environment unblock.
+DONE 2026-12-18. Residual schema gap (`sessions.refresh_token_hash` unique; `absolute_expires_at`/`rotated_at`) belongs to TASK-SYS-001 implementation.
 
 ## Related documents
 [[TASK-SYS-001]], [[DEVELOPMENT]].

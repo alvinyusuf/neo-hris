@@ -191,7 +191,7 @@ Mobile-relevant canonical codes and their UI treatment:
 | `AUTH_INVALID_CREDENTIALS` | 401 | Generic credential message on Login (no tenant/account disclosure) |
 | `AUTH_TOKEN_EXPIRED` | 401 | Single refresh-and-retry; no retry loop |
 | `AUTH_TOKEN_REUSED` | 401 | Clear secure storage and in-memory token → Login (reuse outside the grace window forces logout) |
-| `AUTH_SESSION_REVOKED` | 401 | Clear session → Login (logout, reset, password change, or admin revocation) |
+| `AUTH_SESSION_REVOKED` | 401 | Clear session → Login (logout, admin reset, password change in another session family, or admin revocation) |
 | `AUTH_ACCOUNT_DISABLED` | 403 | Account-disabled message; no retry. Shown only after valid credentials; an invalid credential still gets the generic 401 |
 | `AUTH_PASSWORD_CHANGE_REQUIRED` | 403 | Route to the forced-change screen; block the ESS shell |
 | `AUTH_RATE_LIMITED` | 429 | Show retry guidance (honor any `Retry-After`); no automatic retry storm |
@@ -267,6 +267,7 @@ The MVP endpoint index is in [[API-CONTRACT]] §3 (e.g. `/auth/login`, `/auth/re
 - The app shows a forced-change screen and **blocks the ESS shell** until `POST /auth/change-password` succeeds; only change-password and logout are available in that state.
 - The app **never displays or receives a temporary password**: admin reset is server-side and returns 204 (D-017). The administrator communicates the temporary password out-of-band.
 - Password UX (D-022): minimum 12 characters, passphrases supported, no composition hints. Client validation is UX only; the server is authoritative (`AUTH_PASSWORD_POLICY`).
+- After the app's **own** successful password change it keeps its current session family (D-034): it does not clear the in-memory access token or the stored refresh token, and does not route to Login. `AUTH_SESSION_REVOKED` applies only when the change (or an admin reset/revocation) happened in another session family or by admin action.
 
 ### 8.5 Tenant isolation and login resolution (D-009, D-019)
 - The app never sets or sends a tenant identifier. Tenant context comes solely from the authenticated principal on the server. No tenant id is stored client-side.
@@ -386,3 +387,4 @@ Status enum values shown to the user come from the server contract (TODO) and ar
 | 2026-12-17 | Reconciled D-017–D-024: company-code login (D-019), no tenant id, forced-change without temporary-password display (D-017), password-policy UX (D-022), location retention (D-023), pending leave reservation (D-018); aligned errors to the [[API-CONTRACT]] §7 registry; clarified server-owned radius/accuracy/grace/timezone. Status remains `draft`. | mobile-engineer |
 | 2026-12-18 | Closed M-03 on mobile: replaced `UNAUTHENTICATED`/`FORBIDDEN` with `AUTH_UNAUTHENTICATED`/`AUTH_FORBIDDEN`, kept `TENANT_CONTEXT_FORBIDDEN`, added generic unknown-code fallback. Confirmed `company_code` in the OpenAPI `LoginRequest` and removed its TODO. Recorded SYS session parameters (15-min access, 7-day sliding refresh, 30-day absolute cap), platform secure-storage accessibility, single-flight refresh with a 30-second server grace, inactive-account and rate-limit behavior, mobile CSRF scope, and forced-change shell blocking. Updated open items. | mobile-engineer |
 | 2026-12-18 | Reviewed founder decisions D-029–D-033. D-029 (Employee provisioning) and D-031 (Manager detail-only) are web/admin concerns with no mobile behavior change; the app remains Employee-only. D-032 confirmed the ADR-004 token/session defaults already reflected in §8. Added IP-privacy guidance (D-033) to §2.1, §8.6, and §9. | mobile-engineer |
+| 2026-12-18 | Fixed L-5 under D-034: clarified the `AUTH_SESSION_REVOKED` parenthetical to "(logout, admin reset, password change in another session family, or admin revocation)", and documented in §8.4 that the app keeps its current session family after its own successful password change (no local session clear). | mobile-engineer |

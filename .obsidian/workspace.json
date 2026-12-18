@@ -183,6 +183,10 @@
   },
   "active": "3724677db88803e8",
   "lastOpenFiles": [
+    "apps/api/prisma/migrations/migration_lock.toml",
+    "apps/api/prisma/migrations/20261218081733_init/migration.sql",
+    "apps/api/prisma/migrations/20261218081733_init",
+    "orchestrator/tasks/TASK-REV-001.md",
     "orchestrator/tasks/TASK-DB-001.md",
     "orchestrator/tasks/TASK-SCAF-001.md",
     "apps/api/dist/modules/sys/sys.service.js.map",
@@ -193,8 +197,6 @@
     "apps/api/dist/modules/sys/sys.controller.js",
     "apps/api/dist/modules/rpt/rpt.module.js.map",
     "apps/api/dist/modules/rpt/rpt.module.js",
-    "apps/api/dist/modules/org/org.module.js.map",
-    "apps/api/dist/modules/org/org.module.js",
     "orchestrator/tasks/TASK-QA-001.md",
     "orchestrator/tasks/TASK-WEB-002.md",
     "orchestrator/tasks/TASK-WEB-001.md",
@@ -216,8 +218,6 @@
     "docs/99-templates/TEMPLATE-SRS.md",
     "docs/03-architecture/ADR/ADR-003-api-contract-conventions.md",
     "docs/03-architecture/ADR/ADR-002-tenant-isolation.md",
-    "docs/03-architecture/ADR/ADR-001-authentication-and-session.md",
-    "docs/03-architecture/TENANT-ISOLATION-ARCHITECTURE.md",
-    "docs/03-architecture/FRONTEND-ARCHITECTURE.md"
+    "docs/03-architecture/ADR/ADR-001-authentication-and-session.md"
   ]
 }

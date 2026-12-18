@@ -3,11 +3,18 @@ id: MEMORY-CHANGELOG
 type: persistent-memory-log
 status: approved
 owner: orchestrator
-updated: 2026-12-17
+updated: 2026-12-18
 tags: [memory, changelog]
 ---
 
 # Memory Changelog
+
+## 2026-12-18 — Database foundation ready
+- Docker daemon became available; PostgreSQL 16.16 started via Docker Compose.
+- Initial Prisma migration `20261218081733_init` generated, reviewed (no destructive SQL), and applied; Prisma Client generated.
+- Independently verified by QA: 9 application tables, 7 composite tenant FKs, required unique indexes, and up-to-date migration status.
+- TASK-DB-001 marked DONE. TASK-SYS-001 remains BLOCKED pending explicit founder authorization.
+- Residual schema gaps recorded: unique refresh-token hash, `absolute_expires_at`, `rotated_at`.
 
 ## 2026-12-18 — Slice 1 scaffold
 - Created `apps/api`, `apps/web`, `apps/mobile`, `packages/shared`, Prisma schema, Docker Compose, CI, and development documentation.

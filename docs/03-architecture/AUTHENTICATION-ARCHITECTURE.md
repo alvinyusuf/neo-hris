@@ -57,7 +57,7 @@ Multi-factor authentication and single sign-on are **not specified** in the appr
 
 ### 2.3 Parameters
 
-All AUTH-OQ items are resolved. Founder decisions are cited directly; the remaining implementation parameters in [[ADR-004-sys-security-parameters]] (AUTH-P-01 … AUTH-P-13) are the founder-approved **MVP implementation baseline** (D-032). They remain configurable and are not a legal guarantee; an Argon2id benchmark before production and a production security review remain required.
+All AUTH-OQ items are resolved. Founder decisions are cited directly; the remaining implementation parameters in [[ADR-004-sys-security-parameters]] (AUTH-P-01 … AUTH-P-14) are the founder-approved **MVP implementation baseline** (D-032). They remain configurable and are not a legal guarantee; an Argon2id benchmark before production and a production security review remain required.
 
 | ID | Resolution | Source |
 |---|---|---|
@@ -257,6 +257,8 @@ Because every request checks the session row, revocation is effective immediatel
 
 **Password-change scope (D-034, approved 2026-12-18).** On a successful self-service password change, revoke every **other** active session family of the user and preserve the current authenticated family; the current session remains usable. Other devices' refresh tokens fail with `401 AUTH_SESSION_REVOKED`. Admin-assisted reset remains all-sessions (D-014, D-017). Both paths audit `auth.password.changed` and the session revocations with counts and reason codes only — never passwords, tokens, or secrets.
 
+**Bulk-revocation predicate (L-8, D-034).** The revocation is one tenant-scoped write: `WHERE tenant_id = :currentTenantId AND user_id = :currentUserId AND family_id <> :currentFamilyId AND revoked_at IS NULL`, setting `revoked_at = now()` and the reason `password_changed`. It never touches another tenant and never the current family. The audited `revokedFamilyCount` is the number of **distinct** `family_id` values affected, not the number of rows (a family has several rotated rows).
+
 **Absolute session expiry code.** When a refresh is refused because `absolute_expires_at` has passed, the response is `401 AUTH_SESSION_REVOKED` (the canonical registry code in [[API-CONTRACT]] §7). `AUTH_SESSION_EXPIRED` is not a registry code and must not be used.
 
 ### 4.6 Admin-assisted password reset (D-014)
@@ -285,11 +287,13 @@ sequenceDiagram
         U->>A: POST /auth/change-password {current_password, new_password}
         A->>D: Verify current, validate policy, store new Argon2id hash
         A->>D: Clear must_change_password; revoke other sessions; audit password.changed
-        A-->>U: 204 (normal login follows)
+        A-->>U: 204 (forced-change restriction cleared; current session remains usable)
     end
 ```
 
 Only roles holding `user:manage` may trigger a reset; in the MVP matrix that is Company Admin ([[PERMISSION-MATRIX]]). HR Admin does not hold `user:manage` unless the matrix changes.
+
+**Forced-change completion (L-6, D-034).** A successful forced password change returns `204`, clears `must_change_password`, and keeps the current authenticated session family usable; a fresh login is **not** required. The restricted access token is discarded and the client refreshes within the same family to obtain a normal access token. Other families are revoked as described above; the current family is preserved.
 
 The temporary password is supplied by the administrator in the request body. The server validates it, stores only its Argon2id hash, and returns `204 No Content` with no body. It must never be returned in a response, written to logs, or stored in the audit trail; the audit event records only the acting admin, target user, tenant, and optional reason. Delivery is out of band because email infrastructure is deferred.
 
@@ -417,11 +421,13 @@ Audit events (names proposed) must never contain passwords, tokens, hashes, or p
 | `auth.login.failed` | anonymous/user | email hash (or userId if known), requestId, reason category |
 | `auth.token.refreshed` | user | userId, tenantId, sessionId |
 | `auth.token.reuse_detected` | user | userId, tenantId, sessionId, familyId |
-| `auth.session.revoked` | user/admin/system | sessionId, reason |
+| `auth.session.revoked` | user/admin/system | familyId, userId, tenantId, reason, requestId |
 | `auth.logout` | user | sessionId |
 | `auth.password.reset_requested` | admin | adminId, targetUserId, tenantId |
-| `auth.password.changed` | user | userId, tenantId, forced (bool) |
+| `auth.password.changed` | user | userId, tenantId, forced (bool), revokedFamilyCount (integer, excludes the current family), reason (`password_changed`) |
 | `auth.authorization.denied` | user | userId, tenantId, permission/route, requestId |
+
+For D-034, one `auth.session.revoked` event is emitted per revoked family (with `reason = password_changed`), and `auth.password.changed` carries the aggregate `revokedFamilyCount`. This is what TC-AUTH-052 inspects: the change and the revocation count/reason are recorded with actor and tenant, and no password, token, hash, cookie, or secret appears.
 
 Operational metrics (names proposed): login failure rate, refresh reuse count, active/revoked session counts, rate-limit hits, 401/403 rate by endpoint. Alerting thresholds are **open**.
 
@@ -474,3 +480,4 @@ No data migration is required for a greenfield database. Parameter values are re
 | 2026-12-18 | Contract reconciliation: AMB-02 finalized (`AUTH_PASSWORD_POLICY` = `400`; `422 VALIDATION_FAILED` only for non-policy validation) in §4.6, §6, and §7; AMB-04 finalized (`sid` = refresh-token family id matching `sessions.family_id`, rows chained by `replaced_by_session_id`) in §4.1, §4.4, and §5. | SA |
 | 2026-12-18 | H-1 contract fix: the 30-day cap is persisted as the immutable family anchor `sessions.absolute_expires_at` (copied to every successor, enforced regardless of sliding expiry) with `sessions.rotated_at` bounding the 30-second grace. Row retention stays open but must preserve an anchor-bearing row. The Prisma change is TASK-SYS-001 implementation. | SA |
 | 2026-12-18 | D-034 finalized: self-service password change revokes all other active session families and preserves the current one (admin reset stays all-sessions); other devices receive `401 AUTH_SESSION_REVOKED`. Audited with counts/reasons only. Confirmed `AUTH_SESSION_REVOKED` as the absolute-expiry code; `AUTH_SESSION_EXPIRED` is not registered. | SA |
+| 2026-12-18 | Governance cleanup L-2/L-6/L-7/L-8: parameter range extended to `AUTH-P-14`; forced-change completion clarified as `204`, restriction cleared, current session usable (refresh in family, no re-login); audit records `revokedFamilyCount`/reason plus one `auth.session.revoked` per family; bulk-revocation predicate documented as tenant-scoped, excluding the current family, only `revoked_at IS NULL`. | SA |
