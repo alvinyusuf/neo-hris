@@ -11,36 +11,42 @@ tags: [handoff, memory]
 
 ## Session summary
 - **Date:** 2026-12-18
-- **Task:** Final technical closure and SYS contract finalization.
-- **Status:** SYS defaults recorded in ADR-004; M-03, M-07, M-12, M-13, and M-16 closed; H-1 fixed and independently re-verified. No High findings remain. Founder approval of the technical documentation set is pending. Development has not started.
+- **Task:** SYS + EMP identity vertical-slice preparation.
+- **Status:** D-025 to D-028 registered; SYS/EMP contracts finalized across documents; QA has 278 designed scenarios. The final independent review found 2 High findings: H-1 was reconciled, H-2 (employee-account creation authority) remains **blocked on OQ-EMP-05**, a founder decision. Development authorization is pending.
 
 ## Repository state
-- Baseline `main` / `0f52ebd initial commit`; no application source, build, or test runner exists.
-- The working tree contains uncommitted documentation changes from the initialization phases. No Git history changes were made.
+- `main` with 4 commits (`0f52ebd`, `4be4335`, `91e0bf1`, `c8d6f56`); working tree clean at the start of this task (verified by the orchestrator with `git status`/`git log`).
+- Documentation changes from this task are uncommitted. No Git history changes were made.
+- No application source, package manifest, Prisma schema, test runner, or deployment exists.
 
 ## Changes
-- `ADR-004-sys-security-parameters` created for auth, tenant, and audit defaults.
-- Authentication, tenant isolation, security, database, API contract, OpenAPI, backend, frontend, mobile, permission matrix, and test strategy documents reconciled.
-- Permission model: work-location identity (`work_location:manage`), attendance policy (`attendance_config:manage`), company settings (`company_settings:manage`), admin reset (`user:manage`).
-- QA test strategy now has 189 designed scenarios with zero traceability orphans.
-- `INDEX` and continuity memory updated.
+- `DECISION-REGISTER`: D-025 to D-028 registered; D-002/D-003 reconfirmed.
+- Product: `HRIS-basic-knowledge` v0.4 reconciles the four MVP roles and defers Super Admin.
+- Business: `SRS-EMPLOYEE` created; `PERMISSION-MATRIX` split into `employee:manage`, `employee:read:own`, and `employee:read:team`.
+- Architecture: EMP contract finalized in database, API, OpenAPI, backend, and frontend documents; `ADR-004` records SYS defaults; `AUD-P-04` is approved with conditions (D-026).
+- Planning: `SLICE-001-SYS-EMP-WEB` defines the first vertical slice and task breakdown.
+- Quality: `TEST-STRATEGY` now has 278 unique scenarios; `SRS-EMPLOYEE` traceability has zero orphans.
+- `INDEX` covers the new SRS and slice plan.
 
-## Verification
-- Independent reviewer: after the fixes, a narrow re-verification found **no High findings**; `is_active` backend evidence is unverifiable because no application source exists.
-- SA machine checks on `openapi.yaml`: 33 paths, 53 schemas, 47 operations, 0 broken `$ref`, 0 unknown error codes.
-- **No test has been executed.** Designed scenarios are not evidence of passing behavior.
+## Evidence and limitations
+- `openapi.yaml` parses: 33 paths, 47 operations, 54 schemas, 289 `$ref`s, 0 broken refs, 47 unique operationIds (SA report).
+- SRS manager/reference validation codes verified on disk as `422`.
+- Reviewer enforcement probe: shell and edit tools were **denied** in the reviewer session; the read-only restriction is enforced in practice.
+- **No test has been executed.** All 278 scenarios are `not-run`; designed scenarios are not passing evidence.
+- Production location/audit retention and Indonesian HR/privacy rules still require legal verification.
 
 ## Blockers / open
-- Founder approval of the technical documentation set, including `AUD-P-04` audit retention.
-- Legal/regulatory verification for location and audit retention.
-- Remaining open questions: restricted-token lifetime, password-change session scope, CSP, session-row retention, Argon2id benchmark, and several Attendance/Leave module OQs.
-- No application scaffold exists.
+- **OQ-EMP-05 (High):** who may create an employee account — HR Admin per the demo flow, or only Company Admin via `user:manage`? Account creation is blocked until the founder decides.
+- OQ-EMP-04 (status-transition matrix, rehire, ESS impact) and OQ-EMP-12 (Manager list vs detail).
+- Founder approval of the technical documentation set and of SYS defaults; `AUD-P-04` demo value is approved with conditions.
+- No application scaffold or test harness exists.
 
 ## Exact next actions
-1. Founder reviews and approves the SYS technical contracts (or requests changes).
-2. After approval: scaffold the monorepo and the SYS foundation.
-3. Implement SYS with cross-tenant negative tests.
-4. Then Attendance, then Leave.
+1. Founder decides OQ-EMP-05 (and optionally OQ-EMP-04/OQ-EMP-12).
+2. Founder authorizes Slice 1 development.
+3. Scaffold the monorepo and PostgreSQL/Prisma baseline (`TASK-SCAF-001`, `TASK-DB-001`).
+4. Implement SYS auth/tenant/RBAC/audit, then EMP CRUD, then web integration, then QA and independent review.
+5. Do not claim readiness until tests are executed and reviewed.
 
 ## Proposed memory updates from specialists
 - PM, BA, SA, BE, FE, mobile-engineer, QA, and reviewer proposals were verified and consolidated. No recommendation is recorded as an approved decision.

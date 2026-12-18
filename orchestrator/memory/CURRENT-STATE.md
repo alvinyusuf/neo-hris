@@ -27,7 +27,7 @@ tags: [project-state, memory]
 - [x] Decision register records D-004 to D-016 as founder-approved.
 - [x] Initial independent review completed; findings reconciled through the decision-closure phase.
 - [x] Founder decisions FD-01 to FD-08 registered as D-017 to D-024; D-002/D-003 confirmed.
-- [x] QA designed 106 MVP test scenarios with zero traceability orphans (none executed).
+- [x] QA designed 278 MVP test scenarios with zero traceability orphans (none executed).
 - [x] Final independent re-review completed (0 Critical/High; 6 Medium/10 Low documentation items remain).
 - [ ] Founder approval of technical contracts.
 
@@ -37,7 +37,7 @@ No application implementation exists. Attendance, leave, authentication, tenant 
 ## Remaining documentation gaps
 - Final review findings are partially reconciled; remaining Medium/Low items are tracked in [[KNOWN-ISSUES]].
 - Open questions remain in the SRS and architecture documents (see [[KNOWN-ISSUES]]).
-- SYS parameter defaults are recorded in [[ADR-004-sys-security-parameters]] as adopted technical defaults; founder approval and legal verification for retention remain pending.
+- AUD-P-04 demo audit retention (365 days) is approved with conditions (D-026); production retention still needs legal verification, and founder approval of the technical documentation set remains pending. SYS parameter defaults are recorded in [[ADR-004-sys-security-parameters]] as adopted technical defaults.
 - Production location-retention duration still requires legal verification.
 - The OpenAPI contract may change after review.
 

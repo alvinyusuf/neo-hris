@@ -3,7 +3,8 @@ id: HRIS-PRODUCT-001
 type: product-overview
 status: draft
 owner: PM
-version: 0.3
+version: 0.4
+updated: 2026-12-18
 tags:
   - hris
   - product
@@ -13,7 +14,7 @@ aliases:
 
 # HRIS — Basic Knowledge Project
 
-> Status: Draf v0.3. Bagian bertanda **(usulan)** belum diputuskan dan perlu dikonfirmasi.
+> Status: Draf v0.4. Bagian bertanda **(usulan)** belum diputuskan dan perlu dikonfirmasi. Revisi v0.4: §2 diselaraskan dengan set peran MVP yang disetujui (D-005, D-025).
 
 ## 1. Ringkasan
 
@@ -30,15 +31,22 @@ Fungsi project saat ini:
 - **Produk demo** untuk ditunjukkan ke klien dan untuk reach out calon klien.
 - **Siap diimplementasikan** jika klien tertarik, sehingga demo dibangun di atas fondasi yang sama dengan produk asli.
 
-## 2. Pengguna dan Peran (usulan)
+## 2. Pengguna dan Peran
 
-| Peran | Tanggung jawab utama |
+Peran MVP bersifat tetap: **empat peran** (D-005, D-025). Otorisasi di backend berbasis permission, sehingga peran dapat berkembang tanpa mengubah kontrak akses.
+
+| Peran MVP | Tanggung jawab utama |
 |---|---|
-| Super Admin | Mengelola sistem, paket, dan modul aktif (tim penyedia) |
-| Company Admin | Mengatur perusahaan, user, peran, dan konfigurasi |
+| Company Admin | Mengatur perusahaan, user, peran, dan konfigurasi tingkat perusahaan |
 | HR Admin | Mengelola data karyawan, kontrak, cuti, dan kehadiran |
-| Manager | Menyetujui pengajuan dan memantau tim |
-| Employee | Clock in/out, mengajukan cuti, melihat data pribadi |
+| Manager | Menyetujui pengajuan dan memantau direct report |
+| Employee | Clock in/out, mengajukan cuti, melihat data pribadi (ESS) |
+
+### 2.1 Super Admin (ditunda, bukan peran MVP)
+
+Super Admin adalah peran **tingkat platform/penyedia**: mengelola sistem, paket, dan modul aktif lintas tenant (tim penyedia). Peran ini tetap bagian dari **visi produk jangka panjang**, tetapi **ditunda dan tidak termasuk dalam MVP demo** (D-005). MVP hanya memakai empat peran di tabel atas; Super Admin tidak boleh dianggap sebagai peran MVP.
+
+Bila visi produk nanti membutuhkan peran platform kelima (misalnya operator atau dukungan tingkat penyedia), peran itu ditambahkan melalui keputusan produk tersendiri, bukan sebagai perluasan diam-diam dari scope MVP.
 
 ## 3. Daftar Modul dan Fitur
 

@@ -44,7 +44,7 @@ erDiagram
     tenants ||--o{ leave_types : "has"
     tenants ||--o{ holidays : "has"
 
-    users |o--o| employees : "account for"
+    users |o--o| employees : "account for (users.employee_id)"
     users ||--o{ sessions : "owns"
 
     departments |o--o{ employees : "groups"
@@ -202,22 +202,38 @@ Note: policy values live in the database so they are configurable (BRULE-ATT-011
 
 ### 4.8 `employees`
 
+Canonical EMP identity contract (2026-12-18). `employees` is tenant-owned.
+
 | Column | Type | Nullable | Default | Notes |
 |---|---|---|---|---|
-| employee_number | text | No | — | Unique per tenant: `(tenant_id, employee_number)`. Format configurable (Open). |
+| employee_no | text | No | — | Business employee number. Unique per tenant: `(tenant_id, employee_no)`. Format configurable. |
 | full_name | text | No | — | |
-| email | citext | Yes | — | Contact email; may differ from login email. |
+| join_date | date | No | — | Employment start date. |
+| status | employee_status | No | 'ACTIVE' | `ACTIVE`, `PROBATION`, `CONTRACT`, `RESIGNED`, `INACTIVE`. See §4.8.1. |
+| email | citext | Yes | — | Work email. Unique per tenant when present: `(tenant_id, email) WHERE email IS NOT NULL`. |
 | phone | text | Yes | — | |
+| birth_date | date | Yes | — | Personal data; minimize exposure. |
+| address | text | Yes | — | Personal data; minimize exposure. |
 | department_id | uuid | Yes | — | Composite FK → `departments(tenant_id, id)`. |
 | position_id | uuid | Yes | — | Composite FK → `positions(tenant_id, id)`. |
 | work_location_id | uuid | Yes | — | Composite FK → `work_locations(tenant_id, id)`. Required at runtime for attendance. |
-| manager_id | uuid | Yes | — | Self composite FK → `employees(tenant_id, id)`. `CHECK (manager_id <> id)`. |
-| join_date | date | Yes | — | |
-| end_date | date | Yes | — | |
-| status | employee_status | No | 'ACTIVE' | MVP: `ACTIVE`, `INACTIVE` plus lifecycle labels (`PROBATION`, `CONTRACT`, `RESIGNED`) are **Open**. |
-| created_at / updated_at | timestamptz | No | now() | |
+| manager_id | uuid | Yes | — | Self composite FK → `employees(tenant_id, id)`. `CHECK (manager_id <> id)`; cycles rejected in the service. |
+| created_at | timestamptz | No | now() | |
+| updated_at | timestamptz | No | now() | |
+| deactivated_at | timestamptz | Yes | NULL | Set when `status` becomes `RESIGNED` or `INACTIVE`; cleared only on an explicitly authorized reactivation. Null while active. |
 
-No `deleted_at`. Deactivation is via `status` (see §7).
+No `deleted_at` and no `end_date`: a departing employee is deactivated through `status` + `deactivated_at`, and history is preserved (see §7). No hard delete. Emergency contacts remain a 1:N child keyed by `(tenant_id, employee_id)` (§4.9); their `ON DELETE CASCADE` is defensive only because employees are never hard-deleted.
+
+#### 4.8.1 `employee_status` lifecycle
+
+The enum is `ACTIVE`, `PROBATION`, `CONTRACT`, `RESIGNED`, `INACTIVE`.
+
+- Creation is allowed only in `ACTIVE`, `PROBATION`, or `CONTRACT`.
+- Fields may be updated while the employee is active.
+- A departing employee moves to `RESIGNED` or `INACTIVE`; `deactivated_at` is set in the same transaction.
+- The exact transition matrix (for example `RESIGNED → ACTIVE` reactivation) is a business rule and is **Open** (EMP-OQ-01, BA-owned); it is not invented here. An invalid transition returns `EMP_INVALID_STATUS_TRANSITION`.
+
+**Account link decision (EMP-OQ-02, resolved 2026-12-18):** `users.employee_id` is the single authoritative FK (partial unique `(tenant_id, employee_id) WHERE employee_id IS NOT NULL`). `employees` has no `user_id` column, so there is no circular FK. The API may expose `user_id` on an `Employee` response as a **read-only derived value** (looked up from `users.employee_id`); it is never accepted on create or update. Rationale: the authenticated principal already carries `employeeId`, the account is owned by the `users` aggregate, and one link removes the deferred-constraint/two-write hazard.
 
 ### 4.9 `emergency_contacts`
 
@@ -349,7 +365,8 @@ No `deleted_at`. Deactivation is via `status` (see §7).
 | `users` | `UNIQUE (tenant_id, email)` | Login identity within tenant; tenant resolved with optional `company_code` (D-019). |
 | `users` | `UNIQUE (tenant_id, employee_id) WHERE employee_id IS NOT NULL` | At most one account per employee (partial unique). |
 | `sessions` | `UNIQUE (refresh_token_hash)` | Prevent duplicate token material. |
-| `employees` | `UNIQUE (tenant_id, employee_number)` | Employee ID unique per company. |
+| `employees` | `UNIQUE (tenant_id, employee_no)` | Employee number unique per tenant; also serves as the `(tenant_id, employee_no)` lookup index. |
+| `employees` | `UNIQUE (tenant_id, email) WHERE email IS NOT NULL` | No duplicate work email within a tenant; NULL emails allowed. |
 | `departments` | `UNIQUE (tenant_id, name)` | |
 | `positions` | `UNIQUE (tenant_id, name)` | |
 | `work_locations` | `UNIQUE (tenant_id, name)` | |
@@ -368,7 +385,7 @@ No `deleted_at`. Deactivation is via `status` (see §7).
 | `users` | `(tenant_id, status)` | Active user listing. |
 | `sessions` | `(tenant_id, user_id)`, `(family_id)`, `(expires_at)` | Session lookup and cleanup. |
 | `audit_logs` | `(tenant_id, created_at DESC)`, `(tenant_id, entity_type, entity_id)` | Audit query. |
-| `employees` | `(tenant_id, manager_id)`, `(tenant_id, status)`, `(tenant_id, department_id)`, `(tenant_id, work_location_id)` | Direct-report scoping (D-015), filters. |
+| `employees` | `(tenant_id, status)`, `(tenant_id, manager_id)`, `(tenant_id, department_id)`, `(tenant_id, work_location_id)` | Status filters, direct-report scoping (D-015), and list filters. `(tenant_id, employee_no)` is covered by the unique constraint. |
 | `emergency_contacts` | `(tenant_id, employee_id)` | |
 | `attendance_events` | `(tenant_id, employee_id, occurred_at DESC)`, `(tenant_id, occurred_at DESC)` | Employee history and HR tenant view. |
 | `attendance_days` | `(tenant_id, work_date)`, `(tenant_id, employee_id, work_date)` (unique covers it) | HR daily queries. |
@@ -385,7 +402,7 @@ No `deleted_at`. Deactivation is via `status` (see §7).
 | `tenant_id` → `tenants(id)` (all tables) | RESTRICT | CASCADE | Tenants are never hard-deleted. |
 | `employees.manager_id` → employees | RESTRICT | RESTRICT | Preserve reporting history; reassign before deactivation. |
 | `employees.department_id/position_id/work_location_id` | RESTRICT | RESTRICT | Deactivate org units instead of deleting referenced rows. |
-| `users.employee_id` → employees | RESTRICT | RESTRICT | Users are deactivated separately. |
+| `users.employee_id` → employees | RESTRICT | RESTRICT | Authoritative account link (EMP-OQ-02). Users are deactivated separately. |
 | `emergency_contacts.employee_id` → employees | CASCADE | CASCADE | Dependent personal data that has no meaning without the employee. |
 | `attendance_events.employee_id`, `attendance_days.employee_id` | RESTRICT | RESTRICT | Never lose attendance history. |
 | `leave_balances.employee_id`, `leave_requests.employee_id` | RESTRICT | RESTRICT | Never lose leave history. |
@@ -508,7 +525,9 @@ Available is `entitlement_days - used_days - pending_days` (D-007). The reservat
 | OQ-LEV-08 | National vs company holidays | Open |
 | DB-OQ-01 | UUID version (v4 vs v7) | Open |
 | DB-OQ-02 | Whether login email is globally unique | Resolved: no; unique per tenant, login uses optional `company_code` (D-019) |
-| DB-OQ-03 | Employee status catalog beyond ACTIVE/INACTIVE | Open |
+| DB-OQ-03 | Employee status catalog beyond ACTIVE/INACTIVE | Resolved: `employee_status` = ACTIVE, PROBATION, CONTRACT, RESIGNED, INACTIVE (canonical EMP contract, 2026-12-18) |
+| EMP-OQ-01 | Allowed employee status transitions (e.g. reactivation from RESIGNED) | Open — BA-owned business rule |
+| EMP-OQ-02 | Dual account link (`employees.user_id` vs `users.employee_id`) | Resolved 2026-12-18: `users.employee_id` is authoritative; `employees.user_id` removed; API `user_id` is derived read-only |
 | DB-OQ-04 | Whether `attendance_days` is recomputed per event or by job | Open |
 | DB-OQ-05 | Normalizing roles/permissions into tables | Open |
 
@@ -536,3 +555,5 @@ Available is `entitlement_days - used_days - pending_days` (D-007). The reservat
 |---|---|---|
 | 2026-12-18 | M-07 field ownership: added `tenants.default_gps_radius_m`, documented radius initialization, and mapped identity vs attendance-policy endpoints to their permissions. Aligned `audit_logs` to AUD-P-01 (`request_id`, `ip_hash`) and documented configurable 365-day retention pending legal verification. | SA |
 | 2026-12-18 | Review fixes: `audit_logs` adds `actor_type` (`USER`/`SYSTEM`) with nullable `actor_user_id` (M-3); work-location reads accept `work_location:manage`, `attendance_config:manage`, or `employee:manage`, and `is_active` is documented as identity under `work_location:manage` (M-1, M-5). | SA |
+| 2026-12-18 | Finalized the EMP identity contract: renamed `employee_number` → `employee_no`, added `birth_date`, `address`, `user_id`, and `deactivated_at`, removed `end_date`, fixed the five-value `employee_status` enum, and recorded the `(tenant_id, email)` partial unique plus employee indexes. Left the status transition matrix and the dual account link open (EMP-OQ-01/02). | SA |
+| 2026-12-18 | EMP-OQ-02 resolved: `users.employee_id` is the single authoritative account FK; removed `employees.user_id`, its partial unique, and its FK. The API exposes `user_id` as a derived read-only value. No circular FK remains. | SA |

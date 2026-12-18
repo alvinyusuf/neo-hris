@@ -9,11 +9,18 @@ tags: [memory, changelog]
 
 # Memory Changelog
 
+## 2026-12-18 — Slice 1 SYS/EMP preparation
+- Registered D-025–D-028: four-role reconfirmation, 365-day configurable audit retention (AUD-P-04, approved with conditions), first vertical slice, and development architecture reconfirmation.
+- Authored `SRS-EMPLOYEE`; finalized the EMP contract across SRS, permission matrix, database, API/OpenAPI, backend, and frontend; created `SLICE-001-SYS-EMP-WEB`.
+- QA now has 278 designed scenarios, 0 EMP traceability orphans, none executed.
+- Final review: H-1 fixed; H-2 (account-creation authority) blocked on OQ-EMP-05; founder development authorization pending.
+- Corrected stale memory counts (106/189 → 278), KI-001, KI-002, and KI-003.
+
 ## 2026-12-18 — SYS contract finalization and verification
 - Recorded ADR-004 SYS defaults (auth, tenant, audit) as adopted technical defaults, not founder approvals.
 - Reconciled M-03, M-07, M-16, M-12, and M-13; fixed H-1 (mobile refresh successor token), audit actor model, audit field naming, and work-location ownership rules.
 - Final independent re-verification: no High findings remain; `is_active` backend evidence is unverifiable because no application source exists.
-- QA test strategy now contains 189 designed scenarios; none executed.
+- QA test strategy now contains 189 designed scenarios; none executed. *(superseded: 278 after the Slice 1 QA pass)*
 
 ## 2026-12-17 — Final independent review
 - Result: 0 Critical, 0 High, 6 Medium, 10 Low; development readiness PARTIALLY READY.
@@ -23,7 +30,7 @@ tags: [memory, changelog]
 ## 2026-12-17 — Founder decision closure (FD-01 to FD-08)
 - Registered founder approvals D-017 to D-024 and confirmed D-002/D-003 via D-020/D-021.
 - Reconciled product, business (BRD/SRS/permission matrix), architecture (auth, tenant, database, API/OpenAPI, backend, frontend, mobile), and ADR documentation.
-- QA designed 106 MVP scenarios with zero traceability orphans; none executed.
+- QA designed 106 MVP scenarios with zero traceability orphans; none executed. *(superseded: 189, then 278)*
 - Updated project context, current state, active work, known issues, agent knowledge, and handoff. Final independent re-review pending.
 
 ## 2026-12-17 — Initialization documentation and founder decisions

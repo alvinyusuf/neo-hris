@@ -44,9 +44,9 @@ Legend: permission names follow [[PERMISSION-MATRIX]] (proposed naming). "Self/T
 | GET | `/auth/me` | Current principal, role, and permissions | Authenticated |
 | POST | `/auth/change-password` | Change own password (forced after admin reset) | Authenticated |
 | POST | `/users/{userId}/password-reset` | Admin sets a temporary password; 204, never returned | `user:manage` |
-| GET | `/employees` | List employees | `employee:manage` |
+| GET | `/employees` | List employees (cursor; filters `search`, `department_id`, `status`) | `employee:manage` (tenant-wide) / `employee:read:own` (self, ESS). Manager list access is not approved (OQ-EMP-12). |
 | POST | `/employees` | Create employee (and optionally an account) | `employee:manage` |
-| GET | `/employees/{id}` | Employee detail | `employee:manage` or self |
+| GET | `/employees/{id}` | Employee detail | `employee:manage` / `employee:read:team` (direct report) / `employee:read:own` (self, ESS) |
 | PATCH | `/employees/{id}` | Update employee / status (deactivate) | `employee:manage` |
 | GET | `/employees/{id}/emergency-contacts` | List emergency contacts | `employee:manage` or self |
 | POST | `/employees/{id}/emergency-contacts` | Add emergency contact | `employee:manage` or self |
@@ -108,7 +108,9 @@ Detailed schemas are in `openapi.yaml`. Summary:
 - `WorkLocationCreateInput` (M-07): `name`, `latitude`, `longitude`, `timezone` (IANA), all required; used by `POST /work-locations`.
 - `WorkLocationUpdateInput` (M-07): the same identity fields, all optional (`minProperties: 1`), plus `is_active`; used by `PATCH /work-locations/{id}` (`work_location:manage`).
 - `AttendancePolicyInput` (M-07): `gps_radius_m`, `gps_accuracy_threshold_m`, `late_grace_minutes`, `work_start_time`, `work_end_time`, `working_days`. Used only by `PATCH /work-locations/{id}/attendance-policy`.
-- `EmployeeCreate` / `EmployeeUpdate`, `EmergencyContactInput`, `DepartmentInput`, `PositionInput`: **provisional** field sets pending an employee-management SRS; see the TODO list in §13.
+- `EmployeeCreateInput`: `employee_no`, `full_name`, `join_date` (required); `status` (optional, schema `EmployeeCreateStatus`, defaults to `ACTIVE`; explicit creation only in `ACTIVE`/`PROBATION`/`CONTRACT`; the full `EmployeeStatus` is used for responses and updates); `email`, `phone`, `birth_date`, `address`, `department_id`, `position_id`, `work_location_id`, `manager_id` (optional). `user_id` is **not** accepted.
+- `EmployeeUpdateInput`: every field above except `employee_no` (immutable business identifier) and `user_id` (derived), all optional (`minProperties: 1`), including `status`; deactivation sets `RESIGNED` or `INACTIVE`.
+- `EmergencyContactInput`, `DepartmentInput`, `PositionInput`: **provisional** field sets pending an employee-management SRS; see the TODO list in §13.
 
 ## 5. Response schemas
 
@@ -120,6 +122,7 @@ Detailed schemas are in `openapi.yaml`. Summary:
 - Admin password reset: `204 No Content`, no body.
 - `WorkLocation`: identity fields plus the effective attendance-policy fields (radius, accuracy threshold, grace, schedule start/end, working days, timezone). Policy fields are read-only here and change only through `PATCH /work-locations/{id}/attendance-policy`.
 - `CompanySettings`: tenant profile and policy defaults (single resource).
+- `Employee`: canonical EMP fields. `user_id` is **read-only and derived** from `users.employee_id`; `deactivated_at` is server-managed; `tenant_id` is never returned (it comes from the principal).
 
 ## 6. Validation rules
 
@@ -133,6 +136,7 @@ Detailed schemas are in `openapi.yaml`. Summary:
 - Attendance policy: `gps_radius_m > 0`, `gps_accuracy_threshold_m > 0`, `late_grace_minutes ≥ 0`, working days are ISO weekday numbers 1–7, and schedule times are `HH:mm`.
 - Radius: distance ≤ configured radius (boundary semantics **Open**, OQ-ATT-03). GPS accuracy is a separate quality gate and never expands the radius (D-006).
 - Enum values are explicit and versioned; unknown values are rejected.
+- Employee: `employee_no` non-empty and unique per tenant; `full_name` non-empty; `join_date` a valid date; `email` a valid address when present; `birth_date` a valid date not in the future; `status` one of `ACTIVE`, `PROBATION`, `CONTRACT`, `RESIGNED`, `INACTIVE`, defaulting to `ACTIVE` when omitted at create; explicit creation status limited to `ACTIVE`/`PROBATION`/`CONTRACT`; `manager_id ≠ id` and must not create a cycle; referenced department/position/work location/manager must exist in the same tenant. `employee_no` and `user_id` are not accepted by PATCH, and `user_id` is not accepted by create. Semantic validation failures return `422` (`VALIDATION_FAILED` or an EMP-specific code) with field errors; malformed input returns `400`.
 
 ## 7. Error semantics
 
@@ -171,8 +175,16 @@ This table is the single source of error codes. Other documents (including [[AUT
 | `AUTH_FORBIDDEN` | 403 | Authenticated but lacks permission | D-005 |
 | `TENANT_CONTEXT_FORBIDDEN` | 400 | Client supplied tenant context | D-009 |
 | `VALIDATION_FAILED` | 422 | Schema or semantic validation | Generic |
+| `BAD_REQUEST` | 400 | Malformed request: invalid JSON, wrong type, unknown property | Generic |
 | `NOT_FOUND` | 404 | Resource absent or outside tenant/scope | Generic |
 | `CONFLICT` | 409 | State conflict | Generic |
+| `EMP_DUPLICATE_EMPLOYEE_NO` | 409 | `employee_no` already exists in the tenant | EMP contract |
+| `EMP_DUPLICATE_EMAIL` | 409 | Work email already exists in the tenant (non-null) | EMP contract |
+| `EMP_INVALID_STATUS_TRANSITION` | 409 | Status transition not allowed (transition matrix open, EMP-OQ-01) | EMP contract |
+| `EMP_MANAGER_SELF` | 422 | `manager_id` equals the employee id | EMP contract |
+| `EMP_MANAGER_CYCLE` | 422 | Manager assignment would create a reporting cycle | EMP contract |
+| `EMP_USER_ALREADY_LINKED` | 409 | Account is already linked to another employee (account-provisioning path; not an employee input field) | EMP contract |
+| `EMP_INVALID_REFERENCE` | 422 | Referenced department/position/work location/manager is absent, cross-tenant, or inactive | EMP contract |
 | `ATT_EMPLOYEE_INVALID` | 422 | Inactive employee / not principal | SRS-ATT |
 | `ATT_CONFIG_MISSING` | 422 | Missing location/schedule/threshold | SRS-ATT |
 | `ATT_PERMISSION_DENIED` | 422 | Device location permission denied | SRS-ATT |
@@ -194,13 +206,14 @@ Notes:
 - `ATT_DUPLICATE` is not an error: an idempotent replay returns the original result with `Idempotent-Replayed: true`.
 - `ATT_UNAUTHENTICATED` / `LEV_UNAUTHENTICATED` from the SRS are normalized to `AUTH_UNAUTHENTICATED`.
 - Generic `UNAUTHENTICATED`/`FORBIDDEN` from earlier drafts are superseded by `AUTH_UNAUTHENTICATED`/`AUTH_FORBIDDEN`.
+- **Validation status convention (standardized 2026-12-18):** `422 VALIDATION_FAILED` (or an EMP-specific `422` code such as `EMP_MANAGER_SELF`) for semantic field validation, with field-level detail in `errors[]`; `400` for malformed input (bad JSON, invalid UUID syntax, unknown/whitelisted property) or `TENANT_CONTEXT_FORBIDDEN`; `409` for duplicates and state conflicts (`EMP_DUPLICATE_*`, `EMP_INVALID_STATUS_TRANSITION`, `EMP_USER_ALREADY_LINKED`). A cross-tenant identifier in the path remains `404`; a cross-tenant reference field in a body is `422 EMP_INVALID_REFERENCE` (see §10).
 
 ## 8. Pagination, filter, sort
 
 - Cursor pagination on all collection endpoints: `limit` (1–100, default 20) and `cursor`.
 - Response `pagination` object: `{ "next_cursor": string|null, "has_more": boolean }`.
 - Sorting is deterministic (e.g. `created_at DESC, id DESC`); cursors are opaque.
-- Filters are endpoint-specific (`status`, `employee_id`, `from`, `to`, `department_id`, …) and documented in `openapi.yaml`.
+- Filters are endpoint-specific (`status`, `employee_id`, `from`, `to`, `department_id`, `search`, …) and documented in `openapi.yaml`. `/employees` supports `search` (employee_no or full_name), `department_id`, and `status`; default page size is 20 and maximum is 100.
 - Offset pagination is not used (see [[ADR-003-api-contract-conventions]]).
 
 ## 9. Idempotency and concurrency
@@ -213,7 +226,7 @@ Notes:
 ## 10. Tenant behavior
 
 - No endpoint accepts `tenant_id`.
-- Cross-tenant identifiers return `404 NOT_FOUND` (not `403`) to avoid existence disclosure, except when a tenant-context field is explicitly supplied (`400 TENANT_CONTEXT_FORBIDDEN`).
+- Cross-tenant identifiers in the **path** return `404 NOT_FOUND` (not `403`) to avoid existence disclosure, except when a tenant-context field is explicitly supplied (`400 TENANT_CONTEXT_FORBIDDEN`). A cross-tenant reference **inside a request body** (for example `department_id`, `manager_id`, `position_id`, or `work_location_id`) is a validation failure: `422 EMP_INVALID_REFERENCE` on employee endpoints, without disclosing whether the referenced row exists.
 - Tenant-scoped list endpoints never return rows from another tenant, even for Company Admin.
 - Every endpoint requires two-tenant negative coverage (read/update/delete/approve): a cross-tenant identifier returns `404`, and a client-supplied tenant field returns `400 TENANT_CONTEXT_FORBIDDEN` ([[TENANT-ISOLATION-ARCHITECTURE]] §8.5).
 
@@ -229,11 +242,39 @@ Notes:
 - Flutter client types are generated from `openapi.yaml`.
 - Contract change checklist (from the previous draft) remains: BA requirement → SA contract → BE DTO/controller/OpenAPI → web/mobile consumers → contract tests → index/docs.
 
-## 13. Open items / TODO
+## 13. EMP identity acceptance criteria
+
+Canonical EMP contract, 2026-12-18. These are design-level acceptance criteria; none has been executed (no application source exists).
+
+| ID | Criterion |
+|---|---|
+| AC-EMP-API-001 | `POST /employees` with `employee_no`, `full_name`, and `join_date` creates an employee in the principal's tenant and returns `201` with the `Employee` representation. A client-supplied `tenant_id` is rejected with `400 TENANT_CONTEXT_FORBIDDEN`. |
+| AC-EMP-API-002 | Creating a second employee with the same `employee_no` in one tenant returns `409 EMP_DUPLICATE_EMPLOYEE_NO`; the same `employee_no` in another tenant is allowed. |
+| AC-EMP-API-003 | Creating an employee with an existing non-null work email in the same tenant returns `409 EMP_DUPLICATE_EMAIL`; multiple `NULL` emails are allowed; the same email in another tenant is allowed. |
+| AC-EMP-API-004 | Creating an employee with an explicit `status` of `RESIGNED` or `INACTIVE` returns `422 VALIDATION_FAILED`; only `ACTIVE`, `PROBATION`, and `CONTRACT` are valid at creation. Omitting `status` stores `ACTIVE`. |
+| AC-EMP-API-005 | Missing required fields, an invalid email/date, an unknown status, or a cross-tenant/inactive reference returns `422` (`VALIDATION_FAILED` or `EMP_INVALID_REFERENCE` for references) with field-level `errors[]`; malformed input (bad UUID syntax, unknown property) returns `400`; no row is written. |
+| AC-EMP-API-006 | `GET /employees` returns `{ data, pagination: { next_cursor, has_more } }`, defaults to 20 items, caps at 100, and honors `search`, `department_id`, and `status`; cursors are opaque and stable under inserts. |
+| AC-EMP-API-007 | `GET /employees/{id}` returns `200` for a same-tenant employee and `404 NOT_FOUND` for a cross-tenant or unknown id (existence is not disclosed). |
+| AC-EMP-API-008 | `PATCH /employees/{id}` updates allowed fields; changing `status` to `RESIGNED`/`INACTIVE` sets `deactivated_at` in the same transaction and preserves history; a disallowed transition returns `409 EMP_INVALID_STATUS_TRANSITION`. |
+| AC-EMP-API-009 | `PATCH` with `manager_id = id` returns `422 EMP_MANAGER_SELF`; a manager assignment that would create a cycle returns `422 EMP_MANAGER_CYCLE`; a manager/department/position/work-location id from another tenant in the body returns `422 EMP_INVALID_REFERENCE`. |
+| AC-EMP-API-010 | No `DELETE /employees/{id}` route exists (no hard delete); the OpenAPI document contains no employee delete operation. |
+| AC-EMP-API-011 | An unauthenticated request returns `401 AUTH_UNAUTHENTICATED`; an authenticated principal without `employee:manage` or `employee:read:own` on the list, or without `employee:manage`, `employee:read:team`, or `employee:read:own` on detail, returns `403 AUTH_FORBIDDEN`. |
+| AC-EMP-API-012 | On detail, `employee:read:team` sees only direct reports (`target.manager_id = principal.employee_id`); `employee:read:own` reads only self through ESS; `employee:manage` reads/writes tenant-wide. Manager list access is not approved (OQ-EMP-12), so `GET /employees` does not accept `employee:read:team` for now. Tenant scope always comes from the principal. |
+| AC-EMP-API-013 | `Employee` responses expose `user_id` as read-only, derived from `users.employee_id`; `user_id` is rejected by create and update (unknown property, `400`). The `users (tenant_id, employee_id)` partial unique prevents a second account for one employee. |
+| AC-EMP-API-014 | `PATCH` does not accept `employee_no` (whitelisted properties); attempting to change it returns `400` (unknown/immutable property). |
+
+## 14. Open items / TODO
 
 | Item | Status |
 |---|---|
-| Employee management field set and validation (create/detail/form) | TODO — needs an employee-management SRS from BA |
+| Employee management field set and validation (create/detail/form) | Resolved for the data/API contract (2026-12-18): canonical EMP identity contract, §4 and §13. Business transition rules remain BA-owned (EMP-OQ-01). |
+| Employee status transition matrix | Open — BA business rule (EMP-OQ-01); `EMP_INVALID_STATUS_TRANSITION` is defined but the matrix is not invented |
+| Dual account link `employees.user_id` vs `users.employee_id` | Resolved 2026-12-18 (EMP-OQ-02): `users.employee_id` is authoritative; `user_id` is derived read-only in responses |
+| EMP validation HTTP status (`400` canonical vs global `422`) | Resolved 2026-12-18: semantic field validation `422`, malformed input/`TENANT_CONTEXT_FORBIDDEN` `400`, duplicates/state conflicts `409` |
+| Manager direct-report employee read vs [[PERMISSION-MATRIX]] | Detail read uses `employee:read:team` (direct reports); the BA-owned matrix must be aligned. List access for managers is **not approved** — see OQ-EMP-12. |
+| OQ-EMP-12 Manager list access | **Open** — whether a Manager may list direct reports via `GET /employees` is a business question for BA/founder. `employee:read:team` was removed from the list endpoint; approval is needed before it is added back. |
+| EMP error-code names vs [[SRS-EMPLOYEE]] | Resolved 2026-12-18: SRS uses the registry names (`EMP_DUPLICATE_EMPLOYEE_NO`, `VALIDATION_FAILED`, `BAD_REQUEST`, `EMP_INVALID_STATUS_TRANSITION`). |
+| `status` requiredness at create | Flagged — [[SRS-EMPLOYEE]] marks `status` required; this contract makes it optional with a server default of `ACTIVE`. Reconcile with BA. |
 | Organization (department/position) field set | TODO |
 | Work-location field ownership | Resolved (M-07): identity (including `is_active`) via `PATCH /work-locations/{id}` (`work_location:manage`); policy via `PATCH /work-locations/{id}/attendance-policy` (`attendance_config:manage`); reads accept `work_location:manage`, `attendance_config:manage`, or `employee:manage`. See [[DATABASE-DESIGN]] §4.7. |
 | Company-settings editable field set | Partially resolved (M-16): endpoint and `company_settings:manage` published; fields mirror `CompanySettings`; permission naming remains proposed in [[PERMISSION-MATRIX]] |
@@ -244,7 +285,7 @@ Notes:
 | Rate limiting and lockout policy | Defaulted in [[ADR-004-sys-security-parameters]] AUTH-P-11; thresholds configurable |
 | Employee update concurrency (ETag) | TODO |
 
-## 14. Related documents
+## 15. Related documents
 
 - [[ADR-003-api-contract-conventions]]
 - [[SYSTEM-ARCHITECTURE]]
@@ -266,3 +307,6 @@ Notes:
 |---|---|---|
 | 2026-12-18 | M-07: split work-location identity (`work_location:manage`) from attendance policy (`attendance_config:manage`), with reads accepting either; M-16: published company-settings GET/PATCH under `company_settings:manage`. Added identity/policy schemas and validation; noted the BA-owned matrix dependency. | SA |
 | 2026-12-18 | Final-review fixes: documented mobile refresh rotation in the response (H-1); finalized work-location reads to `work_location:manage`/`attendance_config:manage`/`employee:manage` (M-1) and `POST` to `work_location:manage` (M-2); published `is_active` under identity update and split create/update schemas (M-5, L-8); modeled the CSRF header (L-7). | SA |
+| 2026-12-18 | Finalized the EMP identity data/API contract: employee endpoint scoping (tenant/manager/self), `search`/`department_id`/`status` filters, `EmployeeCreateInput`/`EmployeeUpdateInput`, the `EMP_*` error codes, and AC-EMP-API-001..014. Flagged the canonical `400` validation status against the global `422` convention and left transition rules and the dual account link open. | SA |
+| 2026-12-18 | EMP follow-up: EMP-OQ-02 resolved to `users.employee_id` (API `user_id` read-only), validation status standardized (`422` semantic, `400` malformed/tenant, `409` duplicate/state), creation `status` defaulted to `ACTIVE` with the three allowed explicit values, and manager reads aligned to `employee:read:team`/`employee:read:own`. | SA |
+| 2026-12-18 | Final SYS/EMP review fixes: AC-EMP-API-009 now uses `422` for manager/self/cycle/reference errors and documents body-reference `422 EMP_INVALID_REFERENCE` vs path-resource `404`; added `403 AUTH_ACCOUNT_DISABLED` and schema-backed `429 AUTH_RATE_LIMITED` to login; introduced `EmployeeCreateStatus`; removed manager list access (`employee:read:team`) pending OQ-EMP-12. | SA |

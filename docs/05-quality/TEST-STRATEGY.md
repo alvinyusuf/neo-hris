@@ -10,7 +10,7 @@ tags: [hris, qa, testing]
 
 # Test Strategy
 
-> **Status: proposed (owner QA).** This revision adds the SYS contract scenarios (authentication, tenant isolation, audit, work-location/company settings permissions) and their concurrency/idempotency cases, and re-verifies SRS traceability. **No test in this document has been executed**: no application source code exists yet. Every scenario is `not-run`. Designed scenarios are not evidence that any behavior passes.
+> **Status: proposed (owner QA).** This revision adds the SYS contract scenarios (authentication, tenant isolation, audit, work-location/company settings permissions) and their concurrency/idempotency cases, re-verifies SRS traceability, and adds the Slice 1 (SYS + EMP identity on web) scenario set with SRS-EMPLOYEE traceability. **No test in this document has been executed**: no application source code exists yet. Every scenario is `not-run`. Designed scenarios are not evidence that any behavior passes.
 
 ## 1. Objective
 
@@ -18,7 +18,7 @@ Verify the MVP demo end-to-end and protect tenant isolation, authorization, data
 
 ## 2. Scope and status
 
-- **In scope:** the seven-step demo journey ([[HRIS-MVP-demo]] §2), the attendance and leave rules in [[BRD-ATTENDANCE]], [[BRD-LEAVE]], [[SRS-ATTENDANCE]], [[SRS-LEAVE]], the permission model in [[PERMISSION-MATRIX]], the SYS contract (authentication/session, tenant isolation, audit, configuration permissions), and the security decisions D-005, D-006, D-007, D-008, D-009, D-014, D-015, D-017 … D-024 ([[DECISION-REGISTER]]).
+- **In scope:** the seven-step demo journey ([[HRIS-MVP-demo]] §2), the attendance and leave rules in [[BRD-ATTENDANCE]], [[BRD-LEAVE]], [[SRS-ATTENDANCE]], [[SRS-LEAVE]], the employee identity rules in [[SRS-EMPLOYEE]], the permission model in [[PERMISSION-MATRIX]], the SYS contract (authentication/session, tenant isolation, audit, configuration permissions), the Slice 1 delivery boundary in [[SLICE-001-SYS-EMP-WEB]], and the security decisions D-005, D-006, D-007, D-008, D-009, D-014, D-015, D-017 … D-028 ([[DECISION-REGISTER]]).
 - **Out of scope:** HR Administration, Payroll, multi-level approval, attachments, half-day leave (D-016), attendance correction/approval, fingerprint/QR, and Super Admin (D-005). See [[HRIS-MVP-demo]] §3.
 - **Evidence status:** catalogue only. No environment, build, or test run exists. Do not read this document as proof that any behavior works.
 
@@ -35,7 +35,7 @@ Verify the MVP demo end-to-end and protect tenant isolation, authorization, data
 
 ## 4. Test identifiers and conventions
 
-- Test case: `TC-<DOMAIN>-NNN` ([[DOCUMENTATION-STANDARDS]] §4). Domains: `AUTH`, `TEN`, `AUD`, `WL`, `SET`, `ATT`, `LEV`, `ROLE`, `WEB`, `MOB`.
+- Test case: `TC-<DOMAIN>-NNN` ([[DOCUMENTATION-STANDARDS]] §4). Domains: `AUTH`, `TEN`, `AUD`, `WL`, `SET`, `ATT`, `LEV`, `ROLE`, `WEB`, `MOB`, and the Slice 1 domains `SYS` (SYS contract, acceptance-level), `EMP` (employee identity API), and `WEB-EMP` (web employee pages). `TC-SYS-*` is a slice view: where it repeats a detailed case from §5.9–§5.12, the detailed case is cross-referenced and remains authoritative.
 - Traceability targets: `FR-*`, `AC-*`, `BRULE-*`, `NT-*`, `NT-TEN-*`, `D-*`, and the SYS architecture sections (`AUTH`, `TENANT`, `SECURITY`, `DATABASE`, `BACKEND`, `PERMISSION-MATRIX`).
 - The SYS scenarios in §5.9–§5.13 are designed against the SYS contract recorded in [[ADR-004-sys-security-parameters]] (`AUTH-P-01` … `AUTH-P-12`, `TEN-P-01` … `TEN-P-05`, `AUD-P-01` … `AUD-P-04`). ADR-004 values are **configurable technical defaults, not founder approvals**; `AUD-P-04` (365-day retention) explicitly needs founder approval and legal verification. Tests assert the configured value, never a hardcoded literal.
 - Every scenario table row is a **design**, not an execution record. Execution uses [[TEMPLATE-TEST-CASE]] and [[TEMPLATE-TEST-REPORT]] and must record environment, command, date, expected/actual, and evidence.
@@ -316,6 +316,116 @@ These cases complete the concurrency subset referenced by §5.5 and §5.9. Authe
 | TC-LEV-035 | Pending release exactly once under concurrent reject/cancel or retries | Integration (ledger) | `pending_days` is released once, `used_days` is unchanged, a single `reject:`/`cancel:` ledger key exists, and available balance is correct | AC-LEV-005, AC-LEV-010, AC-LEV-018; D-018; DATABASE §8.4 |
 | TC-LEV-036 | Approved cancellation exactly once under concurrent requests | Integration (ledger) | Only the unused portion is returned once, the `cancel-approved:` key exists once, and one effective audit entry is recorded per cancellation | AC-LEV-009, AC-LEV-019; D-024 |
 
+### 5.14 Slice 1 SYS contract (`TC-SYS-001`+)
+
+Acceptance-level scenarios for [[SLICE-001-SYS-EMP-WEB]] (AC-SLICE-01 … AC-SLICE-07, AC-SYS-AUTH-01 … AC-SYS-AUTH-13, AC-SYS-TEN-01 … AC-SYS-TEN-09). They are a slice view of the SYS contract already catalogued in §5.9–§5.12; the cross-referenced detailed case remains authoritative for expected values. Every scenario is `not-run`.
+
+| ID | Scenario | Layer | Expected outcome | Traces to |
+|---|---|---|---|---|
+| TC-SYS-001 | Web login without company code when the email maps to exactly one tenant | Integration + web | Success; access + refresh; tenant resolved from the principal | D-019; AUTH §4.3; TC-AUTH-001 |
+| TC-SYS-002 | Web login with company code when the email matches multiple tenants | Integration + web | Success for the selected tenant only | D-019; AUTH §4.3; TC-AUTH-002 |
+| TC-SYS-003 | Ambiguous email without company code | Security negative | `401 AUTH_INVALID_CREDENTIALS`; no tenant name or membership disclosed | D-019; TC-AUTH-003 |
+| TC-SYS-004 | Unknown email, wrong password, and unknown company code | Security negative | Identical generic `401` shape; no tenant/user existence disclosure | D-019; TC-AUTH-004, TC-AUTH-036 |
+| TC-SYS-005 | Access token after its configured lifetime | Integration | `401 AUTH_TOKEN_EXPIRED`; one refresh restores access; no silent extension | AC-SYS-AUTH-01; TC-AUTH-020 |
+| TC-SYS-006 | Refresh rotation | Integration | Old refresh token stops working; successor works; only the hash is stored | AC-SYS-AUTH-02; TC-AUTH-016, TC-AUTH-023 |
+| TC-SYS-007 | Concurrent refresh inside the 30-second grace | Integration (concurrency) | Both succeed without family revocation; exactly one successor exists | AC-SYS-AUTH-03; TC-AUTH-024 |
+| TC-SYS-008 | Refresh reuse outside the grace | Integration | `401 AUTH_TOKEN_REUSED`; family and session revoked; `token.reuse_detected` audited | AC-SYS-AUTH-04; TC-AUTH-025, TC-AUTH-026 |
+| TC-SYS-009 | Refresh after the 30-day absolute session cap | Integration | Refused (`AUTH_SESSION_REVOKED`); re-login required regardless of the sliding window | AC-SYS-AUTH-05; TC-AUTH-022 |
+| TC-SYS-010 | Logout | Integration + web | `204`; refresh cookie expired; the old refresh token is rejected | AUTH §4.5; TC-AUTH-017, TC-AUTH-043 |
+| TC-SYS-011 | Admin-assisted password reset | Integration | `204 No Content`, empty body and headers; no temporary password, hash, or token; Argon2id hash stored | D-017; AC-SYS-AUTH-13; TC-AUTH-010, TC-AUTH-037, TC-AUTH-040 |
+| TC-SYS-012 | Admin reset revokes every target session | Integration | Previously issued access and refresh tokens fail on next use | D-017; TC-AUTH-038 |
+| TC-SYS-013 | Forced change after reset, then completion | Integration + web | Protected endpoints `403 AUTH_PASSWORD_CHANGE_REQUIRED` until changed; afterwards the flag clears and normal login works | D-014, D-017; TC-AUTH-039, TC-AUTH-042 |
+| TC-SYS-014 | Reset authorization and tenant scope | Security negative | `user:manage` holder resets in-tenant; HR Admin/Manager get `403`; a foreign-tenant target is `404` | PERMISSION-MATRIX; NT-13; TC-AUTH-041 |
+| TC-SYS-015 | Per-account rate limit | Security negative | The 6th failed attempt within 15 min returns `429 AUTH_RATE_LIMITED`; threshold is configuration | AC-SYS-AUTH-09; D-022; TC-AUTH-031 |
+| TC-SYS-016 | Per-IP rate limit | Security negative | The 21st attempt from one IP within 15 min returns `429 AUTH_RATE_LIMITED` | AC-SYS-AUTH-11; D-022; TC-AUTH-032 |
+| TC-SYS-017 | Lockout trigger, duration, and release | Security negative | After 10 failures the account locks 15 min (`429` + `Retry-After`, even with correct credentials), then a normal attempt is evaluated; no permanent lock | AC-SYS-AUTH-10; D-022; TC-AUTH-033 |
+| TC-SYS-018 | Inactive account with the correct password | Integration | `403 AUTH_ACCOUNT_DISABLED` only after the password verifies | AC-SYS-AUTH-08; D-005; TC-AUTH-034 |
+| TC-SYS-019 | Inactive account with a wrong password | Security negative | Generic `401 AUTH_INVALID_CREDENTIALS`; the inactive state is not revealed | AC-SYS-AUTH-07; TC-AUTH-035 |
+| TC-SYS-020 | Web refresh cookie with missing/foreign Origin or CSRF token | Security negative | Request rejected; cookie not honored; allowed origin + matching double-submit token accepted | AC-SYS-AUTH-12; TC-AUTH-028, TC-AUTH-029, TC-AUTH-030 |
+| TC-SYS-021 | Client supplies `tenant_id` in body, query, or header | Security negative | `400 TENANT_CONTEXT_FORBIDDEN`, even when it equals the caller's tenant; principal remains authoritative | AC-SYS-TEN-02; D-009; TC-TEN-001, TC-TEN-002, TC-TEN-010 |
+| TC-SYS-022 | Cross-tenant read or update by direct id | Integration | `404` / zero rows; no tenant B data returned or changed; no existence hint | AC-SYS-TEN-01; D-009; TC-TEN-020, TC-TEN-021 |
+| TC-SYS-023 | Prisma extension default-deny, `findUnique` rewrite, and registry test | Integration + architecture test | Unregistered tenant-owned model fails closed; unique-only `where` cannot bypass; every tenant-owned model is registered | AC-SYS-TEN-05; TC-TEN-014, TC-TEN-015, TC-TEN-025 |
+| TC-SYS-024 | Raw-SQL guard | Integration + review | Approved raw SQL is parameterized and tenant-bound from context; `$queryRawUnsafe` and string concatenation are absent | AC-SYS-TEN-06; TC-TEN-018 |
+| TC-SYS-025 | AsyncLocalStorage under concurrent tenants | Integration (concurrency) | Parallel A and B requests never observe each other's context; no leak across async boundaries | AC-SYS-TEN-07; TC-TEN-012, TC-TEN-013 |
+| TC-SYS-026 | Repository call without tenant context | Integration | Fails closed; never runs an unscoped query or defaults to a tenant | AC-SYS-TEN-04; TC-TEN-030 |
+| TC-SYS-027 | Nested `connect`/create targeting a foreign parent | Integration (DB) | Rejected by the extension/composite FK; no cross-tenant row | AC-SYS-TEN-03; TC-TEN-016, TC-TEN-017, TC-TEN-027 |
+| TC-SYS-028 | Company Admin and HR Admin hold `employee:manage` | Integration | Create/read/update tenant-wide allowed; delete never allowed | AC-SLICE-05; PERMISSION-MATRIX §4 |
+| TC-SYS-029 | Manager holds `employee:read:team` + `employee:read:own` only | Integration | Direct-report detail allowed; non-report/peer denied; no create/edit/status; no tenant-wide list unless OQ-FE-14/OQ-EMP-12 confirm it | AC-SLICE-05; D-015; PERMISSION-MATRIX; NT-18 |
+| TC-SYS-030 | Employee holds `employee:read:own` only | Integration | Own record returned; another employee's record denied/`404`; no tenant-wide read | AC-SLICE-05; PERMISSION-MATRIX; NT-17 |
+| TC-SYS-031 | `DELETE /employees/{id}` | Security negative | Route absent (`404`/`405`); OpenAPI has no employee delete operation; the row remains | AC-SLICE-06; AC-EMP-008; NT-19; TC-EMP-033 |
+| TC-SYS-032 | `employee:manage` holder without `user:manage` tries to create/change an account, role, link, or password | Security negative | Denied; employee endpoints cannot escalate to user administration | AC-SLICE-05; BRULE-EMP-010; AC-EMP-018; TC-EMP-034 |
+| TC-SYS-033 | Unauthenticated request to a protected endpoint | Security negative | `401 AUTH_UNAUTHENTICATED` | AC-EMP-API-011; NT-08; TC-AUTH-018 |
+| TC-SYS-034 | Audit and application logs after login, reset, reuse, and tenant denial | Security negative | No password, temporary password, token, hash, cookie, or precise location; actor is the verified principal | AC-SYS-AUD-04, AC-SYS-AUD-06; D-017, D-023 |
+| TC-SYS-035 | Access-token `tid`/`sub` disagree with the stored session | Security negative | Session revoked; `principal_mismatch` audited; `401` | AC-SYS-TEN-09; TC-AUTH-044, TC-TEN-011 |
+
+### 5.15 Slice 1 EMP identity (`TC-EMP-001`+)
+
+Employee identity API for [[SRS-EMPLOYEE]] (`FR-EMP-001` … `FR-EMP-016`, `AC-EMP-001` … `AC-EMP-021`) and [[API-CONTRACT]] §13 (`AC-EMP-API-001` … `AC-EMP-API-014`), with two tenants (A, B) and synthetic data. Expected HTTP values follow the contract; where the SRS and contract disagree, the row says so and §8 records the conflict. Every scenario is `not-run`.
+
+| ID | Scenario | Layer | Expected outcome | Traces to |
+|---|---|---|---|---|
+| TC-EMP-001 | HR Admin creates an employee with valid required fields | Integration | `201`; row stored with `tenant_id = A`; appears in the list; `employee.created` audit with principal actor | AC-EMP-001; AC-EMP-API-001; AC-EMP-BE-001 |
+| TC-EMP-002 | Create without `status` | Integration | Stored as `ACTIVE` | AC-EMP-020; AC-EMP-API-004 |
+| TC-EMP-003 | Create with `status = RESIGNED` or `INACTIVE` | Integration | `422 VALIDATION_FAILED`; no row | AC-EMP-019; AC-EMP-BE-017 |
+| TC-EMP-004 | Create with `status = PROBATION` or `CONTRACT` | Integration | Accepted and stored | FR-EMP-001; BRULE-EMP-004 |
+| TC-EMP-005 | Create with missing required fields, invalid email, or invalid `join_date` | Integration | `422` with field-level `errors[]`; no row | AC-EMP-002; AC-EMP-API-005; V-EMP-05a, V-EMP-06 |
+| TC-EMP-006 | Create with an unknown `status` value | Integration | `422 VALIDATION_FAILED`; no row | AC-EMP-014; V-EMP-07a |
+| TC-EMP-007 | Duplicate `employee_no` in tenant A | Integration | `409 EMP_DUPLICATE_EMPLOYEE_NO`; no second row | AC-EMP-003; AC-EMP-API-002; AC-EMP-BE-002 |
+| TC-EMP-008 | Same `employee_no` exists only in tenant B; create in A | Integration | Succeeds in A; per-tenant uniqueness respected | AC-EMP-BE-003; FR-EMP-002 |
+| TC-EMP-009 | Duplicate non-null email, and repeated `NULL` email | Integration | Non-null duplicate `409 EMP_DUPLICATE_EMAIL`; multiple `NULL` allowed | AC-EMP-021; AC-EMP-API-003 |
+| TC-EMP-010 | Malformed create: bad JSON, bad UUID syntax, unknown property (including `user_id`) | Integration | `400`; no row written | V-EMP-03a; AC-EMP-API-005, AC-EMP-API-013 |
+| TC-EMP-011 | Create/update with `manager_id` equal to the employee id | Integration | Rejected `EMP_MANAGER_SELF`; no change. **HTTP status conflict:** SRS V-EMP-08a says `400`, API registry and OpenAPI say `422` (see §8) | AC-EMP-013; AC-EMP-API-009; AC-EMP-BE-016 |
+| TC-EMP-012 | Manager assignment that forms a reporting cycle (A→B→A) | Integration | Rejected `EMP_MANAGER_CYCLE`; no change | AC-EMP-013; FR-EMP-010 |
+| TC-EMP-013 | Create/update with a department, position, location, manager, or account from tenant B or inactive | Integration | Rejected `EMP_INVALID_REFERENCE` (or `404` per BACKEND §5.6.4); no row written. **Status conflict recorded in §8** | AC-EMP-005; V-EMP-09; AC-EMP-BE-006 |
+| TC-EMP-014 | Link an account already linked to another employee | Integration | `409 EMP_USER_ALREADY_LINKED`; no double link | AC-EMP-012; AC-EMP-BE-008 |
+| TC-EMP-015 | Create employee + account where account creation fails | Integration | Whole transaction rolls back; no employee row | AC-EMP-BE-007; FR-EMP-009 |
+| TC-EMP-016 | Client sends `tenant_id` on create/update | Security negative | `400 TENANT_CONTEXT_FORBIDDEN`; nothing written to B | AC-EMP-BE-005; V-EMP-15; FR-EMP-013 |
+| TC-EMP-017 | HR Admin lists employees | Integration | Only tenant A rows; tenant-wide scope | AC-EMP-017; FR-EMP-013 |
+| TC-EMP-018 | Cursor pagination: 25 rows, `limit = 20`, then next; `limit = 101` | Integration | Two pages (20 + 5), no duplicates/gaps; `limit = 101` → `422 VALIDATION_FAILED` | AC-EMP-015; AC-EMP-API-006; AC-EMP-BE-011, AC-EMP-BE-012 |
+| TC-EMP-019 | List with `search`, `status`, and `department_id` filters | Integration | Only matching rows; filters combine with AND; still tenant-scoped | AC-EMP-015; FR-EMP-003; BRULE-EMP-001 |
+| TC-EMP-020 | List with an invalid/opaque cursor | Integration | Rejected. **Status conflict:** SRS V-EMP-13 says `422`, BACKEND §5.6.9 says `400` (see §8) | AC-EMP-015; V-EMP-13 |
+| TC-EMP-021 | Detail via `employee:manage` | Integration | `200` for a same-tenant employee | FR-EMP-004 |
+| TC-EMP-022 | Employee reads own record | Integration | `200`; only own data | AC-EMP-009; FR-EMP-007 |
+| TC-EMP-023 | Manager reads a direct report | Integration | `200`, read-only | AC-EMP-010; FR-EMP-008 |
+| TC-EMP-024 | Manager reads a non-report, peer, or superior | Security negative | Denied/`404`; no data | AC-EMP-011; FR-EMP-008; NT-18 |
+| TC-EMP-025 | Detail by cross-tenant or unknown id | Integration | `404 NOT_FOUND`; no existence disclosure | AC-EMP-004; AC-EMP-API-007; AC-EMP-BE-004 |
+| TC-EMP-026 | Update identity/contact fields | Integration | `200`; allowed fields change; `updated_at` changes; `employee.updated` audited | AC-EMP-006; FR-EMP-005; AC-EMP-BE-015 |
+| TC-EMP-027 | Status change to `RESIGNED`/`INACTIVE` | Integration | `200`; `deactivated_at` set; row and history retained; linked user sessions revoked | AC-EMP-007; FR-EMP-006; AC-EMP-BE-013 |
+| TC-EMP-028 | Disallowed status transition | Integration | `409 EMP_INVALID_STATUS_TRANSITION`; status, `deactivated_at`, account, and session unchanged | AC-EMP-014; V-EMP-07c; AC-EMP-BE-018 |
+| TC-EMP-029 | Update `employee_no` or `user_id` | Integration | `400` (immutable/unknown property); no change | AC-EMP-API-014; AC-EMP-API-013 |
+| TC-EMP-030 | Update to a duplicate email, invalid reference, or invalid field value | Integration | `409` for duplicate email; `422` for semantic/reference errors; no partial write | AC-EMP-021; V-EMP-05b, V-EMP-09 |
+| TC-EMP-031 | Malformed update (bad type, unknown field, invalid JSON) | Integration | `400`; no change | V-EMP-03a |
+| TC-EMP-032 | Audit and logs after create/update/status | Security negative | Whitelist snapshot only; no email, phone, address, birth date, password, token, or hash; actor/tenant/action/entity present | AC-EMP-016; FR-EMP-014, FR-EMP-016; BRULE-EMP-008 |
+| TC-EMP-033 | `DELETE /employees/{id}` | Security negative | `404`/`405`; no hard delete; row remains | AC-EMP-008; AC-EMP-API-010; AC-EMP-BE-014; NT-19 |
+| TC-EMP-034 | `employee:manage` holder tries to change role, account, link, or password | Security negative | Denied; `employee:manage` does not imply `user:manage` | AC-EMP-018; BRULE-EMP-010 |
+| TC-EMP-035 | Unauthenticated employee request | Security negative | `401 AUTH_UNAUTHENTICATED` | V-EMP-01; AC-EMP-API-011 |
+| TC-EMP-036 | Authenticated principal without any employee permission | Security negative | `403 AUTH_FORBIDDEN` | V-EMP-02; AC-EMP-API-011 |
+| TC-EMP-037 | Concurrent update of the same employee | Integration (concurrency) | **Blocked:** optimistic-concurrency behavior is OQ-EMP-07 | Open |
+
+### 5.16 Slice 1 web EMP identity (`TC-WEB-EMP-001`+)
+
+Next.js pages from [[FRONTEND-ARCHITECTURE]] §6.1. Permission gating in the UI is usability only; the backend remains authoritative. Every scenario is `not-run`.
+
+| ID | Scenario | Layer | Expected outcome | Traces to |
+|---|---|---|---|---|
+| TC-WEB-EMP-001 | Web login with company code | Web E2E | Session established; employee pages reachable for the selected tenant | AC-SLICE-01; D-019 |
+| TC-WEB-EMP-002 | Web login without company code (unique email) | Web E2E | Session established without asking for a tenant | AC-SLICE-01; D-019 |
+| TC-WEB-EMP-003 | Ambiguous login without company code | Web E2E/security | Generic error; the UI never lists tenants or confirms membership | D-019 |
+| TC-WEB-EMP-004 | Inactive account login | Web E2E/security | Generic credential error, or the disabled message only after valid credentials; no existence disclosure | D-005; AC-SYS-AUTH-07/08 |
+| TC-WEB-EMP-005 | Forced change after admin reset | Web E2E | User lands on the change-password screen and cannot reach employee pages until the change completes | AC-SLICE-03; D-014, D-017 |
+| TC-WEB-EMP-006 | Logout | Web E2E | Session cleared; redirect to login; browser Back does not restore an authenticated page | AC-SLICE-02 |
+| TC-WEB-EMP-007 | Employee list page | Web E2E | Tenant rows only; filters (`status`, `department_id`, `search`) and cursor next/back work; no personal data in the table | AC-SLICE-06; FR-EMP-003; AC-EMP-015 |
+| TC-WEB-EMP-008 | Create employee form | Web E2E | `201` → navigate to detail; list invalidated; audit created | AC-SLICE-06; AC-EMP-001 |
+| TC-WEB-EMP-009 | Create form errors | Web E2E | `400`/`409`/`422` mapped to field or form errors; input preserved; no record created | AC-SLICE-06; V-EMP-03a/03b/04 |
+| TC-WEB-EMP-010 | Detail page | Web E2E | Identity, employment, contact, and personal groups rendered; contact/personal data absent from the list | FR-EMP-004; FR-EMP-016 |
+| TC-WEB-EMP-011 | Edit form | Web E2E | Only changed fields sent; `employee_no` and `join_date` read-only; success refetches detail/list | AC-EMP-006; AC-EMP-API-014 |
+| TC-WEB-EMP-012 | Status change dialog | Web E2E | Target status named; deactivation explained as non-delete; `409` shown without optimistic row merge | AC-EMP-007, AC-EMP-014 |
+| TC-WEB-EMP-013 | Manager direct-report view | Web E2E | Read-only detail of a direct report; no create/edit/status; list only if OQ-FE-14 is confirmed | PERMISSION-MATRIX; D-015; OQ-FE-14 |
+| TC-WEB-EMP-014 | Employee opens a Karyawan URL on web | Web E2E/security | No web surface; denied/redirected; own profile remains ESS/mobile | PERMISSION-MATRIX; D-010 |
+| TC-WEB-EMP-015 | Cross-tenant or unknown employee id in the URL | Web E2E/security | Generic not-found state; the UI does not differentiate the two cases | D-009; AC-EMP-004 |
+| TC-WEB-EMP-016 | Token storage, cookie, CSRF, and expiry | Web E2E/security | No token in `localStorage`; refresh cookie `HttpOnly`; CSRF header on mutations; expired access token refreshes once | AC-SLICE-02; D-008; TC-WEB-006, TC-AUTH-028 |
+| TC-WEB-EMP-017 | Full slice journey | Web E2E | login → employee list → create → detail → edit → status change → logout, with audit rows and no cross-tenant data | AC-SLICE-01…07 |
+
 ## 6. Mandatory negative coverage summary
 
 | Negative family | Scenarios |
@@ -344,6 +454,12 @@ These cases complete the concurrency subset referenced by §5.5 and §5.9. Authe
 | Extension / raw-SQL bypass | TC-TEN-014 … TC-TEN-018, TC-TEN-025 |
 | Audit tamper | TC-AUD-003, TC-AUD-013 |
 | Permission separation | TC-WL-004, TC-SET-002, TC-SET-007 |
+| Slice 1 auth (login, refresh, reset, forced change) | TC-SYS-001 … TC-SYS-020 |
+| Slice 1 tenant / extension / raw SQL | TC-SYS-021 … TC-SYS-027, TC-SYS-035 |
+| Employee authorization and no-escalation | TC-SYS-028 … TC-SYS-032, TC-EMP-024, TC-EMP-033, TC-EMP-034, TC-EMP-036 |
+| Employee duplicates / validation | TC-EMP-007, TC-EMP-009, TC-EMP-010, TC-EMP-030, TC-EMP-031 |
+| Employee cross-tenant | TC-EMP-013, TC-EMP-016, TC-EMP-025 |
+| Web EMP permission gating | TC-WEB-EMP-013, TC-WEB-EMP-014, TC-WEB-EMP-015 |
 
 ## 7. Requirement-to-test traceability
 
@@ -462,18 +578,20 @@ These cases complete the concurrency subset referenced by §5.5 and §5.9. Authe
 
 ### 7.4 Orphan report
 
-Re-verified 2026-12-18 against the current SRS revisions. The FR/AC counts are unchanged by this revision; only the concurrency mappings were added.
+Re-verified 2026-12-18 against the current SRS revisions. This revision adds the SRS-EMPLOYEE mapping (§7.6) and its Slice 1 scenarios; the attendance and leave mappings are unchanged.
 
 | Source | Items | Orphans |
 |---|---|---|
 | SRS-ATTENDANCE | 14 FR, 15 AC | None |
 | SRS-LEAVE | 16 FR, 19 AC | None |
+| SRS-EMPLOYEE | 16 FR, 21 AC | None (see §7.6) |
 | BRD-ATTENDANCE | 12 BRULE | None |
 | BRD-LEAVE | 16 BRULE | None |
-| AUTHENTICATION-ARCHITECTURE | SYS auth contract | None (TC-AUTH-020 … TC-AUTH-046) |
-| TENANT-ISOLATION-ARCHITECTURE | SYS tenant contract | None (TC-TEN-010 … TC-TEN-030) |
+| AUTHENTICATION-ARCHITECTURE | SYS auth contract | None (TC-AUTH-020 … TC-AUTH-046; Slice 1 view TC-SYS-001 … TC-SYS-020) |
+| TENANT-ISOLATION-ARCHITECTURE | SYS tenant contract | None (TC-TEN-010 … TC-TEN-030; Slice 1 view TC-SYS-021 … TC-SYS-027, TC-SYS-035) |
 | SECURITY-DESIGN / DATABASE-DESIGN audit | Audit contract | None (TC-AUD-001 … TC-AUD-013) |
 | PERMISSION-MATRIX | Work-location, settings, reset permissions | None (TC-WL-001 … TC-WL-010, TC-SET-001 … TC-SET-009) |
+| PERMISSION-MATRIX | Employee manage/read-own/read-team/no-delete/no-escalation | None (TC-SYS-028 … TC-SYS-032, TC-EMP-021 … TC-EMP-024, TC-EMP-033, TC-EMP-034) |
 
 `BRULE-LEV-014` is a configuration-policy rule, not a functional behavior; it is verified by TC-LEV-032 (configuration test) rather than an acceptance criterion, as noted in [[SRS-LEAVE]] §14. No orphan FR, AC, BRULE, SYS contract area, or negative family was found. This is a mapping result only; no scenario has been run.
 
@@ -507,6 +625,89 @@ Every SYS baseline item maps to at least one scenario. "Source" is the controlli
 | Work-location vs attendance-config identity | PERMISSION-MATRIX §3, §4 | TC-WL-001 … TC-WL-010 |
 | Company settings | PERMISSION-MATRIX §3, §4 | TC-SET-001 … TC-SET-009 |
 
+### 7.6 Employee SRS traceability
+
+Re-verified 2026-12-18 against [[SRS-EMPLOYEE]] (16 FR, 21 AC). Every FR and AC maps to at least one Slice 1 scenario; no orphan exists. This is a mapping result, not execution evidence.
+
+| FR | AC | Test scenarios |
+|---|---|---|
+| FR-EMP-001 | AC-EMP-001, 002, 019, 020 | TC-EMP-001, TC-EMP-002, TC-EMP-003, TC-EMP-004, TC-EMP-005 |
+| FR-EMP-002 | AC-EMP-003 | TC-EMP-007, TC-EMP-008, TC-EMP-030 |
+| FR-EMP-003 | AC-EMP-015 | TC-EMP-017, TC-EMP-018, TC-EMP-019 |
+| FR-EMP-004 | AC-EMP-004, 009, 010, 011 | TC-EMP-021, TC-EMP-022, TC-EMP-023, TC-EMP-024, TC-EMP-025 |
+| FR-EMP-005 | AC-EMP-006 | TC-EMP-026 |
+| FR-EMP-006 | AC-EMP-007, 008, 014 | TC-EMP-027, TC-EMP-028, TC-EMP-033 |
+| FR-EMP-007 | AC-EMP-009 | TC-EMP-022 |
+| FR-EMP-008 | AC-EMP-010, 011 | TC-EMP-023, TC-EMP-024 |
+| FR-EMP-009 | AC-EMP-012 | TC-EMP-014, TC-EMP-015 |
+| FR-EMP-010 | AC-EMP-013 | TC-EMP-011, TC-EMP-012 |
+| FR-EMP-011 | AC-EMP-005 | TC-EMP-013 |
+| FR-EMP-012 | AC-EMP-002, 014, 019, 021 | TC-EMP-005, TC-EMP-006, TC-EMP-010, TC-EMP-028, TC-EMP-030, TC-EMP-031 |
+| FR-EMP-013 | AC-EMP-004, 017 | TC-EMP-016, TC-EMP-017, TC-EMP-025, TC-SYS-021, TC-SYS-022 |
+| FR-EMP-014 | AC-EMP-016 | TC-EMP-032 |
+| FR-EMP-015 | AC-EMP-008 | TC-EMP-033 |
+| FR-EMP-016 | AC-EMP-009, 010, 011 | TC-EMP-022, TC-EMP-023, TC-EMP-024, TC-EMP-032 |
+
+| AC | Test scenario |
+|---|---|
+| AC-EMP-001 | TC-EMP-001 |
+| AC-EMP-002 | TC-EMP-005 |
+| AC-EMP-003 | TC-EMP-007 |
+| AC-EMP-004 | TC-EMP-025, TC-SYS-022 |
+| AC-EMP-005 | TC-EMP-013 |
+| AC-EMP-006 | TC-EMP-026 |
+| AC-EMP-007 | TC-EMP-027 |
+| AC-EMP-008 | TC-EMP-033, TC-SYS-031 |
+| AC-EMP-009 | TC-EMP-022 |
+| AC-EMP-010 | TC-EMP-023 |
+| AC-EMP-011 | TC-EMP-024 |
+| AC-EMP-012 | TC-EMP-014 |
+| AC-EMP-013 | TC-EMP-011, TC-EMP-012 |
+| AC-EMP-014 | TC-EMP-006, TC-EMP-028 |
+| AC-EMP-015 | TC-EMP-018, TC-EMP-019, TC-EMP-020 |
+| AC-EMP-016 | TC-EMP-032 |
+| AC-EMP-017 | TC-EMP-017 |
+| AC-EMP-018 | TC-EMP-034, TC-SYS-032 |
+| AC-EMP-019 | TC-EMP-003 |
+| AC-EMP-020 | TC-EMP-002 |
+| AC-EMP-021 | TC-EMP-009, TC-EMP-030 |
+
+### 7.7 Slice 1 SYS acceptance traceability
+
+Maps the SYS acceptance criteria used by [[SLICE-001-SYS-EMP-WEB]] to scenarios. Where the Slice 1 view points at an existing detailed case, both IDs are listed.
+
+| Acceptance criterion | Test scenario(s) |
+|---|---|
+| AC-SYS-AUTH-01 | TC-SYS-005 |
+| AC-SYS-AUTH-02 | TC-SYS-006 |
+| AC-SYS-AUTH-03 | TC-SYS-007 |
+| AC-SYS-AUTH-04 | TC-SYS-008 |
+| AC-SYS-AUTH-05 | TC-SYS-009 |
+| AC-SYS-AUTH-06 | TC-AUTH-027 |
+| AC-SYS-AUTH-07 | TC-SYS-019 |
+| AC-SYS-AUTH-08 | TC-SYS-018 |
+| AC-SYS-AUTH-09 | TC-SYS-015 |
+| AC-SYS-AUTH-10 | TC-SYS-017 |
+| AC-SYS-AUTH-11 | TC-SYS-016 |
+| AC-SYS-AUTH-12 | TC-SYS-020 |
+| AC-SYS-AUTH-13 | TC-SYS-011 |
+| AC-SYS-TEN-01 | TC-SYS-022 |
+| AC-SYS-TEN-02 | TC-SYS-021 |
+| AC-SYS-TEN-03 | TC-SYS-027 |
+| AC-SYS-TEN-04 | TC-SYS-026 |
+| AC-SYS-TEN-05 | TC-SYS-023 |
+| AC-SYS-TEN-06 | TC-SYS-024 |
+| AC-SYS-TEN-07 | TC-SYS-025 |
+| AC-SYS-TEN-08 | TC-TEN-024 |
+| AC-SYS-TEN-09 | TC-SYS-035 |
+| AC-SYS-AUD-01 | TC-SYS-034, TC-AUD-001 |
+| AC-SYS-AUD-02 | TC-AUD-009 |
+| AC-SYS-AUD-03 | TC-AUD-003, TC-AUD-013 |
+| AC-SYS-AUD-04 | TC-SYS-034, TC-AUD-004 |
+| AC-SYS-AUD-05 | TC-AUD-007, TC-AUD-012 |
+| AC-SYS-AUD-06 | TC-SYS-034, TC-AUD-002 |
+| AC-SYS-AUD-07 | TC-AUD-002 |
+
 ## 8. Untestable or blocked criteria
 
 | Item | Status | Reason |
@@ -533,6 +734,16 @@ Every SYS baseline item maps to at least one scenario. "Source" is the controlli
 | Argon2id cost | Testable with benchmark | `AUTH-P-05` is a baseline to tune upward on target hardware; a pass requires recorded benchmark evidence |
 | Work-location read permission | Conflict | ADR-004 says `work_location:manage` or `attendance_config:manage`; API §3 says `employee:manage` or `attendance_config:manage` (TC-WL-005) |
 | Audit actor for system actions | Conflict | ADR-004 `AUD-P-02` says an explicit system actor; DATABASE §4.4 says `actor_user_id` is null for system actions (TC-AUD-002) |
+| Employee status transition matrix | Blocked | OQ-EMP-04: transitions after create and rehire rules are undecided; only terminal deactivation is asserted (TC-EMP-027, TC-EMP-028) |
+| Employee update concurrency | Blocked | OQ-EMP-07: no ETag/`updated_at` precondition (TC-EMP-037) |
+| Manager employee list vs detail | Blocked | OQ-EMP-12 / OQ-FE-14: whether `employee:read:team` includes the `GET /employees` list (TC-SYS-029, TC-WEB-EMP-013) |
+| Employee + account creation authority | Blocked | OQ-EMP-05: HR Admin demo flow vs `user:manage` Company Admin (TC-EMP-014, TC-EMP-015) |
+| Personal-field visibility under `employee:manage` | Open | PERMISSION-MATRIX §9: field-level restriction for birth date/address/contact is undecided (TC-EMP-021, TC-EMP-022) |
+| EMP error status conflicts | Conflict | `EMP_MANAGER_SELF`/`EMP_MANAGER_CYCLE`: SRS V-EMP-08 says `400`, API registry and OpenAPI say `422`; invalid cursor: SRS V-EMP-13 says `422`, BACKEND §5.6.9 says `400`; invalid reference: SRS/API `400`/`422` vs BACKEND §5.6.4 `404` (TC-EMP-011, TC-EMP-013, TC-EMP-020) |
+| `status` requiredness at create | Partial | SRS §10 makes it optional with default `ACTIVE`; API-CONTRACT §14 flags the SRS as marking it required (TC-EMP-002) |
+| Emergency contacts | Partial | Field validation and business behavior are TODO (OQ-EMP-06); only route existence and authorization are testable |
+| Web inactive-account message | Partial | UI copy is unspecified; assert non-disclosure, not exact text (TC-WEB-EMP-004) |
+| Password-change session scope | Blocked | AUTH §4.5 leaves the scope of revocation open (TC-SYS-013) |
 
 ## 9. Test data and environments
 
@@ -569,6 +780,9 @@ Every run records command, environment, date, expected/actual result, and output
 10. The SYS parameter baseline (token TTLs, rotation grace, HS256/`kid`, cookie/CSRF, rate limits, lockout, audit retention) is recorded in [[ADR-004-sys-security-parameters]] as **proposed configurable defaults**, not founder approvals. `AUD-P-04` retention needs approval and legal verification. Tests may drift if the values change.
 11. No SYS implementation, harness, or environment exists, so all new SYS scenarios are `not-run`; a designed negative test is not proof that the system rejects the request.
 12. Concurrency scenarios need real PostgreSQL row locks and a controllable clock; they cannot be validated on SQLite or with mocked time only.
+13. The Slice 1 scenarios (TC-SYS, TC-EMP, TC-WEB-EMP) are designs; none has been executed, and no SYS, EMP, or web implementation exists.
+14. SRS-EMPLOYEE traceability is complete, but several EMP assertions are blocked or in conflict (manager status codes, cursor status code, reference status code, transition matrix, concurrency, manager list scope). See §8; a pass cannot be claimed until the contract owner reconciles them.
+15. Web EMP E2E (TC-WEB-EMP) needs a running Next.js app and API against PostgreSQL; no harness or environment exists.
 
 ## 13. Related documents
 
@@ -605,3 +819,4 @@ Every run records command, environment, date, expected/actual result, and output
 | 2026-12-17 | Aligned with decisions D-006 … D-016; added tenant, role, GPS, leave-concurrency, contract, and mobile sections. | SA |
 | 2026-12-17 | QA revision: added the MVP scenario catalogue (AUTH/TEN/ATT/LEV/ROLE/WEB/MOB), mapped every FR/AC/BRULE of both SRS documents, reported zero orphans, recorded blocked/untestable items, and stated that no test has been executed. | QA |
 | 2026-12-18 | Extended for the SYS contract baseline: added TC-AUTH-020 … TC-AUTH-046, TC-TEN-010 … TC-TEN-030, TC-AUD-001 … TC-AUD-013, TC-WL-001 … TC-WL-010, TC-SET-001 … TC-SET-009, and the concurrency/idempotency cases (TC-AUTH-024/025/026, TC-LEV-034/035/036); re-verified SRS traceability (no orphans); added SYS traceability §7.5; aligned parameter references to [[ADR-004-sys-security-parameters]]; recorded that no test has been executed. | QA |
+| 2026-12-18 | Slice 1 (SYS + EMP identity on web): added TC-SYS-001 … TC-SYS-035, TC-EMP-001 … TC-EMP-037, and TC-WEB-EMP-001 … TC-WEB-EMP-017; added SRS-EMPLOYEE traceability §7.6 and Slice 1 SYS acceptance traceability §7.7; reported zero SRS-EMPLOYEE orphans; recorded EMP contract conflicts and blocked cases in §8; re-confirmed 278 unique test IDs (189 before this revision). No test has been executed. | QA |

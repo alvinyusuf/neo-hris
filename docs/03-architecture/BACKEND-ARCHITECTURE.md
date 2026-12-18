@@ -59,6 +59,7 @@ Requirements come from [[HRIS-MVP-demo]] (approved scope, Annex A), [[SRS-ATTEND
 | D-022 Password policy | Minimum 12 characters, passphrases allowed, no composition rules, Argon2id, rate limiting, no forced periodic expiry. |
 | D-023 Location data retention | Configurable retention (demo 90 days) with a documented purge strategy; precise location separated from attendance business facts where feasible. |
 | D-024 Approved leave cancellation | HR Admin or authorized Company Admin cancels approved leave; only unused days returned exactly once with ledger and audit. |
+| D-026 Audit retention | 365-day configurable demo retention for audit logs; production retention requires legal/regulatory verification; no universal compliance claimed (§8.10). |
 
 ### 2.2 Technical constraints
 
@@ -308,6 +309,140 @@ Rules:
 
 [[ADR-004-sys-security-parameters]] and [[API-CONTRACT#4. Endpoint index]] record this split: `PATCH /work-locations/{id}` is guarded by `work_location:manage`, `PATCH /work-locations/{id}/attendance-policy` by `attendance_config:manage`, and reads accept `work_location:manage`, `attendance_config:manage`, or `employee:manage`. `is_active` is an identity field under `work_location:manage` ([[PERMISSION-MATRIX#3. Permission catalog]]), and its request schema is published in [[API-CONTRACT#4. Endpoint index]]. `POST /work-locations` is owned by `work_location:manage`, with policy fields initialized from tenant defaults.
 
+### 5.6 Employee domain (EMP)
+
+EMP owns the employee master record and its dependent personal data (`employees`, `emergency_contacts`). It is the identity anchor that `ATT`, `LEV`, `RPT`, and `ESS` reference; those modules read it through EMP's public service and never write its tables (§3.3).
+
+> **Contract note.** [[SRS-EMPLOYEE]] now defines the functional EMP behavior (create/list/detail/update/status, self/team read) and the canonical EMP error codes. This section records the backend implementation contract against it, [[DATABASE-DESIGN#4.8 employees]], [[API-CONTRACT#7. Error semantics]], and `openapi.yaml`. Open business questions (`OQ-EMP-04` status lifecycle, `OQ-EMP-05` account creation authority) are marked TODO and are not decided here.
+
+#### 5.6.1 Module dependencies and public surface
+
+- NestJS dependency: `EmpModule` imports `SysModule` (tenant/principal context, user-account creation, session revocation, audit) and `OrgModule` (department, position, work-location reference validation). `EMP → SYS, ORG`; EMP must not be imported by SYS or ORG (acyclic, §2.3).
+- Owned tables: `employees`, `emergency_contacts`.
+- Public contract exported to `ATT`, `LEV`, `RPT`, `ESS`: `EmployeePublicService` with read methods (`getById`, `getByUserId`, `listDirectReports`) and a narrow employee summary type. Prisma models, repositories, and DTOs are not exported.
+- Controllers stay thin: route + permission metadata + DTO in, application-service call out. Lifecycle and scope rules live in `EmployeeService`.
+
+#### 5.6.2 Data contract
+
+`employees` is tenant-owned (registered in the Prisma tenant registry, §8.1). Every row carries `tenant_id` and is reached only through composite keys that include it.
+
+| Group | Fields |
+|---|---|
+| Required | `tenant_id` (server context only), `id`, `employee_no`, `full_name`, `join_date`, `status` |
+| Optional | `email`, `phone`, `birth_date`, `address`, `department_id`, `position_id`, `work_location_id`, `manager_id` |
+| System-managed | `created_at`, `updated_at`, `deactivated_at` |
+
+Rules:
+
+- `tenant_id` is never accepted from a DTO; it is injected from the principal context (§4.3, §8.4). A client-supplied `tenant_id` is rejected with `400 TENANT_CONTEXT_FORBIDDEN`.
+- `employee_no` is unique per tenant (`UNIQUE (tenant_id, employee_no)`). It is immutable after creation unless a documented HR correction workflow exists.
+- `department_id`, `position_id`, `work_location_id`, and `manager_id` are composite-FK references scoped to the same tenant. An invalid, inactive, or cross-tenant reference supplied in the body resolves as `422 EMP_INVALID_REFERENCE`; a missing or cross-tenant **path** resource (`/employees/{id}`) resolves as `404` (never `403`, §6.3, NT-04).
+- `manager_id` may not equal the employee's own `id` (`CHECK (manager_id <> id)`); the service rejects self-management with `422 EMP_MANAGER_SELF` and a manager cycle with `422 EMP_MANAGER_CYCLE` ([[API-CONTRACT#7. Error semantics]]).
+- The account link is owned by SYS: `users.employee_id` is the single authoritative link (one account per employee via the partial unique `(tenant_id, employee_id) WHERE employee_id IS NOT NULL`). `employees` stores no second `user_id` FK; EMP reads the link through SYS and never writes `users`.
+- `deactivated_at` is set when the employee leaves the active lifecycle; it is null while the employee is active. Production rows are never hard-deleted.
+
+#### 5.6.3 Status lifecycle
+
+Canonical status enum: `ACTIVE`, `PROBATION`, `CONTRACT`, `RESIGNED`, `INACTIVE`.
+
+- Creation defaults to `ACTIVE` and accepts only `ACTIVE`, `PROBATION`, or `CONTRACT`; `RESIGNED` and `INACTIVE` cannot be set on create.
+- `ACTIVE`, `PROBATION`, `CONTRACT` are working states and `RESIGNED`/`INACTIVE` are non-active states. [[DATABASE-DESIGN#4.8.1]] requires `deactivated_at` to be set in the same transaction when status becomes `RESIGNED`/`INACTIVE`, and cleared only on an explicitly authorized reactivation.
+- **TODO (OQ-EMP-04, BA/founder decision):** the mapping of status to login-account state, session revocation on terminal status, the full transition matrix, and rehire/reactivation semantics are **not decided**. The backend must not implement a business rule for these until [[SRS-EMPLOYEE]] is updated. Until then the service applies only the approved create rules and the documented matrix hook.
+- When the transition matrix is approved, an invalid transition returns `409 EMP_INVALID_STATUS_TRANSITION` ([[API-CONTRACT#7. Error semantics]]); the code exists, but the matrix is open (OQ-EMP-04).
+- There is **no hard delete** and no `DELETE /employees/{id}` endpoint (BRULE-EMP-002); deactivation is `PATCH /employees/{id}` with a status change ([[DATABASE-DESIGN#7. Referential actions and retention]]).
+
+#### 5.6.4 Application service methods
+
+`EmployeeService` (business rules + object authorization) delegates persistence to `EmployeeRepository`.
+
+| Method | Behavior |
+|---|---|
+| `create(dto)` | Validate DTO; resolve tenant from context; normalize/trim `employee_no` and `full_name`; default `status` to `ACTIVE` and allow only `ACTIVE`/`PROBATION`/`CONTRACT`; check `employee_no` duplicate → `409 EMP_DUPLICATE_EMPLOYEE_NO`; resolve optional ORG/manager references tenant-scoped (invalid, inactive, or cross-tenant → `422 EMP_INVALID_REFERENCE`); nested account creation is **BLOCKED** on OQ-EMP-05 and is not part of the implemented contract (§5.6.7); write audit `employee.created`; return the employee. |
+| `list(query)` | Require `employee:manage` (admin) or `employee:read:team` (manager, forced to direct reports, §5.6.8); tenant-scoped cursor pagination with `status` and `department_id` filters (§5.6.9); maximum `limit` 100; never returns another tenant's rows. |
+| `getById(id)` | Allow `employee:manage`, `employee:read:team` (only when `target.manager_id == principal.employeeId`), or `employee:read:own` (only when `id == principal.employeeId`); tenant-scoped lookup; missing or cross-tenant **path** resource → `404`. |
+| `update(id, dto)` | Require `employee:manage` (self-service updates are not in MVP); partial update; validate same-tenant ORG/manager references (`422 EMP_INVALID_REFERENCE`); `manager_id == id` → `422 EMP_MANAGER_SELF`; manager cycle → `422 EMP_MANAGER_CYCLE`; `employee_no` not updatable here; write audit `employee.updated`. |
+| `changeStatus(id, status)` | Require `employee:manage`; validate against the approved matrix when available (invalid → `409 EMP_INVALID_STATUS_TRANSITION`); `deactivated_at` is set for `RESIGNED`/`INACTIVE` ([[DATABASE-DESIGN#4.8.1]]); account/session side effects are **TODO** pending OQ-EMP-04 (§5.6.3); write audit `employee.status.changed` with before/after status only. |
+
+Every method takes the principal from context; none accepts `tenant_id` as an argument. Any multi-write operation that is implemented runs inside one interactive transaction using the extended Prisma client (§8.9). Employee+account creation is BLOCKED on OQ-EMP-05 (§5.6.7), and status-driven account/session side effects are TODO pending OQ-EMP-04 (§5.6.3).
+
+#### 5.6.5 DTO validation
+
+- Global `ValidationPipe` with `whitelist: true`, `forbidNonWhitelisted: true`, and primitive transformation.
+- `CreateEmployeeDto`: `employee_no` (string, required, trimmed, bounded length), `full_name` (string, required, non-empty), `join_date` (ISO date, required), `status` (optional enum; defaults to `ACTIVE`; only `ACTIVE`/`PROBATION`/`CONTRACT` accepted), `email` (email, optional), `phone` (optional), `birth_date` (ISO date, optional), `address` (optional, bounded), `department_id`/`position_id`/`work_location_id`/`manager_id` (UUID, optional). The nested `account` object is **TODO/BLOCKED** on OQ-EMP-05 (§5.6.7) and is not part of the implemented DTO contract.
+- `UpdateEmployeeDto`: all fields optional except that at least one field must be present; `status` is a valid enum member; `employee_no` is not accepted; unknown fields are rejected.
+- `ListEmployeesQueryDto`: `cursor` (opaque string), `limit` (integer 1–100, default 20), `status` (enum), `department_id` (UUID).
+- Error semantics follow [[API-CONTRACT#7. Error semantics]]: `400 BAD_REQUEST` for malformed input (unparseable body/query, unknown or forbidden fields, malformed cursor) and `400 TENANT_CONTEXT_FORBIDDEN` for client tenant context; `422 VALIDATION_FAILED` for semantic validation (out-of-range values, invalid create status) and the EMP registry codes `EMP_MANAGER_SELF`, `EMP_MANAGER_CYCLE`, `EMP_INVALID_REFERENCE`; `409` for duplicates (`EMP_DUPLICATE_EMPLOYEE_NO`, `EMP_DUPLICATE_EMAIL`, `EMP_USER_ALREADY_LINKED`) and state conflicts (`EMP_INVALID_STATUS_TRANSITION`); `404` only for path resources that are missing or cross-tenant. No new codes are invented locally.
+
+#### 5.6.6 Tenant-scoped repository
+
+- `EmployeeRepository` uses the extended `PrismaClient`; it never accepts a tenant argument from callers.
+- Reads use composite unique inputs including `tenant_id` (for example `findUnique({ where: { tenant_id_id: ... } })`); no post-fetch tenant check is accepted as isolation (§8.1).
+- Writes inject `tenant_id` on create and verify it on update.
+- Listing filters and counts are tenant-filtered by the extension; raw SQL is not used for employee reads/writes.
+- A schema/registry test asserts `employees` and `emergency_contacts` are registered as tenant-owned.
+
+#### 5.6.7 User-account link handling and transaction (BLOCKED on OQ-EMP-05)
+
+- One login account per employee at most, enforced by the partial unique `(tenant_id, employee_id) WHERE employee_id IS NOT NULL` on `users` ([[DATABASE-DESIGN#6.1 Unique constraints]]). `users.employee_id` is the authoritative link; `employees` has no `user_id` column.
+- **BLOCKED (OQ-EMP-05):** whether `POST /employees` creates an account in the same call, and whether that authority is HR Admin or `user:manage`, is an open founder decision ([[SRS-EMPLOYEE#15. Open questions]]). The nested `account` DTO, the employee+account transaction, and the link behavior are **not** an implemented contract until that decision is recorded. Employee-only CRUD remains in scope.
+- When unblocked, the intended constraints are: `users.employee_id` is set by SYS (EMP never writes `users` directly, §3.3); the temporary password is supplied by the administrator, validated, hashed by SYS, and never returned or logged (D-017); a partially created state (employee without the requested account, or vice versa) must not survive a failed transaction.
+- Account/session side effects of status changes are separately TODO pending OQ-EMP-04 (§5.6.3).
+
+#### 5.6.8 Manager scope checks (service layer)
+
+- Route permissions are coarse (`employee:manage`, `employee:read:team`, `employee:read:own`); object scope is enforced in `EmployeeService`.
+- `employee:read:team` (`listDirectReports(managerId)`) only returns employees with `manager_id == principal.employeeId`; a manager cannot read peers, superiors, or other managers' reports (D-015, [[PERMISSION-MATRIX#5. Object-level rules]]).
+- In the MVP matrix, `employee:manage` is granted only to Company Admin and HR Admin; Manager has no employee-list management access. The team read scope must still be enforced when called internally.
+- `employee:read:own` (`getById` for the principal's own employee) is restricted to `id == principal.employeeId`.
+- No self-approval and no scope widening through query parameters; a `manager_id` filter never overrides the principal scope.
+
+#### 5.6.9 Pagination and filtering
+
+- Cursor pagination as defined by `CursorParam`/`LimitParam`/`Pagination` in `openapi.yaml`: opaque cursor, `limit` minimum 1, maximum 100, default 20.
+- Ordering is stable and total: `created_at DESC, id DESC` (tie-breaker on `id`). The cursor encodes the last row's ordering key; a malformed cursor is `400 BAD_REQUEST`, while an out-of-range `limit` is `422 VALIDATION_FAILED`.
+- Filters: `status` (enum), `department_id` (UUID). Filters combine with AND and are always tenant-scoped; there is no cross-tenant filter or tenant override.
+- Response shape: `{ data: Employee[], pagination: { next_cursor: string | null, has_more: boolean } }`. `has_more` is computed by fetching `limit + 1` rows and trimming.
+- Cursor pagination is chosen over offset to avoid duplicates/skips when rows are inserted during paging.
+
+#### 5.6.10 Audit events
+
+Audit writes use the contract in §8.10 and are written in the same transaction as the change.
+
+| Action | When | Recorded (redacted) |
+|---|---|---|
+| `employee.created` | Employee (and optional account) created | actor from principal, tenant from context, `entity_type=employee`, `entity_id`, `after` limited to non-sensitive whitelist fields (`employee_no`, `status`, `department_id`, `position_id`, `work_location_id`, `manager_id`, `has_account`) |
+| `employee.updated` | Mutable employee fields changed | `before`/`after` for the same whitelist; changed field names; no email/phone/address/birth_date values |
+| `employee.status.changed` | Status transition | `before`/`after` status and `deactivated_at` presence only |
+
+Never recorded: password or temporary password, tokens/hashes, full personal-data payloads, address, birth date, phone, or email. `actor_user_id`/`actor_type` come from the verified principal; system-triggered deactivation uses `actor_type=SYSTEM` with a descriptive action. Tenant comes from context, never from the request.
+
+#### 5.6.11 Backend acceptance criteria (EMP)
+
+Testable at the API/integration layer with real PostgreSQL and two tenants (A, B) unless stated otherwise.
+
+| ID | Given | When | Then |
+|---|---|---|---|
+| AC-EMP-BE-001 | HR Admin of tenant A | Creates an employee with valid required fields | `201`, row stored with `tenant_id = A`, `employee_no`, `full_name`, `join_date`, status `ACTIVE`; `employee.created` audited with principal actor. |
+| AC-EMP-BE-002 | An employee with `employee_no = X` exists in tenant A | Another employee with `employee_no = X` is created in A | `409 EMP_DUPLICATE_EMPLOYEE_NO`; no second row. |
+| AC-EMP-BE-003 | The same `employee_no = X` exists only in tenant B | HR Admin of A creates `X` | Succeeds in A; per-tenant uniqueness is respected. |
+| AC-EMP-BE-004 | Tenant A principal | Reads/updates an employee id belonging to B via `/employees/{id}` | `404 NOT_FOUND`; no B data returned or changed. |
+| AC-EMP-BE-005 | Tenant A principal | Sends `tenant_id = B` in body/query/header | `400 TENANT_CONTEXT_FORBIDDEN`; nothing written to B. |
+| AC-EMP-BE-006 | HR Admin | Creates an employee with `department_id` from another tenant or inactive | `422 EMP_INVALID_REFERENCE`; no row created. |
+| AC-EMP-BE-007 | HR Admin | Creates an employee with an account in one request | **BLOCKED** on OQ-EMP-05; not an implemented contract. Employee-only create succeeds atomically. |
+| AC-EMP-BE-008 | Two employees | A second account is linked to an already-linked employee | **BLOCKED** on OQ-EMP-05; the partial unique constraint and `409 EMP_USER_ALREADY_LINKED` apply once account creation is unblocked. |
+| AC-EMP-BE-009 | Employee principal | Reads their own employee record | `200` via `employee:read:own`; reads another employee's record → `404`/`403` per contract, never data. |
+| AC-EMP-BE-010 | Manager principal | Reads a direct report vs. a non-report | Direct report allowed via `employee:read:team`; non-report denied; list endpoint management requires `employee:manage`. |
+| AC-EMP-BE-011 | HR Admin | Requests `limit = 101` | `422 VALIDATION_FAILED`; maximum is 100. |
+| AC-EMP-BE-012 | 25 employees in tenant A | Lists with `limit = 20` twice using the returned cursor | First page 20 rows with `has_more = true`; second page 5 rows with `has_more = false`; no duplicates or gaps. |
+| AC-EMP-BE-013 | Active employee | Status changes to `RESIGNED` | `200`; `deactivated_at` set ([[DATABASE-DESIGN#4.8.1]]); `employee.status.changed` audited with before/after status only. Account/session effects are TODO pending OQ-EMP-04. |
+| AC-EMP-BE-014 | HR Admin | Attempts `DELETE /employees/{id}` | Route does not exist (`404`/`405`); no hard delete path. |
+| AC-EMP-BE-015 | Employee update | It succeeds | `employee.updated` audit has no email, phone, address, birth date, password, or token. |
+| AC-EMP-BE-016 | Manager `manager_id` set to self | Update is submitted | `422 EMP_MANAGER_SELF`; no self-management. |
+| AC-EMP-BE-017 | HR Admin | Creates an employee with `status = RESIGNED` or `INACTIVE` | `422 VALIDATION_FAILED`; no row. Creation accepts only `ACTIVE`, `PROBATION`, `CONTRACT` and defaults to `ACTIVE`. |
+| AC-EMP-BE-018 | Employee in a terminal status | A transition disallowed by the approved matrix is submitted | `409 EMP_INVALID_STATUS_TRANSITION`; status and `deactivated_at` unchanged. Account/session side effects are not asserted pending OQ-EMP-04. |
+| AC-EMP-BE-019 | Manager assignment | It would create a cycle (A→B→A) | `422 EMP_MANAGER_CYCLE`; no change. |
+| AC-EMP-BE-020 | List request | The cursor is malformed | `400 BAD_REQUEST`; no page returned. |
+
 ## 6. API interactions
 
 ### 6.1 Contract ownership
@@ -471,7 +606,7 @@ This consolidates the enforcement of D-009 (§8.1–§8.5; [[TENANT-ISOLATION-AR
 
 **Append-only.** The application role has `INSERT` and `SELECT` on `audit_logs` only, with no `UPDATE`/`DELETE` grant; a test asserts that update and delete attempts fail. Audit rows are written in the same transaction as the business change where atomicity matters, and are readable only with `audit_log:read`.
 
-**Retention.** Audit retention is **365 days by default, configurable**, pending legal/regulatory verification and founder approval of the value ([[ADR-004-sys-security-parameters]] AUD-P-04). The purge job deletes only rows older than the configured window, is idempotent, records counts (not row contents), and must not touch attendance or leave records. The configured value is a deployment setting, not hardcoded.
+**Retention (AUD-P-04, approved with conditions by D-026).** Audit retention is **365 days by default, configurable** for the demo. D-026 approves this value with conditions: production retention still requires legal/regulatory verification before it is treated as compliant, and no universal compliance is claimed. The purge job deletes only rows older than the configured window, is idempotent, records counts (not row contents), and must not touch attendance or leave records. It runs as a scheduled backend job with `actor_type = SYSTEM` and a descriptive action such as `system.audit.purge`; it never writes a synthetic UUID as actor. The configured value is a deployment setting, not hardcoded.
 
 **Redaction.** Never recorded: plaintext or hashed passwords/temporary passwords, access or refresh tokens or their hashes, signing keys, precise GPS coordinates, or full personal-data payloads. `before`/`after` are populated from an explicit per-action whitelist, and sensitive free text (for example a leave reason) is omitted or summarized unless an audit requirement needs it.
 
@@ -630,7 +765,7 @@ The backend contract was checked again on 2026-12-18 against [[DATABASE-DESIGN]]
 | [[SRS-LEAVE]] A1/A2 rejection wording predated D-018 | A1/A2 now say the pending reservation is released exactly once and `used_days` is unchanged, with an idempotent ledger entry. | RESOLVED |
 | Auth cookie/CSRF/token parameters listed as open | [[AUTHENTICATION-ARCHITECTURE#8.1 Web cookie and CSRF]] now specifies `SameSite=Lax`, `Path=/auth`, and Origin/Referer + double-submit; [[SECURITY-DESIGN]] §6/§11 cite [[ADR-004-sys-security-parameters]] AUTH-P-01…12. | RESOLVED |
 | Work-location endpoint/permission split absent from the contract | [[API-CONTRACT#4. Endpoint index]] splits identity (`work_location:manage`) from policy (`attendance_config:manage`) with reads accepting either; `openapi.yaml` declares `/work-locations/{id}/attendance-policy`; [[PERMISSION-MATRIX#3. Permission catalog]] agrees. | RESOLVED |
-| Audit field naming and retention | [[DATABASE-DESIGN#4.4 audit_logs]] now uses `metadata`, `request_id`, and `ip_hash`; 365-day configurable retention is documented in DATABASE §9 and [[SECURITY-DESIGN]], with legal verification and founder approval ([[ADR-004-sys-security-parameters]] AUD-P-04) still pending. | RESOLVED |
+| Audit field naming and retention | [[DATABASE-DESIGN#4.4 audit_logs]] now uses `metadata`, `request_id`, and `ip_hash`; 365-day configurable demo retention is documented in DATABASE §9 and [[SECURITY-DESIGN]]. D-026 now approves the demo value with conditions (production legal/regulatory verification still required), so founder approval of AUD-P-04 is no longer pending. | RESOLVED |
 
 **Residual open items (not resolved by this document):**
 
@@ -664,3 +799,6 @@ These items are outside this document's ownership and are recorded here for the 
 | 2026-12-17 | Reconciled decisions D-017–D-024 and review findings: pending-release semantics and overlap statuses (H-02/M-05), `leave_balance_transactions` ledger (M-06), password-reset 204 with admin-supplied temporary password (FD-01/H-01), company-code login and no-disclosure (FD-03/M-01), canonical error registry (M-03), work-location field ownership (M-07), location retention/purge (FD-07), approved-cancellation ledger/audit (FD-08), and a contract-validation open-item list (§12.5). Status remains proposed. | BE |
 | 2026-12-18 | Added the SYS parameter baseline (§8.8 auth, §8.9 tenant lifecycle/transactions/raw SQL, §8.10 audit contract/append-only/365-day retention/redaction) with testable acceptance criteria (§8.11); documented the work-location identity vs attendance-policy services and company-settings service (§5.5); re-verified §12.5, marking all five former mismatches RESOLVED and listing the remaining upstream contract items. Aligned the auth/audit baseline with [[ADR-004-sys-security-parameters]]. Status remains proposed. | BE |
 | 2026-12-18 | Final review fixes: audit actor model with nullable `actor_user_id` + `actor_type` (`USER`/`SYSTEM`, no synthetic UUID for jobs); audit fields renamed to `request_id`, `ip_hash`, `metadata`; stale contract claims corrected (work-location identity/policy split, `SameSite=Lax` + CSRF); `is_active` kept under `work_location:manage`. §12.5 re-verified. Status remains proposed. | BE |
+| 2026-12-18 | Added the EMP module backend contract (§5.6): module dependencies `EMP → SYS, ORG`, service methods, DTO validation, tenant-scoped repository, manager-scope checks, account-link transaction, duplicate/404 handling, soft deactivation, no delete, audit events, cursor pagination (max 100), known contract mismatches, and `AC-EMP-BE-001…016`. Updated audit retention to AUD-P-04 approved with conditions by D-026 and re-verified the §12.5 retention row. Status remains proposed. | BE |
+| 2026-12-18 | Aligned §5.6 with the final EMP contract: `employee_no` only (no `employee_number` recommendation), five-value status enum with `ACTIVE` default and `ACTIVE`/`PROBATION`/`CONTRACT` only on create, required `join_date`, §7 error semantics (`400` malformed/tenant, `422` semantic, `409` duplicate/state, `404` missing/cross-tenant), `employee:read:team`/`employee:read:own` scopes, and `users.employee_id` as the single authoritative account link. Added `AC-EMP-BE-017/018`. Status remains proposed. | BE |
+| 2026-12-18 | Final SYS/EMP review fixes: removed the outdated §5.6.11 mismatch table (M-5); marked status-lifecycle side effects as TODO pending OQ-EMP-04 (M-6); mapped `EMP_MANAGER_SELF`/`EMP_MANAGER_CYCLE`/`EMP_INVALID_REFERENCE` to `422`, kept `404` for path resources and `400` for malformed/tenant (H-1); marked nested account creation and its transaction as BLOCKED on OQ-EMP-05 (H-2); specified malformed cursor `400 BAD_REQUEST` and out-of-range limit `422` (M-4); added `AC-EMP-BE-019/020`. Status remains proposed. | BE |

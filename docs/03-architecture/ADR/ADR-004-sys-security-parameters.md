@@ -14,6 +14,8 @@ tags: [hris, architecture, adr, security, authentication, tenant-isolation, audi
 
 Proposed. This ADR records SA-adopted technical defaults for parameters left open by the approved decisions D-005, D-008, D-009, and D-022 ([[DECISION-REGISTER]]). A status of **Adopted default (configurable)** is a technical default, *not* founder approval. **Needs founder approval** marks a value that changes a security or privacy boundary, cost, or legal posture. Founder approval of the technical documentation set remains pending.
 
+One audit parameter is now founder-approved with conditions: audit retention `AUD-P-04` was approved as **365 days, configurable (demo default)** by D-026 on 2026-12-18. That approval is limited: production retention still requires legal/regulatory verification and no universal-compliance claim is made. No other parameter in this ADR is founder-approved. The four-role MVP set used by the permission split was reconfirmed by D-025 (Company Admin, HR Admin, Manager, Employee).
+
 ## Context
 
 The authentication, tenant-isolation, and audit designs are approved in principle, but several implementation parameters were still open: token lifetimes and signing, Argon2id cost, refresh-token hashing, cookie/CSRF mechanics, refresh concurrency, rate-limit thresholds, and the response for an inactive account (AUTH-OQ-02/03/05/06/07/08/10/11). Tenant-isolation policy details (raw SQL review, background-job context) and audit fields/retention were also open (TEN-OQ-05/07).
@@ -88,7 +90,7 @@ Clock-skew leeway is a small implementation constant (seconds), not a security p
 | AUD-P-01 | Audit record fields | `id`, `tenant_id`, `actor_user_id` (nullable), `actor_type`, `action`, `entity_type`, `entity_id`, redacted `before`/`after`, `request_id`, `ip_hash`, `user_agent`, `created_at` | Adopted default (configurable) | Audit field gap | No passwords, tokens, hashes, or precise coordinates. `ip_hash` is a keyed/one-way hash, never the raw address. |
 | AUD-P-02 | Attribution | Nullable `actor_user_id` plus `actor_type` enum (`USER`, `SYSTEM`). System jobs set `actor_type=SYSTEM` with a descriptive action; they never use a synthetic UUID. | Adopted default (configurable) | — | The actor comes from the authenticated principal, never from the client. |
 | AUD-P-03 | Integrity | Append-only; the application role has no `UPDATE`/`DELETE` grant; ids are immutable and never reused; a hash chain is optional future hardening | Adopted default (configurable) | — | Tamper evidence is primarily via database privileges. |
-| AUD-P-04 | Retention | 365 days, configurable (demo default) | Needs founder approval | D-023 adjacent | Production retention requires legal/regulatory verification before it is treated as compliant. |
+| AUD-P-04 | Retention | 365 days, configurable (demo default) | **Approved with conditions (D-026, 2026-12-18)** | D-023 adjacent | Founder-approved as the demo default only. Production retention requires legal/regulatory verification before it is treated as compliant, and no universal-compliance claim is made. Purge strategy is in [[SECURITY-DESIGN]] §8. |
 
 ### Work-location and company-settings permission split (M-07, M-16)
 

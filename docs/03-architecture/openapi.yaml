@@ -57,10 +57,20 @@ paths:
                 $ref: '#/components/schemas/LoginResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '429':
-          description: Too many authentication attempts (AUTH_RATE_LIMITED).
+        '403':
+          description: AUTH_ACCOUNT_DISABLED (credentials valid but user or tenant disabled).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '422':
           $ref: '#/components/responses/ValidationError'
+        '429':
+          description: AUTH_RATE_LIMITED (too many authentication attempts).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
 
   /auth/refresh:
     post:
@@ -200,6 +210,14 @@ paths:
       tags: [Employees]
       operationId: listEmployees
       summary: List employees
+      description: >-
+        employee:manage reads tenant-wide; employee:read:own reads self through
+        ESS. Manager list access is not approved (OQ-EMP-12), so
+        employee:read:team is not accepted on the list endpoint. Tenant scope
+        always comes from the principal.
+      x-permissions:
+        - employee:manage
+        - employee:read:own
       parameters:
         - $ref: '#/components/parameters/CursorParam'
         - $ref: '#/components/parameters/LimitParam'
@@ -212,6 +230,12 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: search
+          in: query
+          description: Case-insensitive match on employee_no or full_name.
+          schema:
+            type: string
+            maxLength: 200
       responses:
         '200':
           description: Employee page
@@ -227,13 +251,20 @@ paths:
       tags: [Employees]
       operationId: createEmployee
       summary: Create employee (and optionally an account)
-      description: Provisional field set; see API-CONTRACT.md TODO. No hard delete exists.
+      description: >-
+        Requires employee:manage. Creates an employee in the principal's tenant;
+        tenant_id is never accepted. status defaults to ACTIVE and explicit
+        creation values are limited to ACTIVE, PROBATION, or CONTRACT. user_id is
+        derived read-only and is not accepted. No hard delete exists. See
+        API-CONTRACT.md §13.
+      x-permissions:
+        - employee:manage
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/EmployeeCreate'
+              $ref: '#/components/schemas/EmployeeCreateInput'
       responses:
         '201':
           description: Created
@@ -247,8 +278,18 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          description: EMP_DUPLICATE_EMPLOYEE_NO, EMP_DUPLICATE_EMAIL, EMP_USER_ALREADY_LINKED, or EMP_INVALID_STATUS_TRANSITION.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '422':
-          $ref: '#/components/responses/ValidationError'
+          description: VALIDATION_FAILED, EMP_MANAGER_SELF, EMP_MANAGER_CYCLE, or EMP_INVALID_REFERENCE.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
 
   /employees/{id}:
     parameters:
@@ -257,6 +298,14 @@ paths:
       tags: [Employees]
       operationId: getEmployee
       summary: Employee detail
+      description: >-
+        employee:manage reads tenant-wide; employee:read:team reads a direct
+        report; employee:read:own reads self through ESS. Cross-tenant ids
+        return 404.
+      x-permissions:
+        - employee:manage
+        - employee:read:team
+        - employee:read:own
       responses:
         '200':
           description: Employee
@@ -274,12 +323,18 @@ paths:
       tags: [Employees]
       operationId: updateEmployee
       summary: Update employee or deactivate via status
+      description: >-
+        Requires employee:manage. employee_no and user_id are immutable/derived.
+        Setting status to RESIGNED or INACTIVE deactivates the employee and
+        sets deactivated_at. See API-CONTRACT.md §13.
+      x-permissions:
+        - employee:manage
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/EmployeeUpdate'
+              $ref: '#/components/schemas/EmployeeUpdateInput'
       responses:
         '200':
           description: Updated
@@ -295,8 +350,18 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: EMP_DUPLICATE_EMAIL or EMP_INVALID_STATUS_TRANSITION.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '422':
-          $ref: '#/components/responses/ValidationError'
+          description: VALIDATION_FAILED, EMP_MANAGER_SELF, EMP_MANAGER_CYCLE, or EMP_INVALID_REFERENCE.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
 
   /employees/{id}/emergency-contacts:
     parameters:
@@ -1933,18 +1998,27 @@ components:
 
     EmployeeStatus:
       type: string
-      description: MVP enum; the full lifecycle catalog is Open.
-      enum: [ACTIVE, INACTIVE]
+      description: >-
+        Canonical five-value employee lifecycle. The allowed transition matrix
+        (e.g. reactivation from RESIGNED) is a BA-owned open rule (EMP-OQ-01).
+      enum: [ACTIVE, PROBATION, CONTRACT, RESIGNED, INACTIVE]
+
+    EmployeeCreateStatus:
+      type: string
+      description: >-
+        Status accepted at employee creation. RESIGNED and INACTIVE are reached
+        only through the update lifecycle (EmployeeStatus).
+      enum: [ACTIVE, PROBATION, CONTRACT]
 
     Employee:
       type: object
-      description: Provisional field set pending an employee-management SRS.
-      required: [id, employee_number, full_name, status, created_at, updated_at]
+      description: Canonical EMP identity contract (2026-12-18). tenant_id is never exposed; it comes from the principal.
+      required: [id, employee_no, full_name, join_date, status, created_at, updated_at]
       properties:
         id:
           type: string
           format: uuid
-        employee_number:
+        employee_no:
           type: string
         full_name:
           type: string
@@ -1952,6 +2026,11 @@ components:
           type: [string, 'null']
           format: email
         phone:
+          type: [string, 'null']
+        birth_date:
+          type: [string, 'null']
+          format: date
+        address:
           type: [string, 'null']
         department_id:
           type: [string, 'null']
@@ -1965,14 +2044,19 @@ components:
         manager_id:
           type: [string, 'null']
           format: uuid
+        user_id:
+          type: [string, 'null']
+          format: uuid
+          readOnly: true
+          description: Derived from users.employee_id; never accepted on create or update.
         join_date:
-          type: [string, 'null']
-          format: date
-        end_date:
-          type: [string, 'null']
+          type: string
           format: date
         status:
           $ref: '#/components/schemas/EmployeeStatus'
+        deactivated_at:
+          type: [string, 'null']
+          format: date-time
         created_at:
           type: string
           format: date-time
@@ -1980,22 +2064,37 @@ components:
           type: string
           format: date-time
 
-    EmployeeCreate:
+    EmployeeCreateInput:
       type: object
-      description: Provisional; see API-CONTRACT.md TODO.
+      description: >-
+        Requires employee:manage. employee_no, full_name, and join_date are
+        required. status defaults to ACTIVE and may only be ACTIVE, PROBATION,
+        or CONTRACT at creation.
       additionalProperties: false
-      required: [employee_number, full_name]
+      required: [employee_no, full_name, join_date]
       properties:
-        employee_number:
+        employee_no:
           type: string
           minLength: 1
         full_name:
           type: string
           minLength: 1
+        join_date:
+          type: string
+          format: date
+        status:
+          $ref: '#/components/schemas/EmployeeCreateStatus'
+          default: ACTIVE
+          description: Defaults to ACTIVE.
         email:
           type: string
           format: email
         phone:
+          type: string
+        birth_date:
+          type: string
+          format: date
+        address:
           type: string
         department_id:
           type: string
@@ -2009,14 +2108,16 @@ components:
         manager_id:
           type: string
           format: uuid
-        join_date:
-          type: string
-          format: date
 
-    EmployeeUpdate:
+    EmployeeUpdateInput:
       type: object
-      description: Provisional; deactivation uses status instead of a hard delete.
+      description: >-
+        Requires employee:manage. employee_no is immutable and user_id is
+        derived/read-only (neither is accepted). Setting status to RESIGNED or
+        INACTIVE deactivates the employee; deactivated_at is managed by the
+        server.
       additionalProperties: false
+      minProperties: 1
       properties:
         full_name:
           type: string
@@ -2025,6 +2126,11 @@ components:
           type: [string, 'null']
           format: email
         phone:
+          type: [string, 'null']
+        birth_date:
+          type: [string, 'null']
+          format: date
+        address:
           type: [string, 'null']
         department_id:
           type: [string, 'null']

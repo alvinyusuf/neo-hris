@@ -17,6 +17,7 @@ No validated project-specific notes yet.
 No validated project-specific notes yet.
 ## SA
 - ADR-004 is the canonical SYS parameter register; "adopted default" is not founder approval. Evidence: [[ADR-004-sys-security-parameters]].
+- EMP canonical contract uses `employee_no`, a five-value status, and `users.employee_id` as the single account link. Evidence: [[DATABASE-DESIGN]] §4.8, [[API-CONTRACT]].
 ## FE
 No validated project-specific notes yet.
 ## BE

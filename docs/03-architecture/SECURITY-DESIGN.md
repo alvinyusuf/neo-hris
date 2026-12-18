@@ -105,7 +105,18 @@ Security-relevant events are recorded without secrets: login success/failure, to
 
 Audit record fields (AUD-P-01): `id`, `tenant_id`, `actor_user_id` (nullable), `actor_type`, `action`, `entity_type`, `entity_id`, redacted `before`/`after`, `request_id`, `ip_hash`, `user_agent`, `created_at`. The actor model (AUD-P-02) is a nullable `actor_user_id` plus `actor_type` (`USER`, `SYSTEM`): system jobs set `actor_type=SYSTEM` with a descriptive action and never a synthetic UUID, and the actor is never taken from the client. Rows are append-only with no `UPDATE`/`DELETE` grant to the application role (AUD-P-03). The `ip_hash` is a one-way hash, not the raw address.
 
-Retention is 365 days by default and configurable (AUD-P-04, demo default). This value requires legal/regulatory verification before production. Open: alert thresholds, whether cross-tenant denials are audited beyond metrics, and who can read audit logs beyond the current matrix.
+**Audit retention (AUD-P-04, D-026, approved with conditions).** Audit rows are retained for 365 days by default, configurable per deployment. This is a founder-approved *demo* value with conditions: production retention requires legal/regulatory verification, and no universal-compliance claim is made. The value is configuration, never a hardcoded constant.
+
+**Audit purge strategy.** A scheduled backend job deletes audit rows older than the configured retention window:
+
+- It runs tenant-scoped: it iterates tenants (or runs once per tenant context) and never deletes across tenants in one unscoped statement. Platform-level rows (`tenant_id` null) are handled by an explicitly reviewed branch, not by "all tenants".
+- It is idempotent and bounded (batch size), so a retry or overlap deletes nothing twice and cannot hold long locks.
+- Deletion is by `created_at < now() - retention`; rows are never updated or selectively rewritten.
+- The job records operational evidence only: a `SYSTEM`-actor audit event with the tenant, cutoff timestamp, and deleted-row count. It never logs row contents, personal data, tokens, or precise location.
+- It does not touch `attendance_events` location data, which has its own shorter retention and purge job (D-023, §9). The two purges are separate and must not be merged into one destructive job.
+- Append-only protection (AUD-P-03) applies to the application role; only the controlled purge path (a dedicated maintenance role or a reviewed security-definer routine) may delete expired rows.
+
+Open: alert thresholds, whether cross-tenant denials are audited beyond metrics, who can read audit logs beyond the current matrix, and the production retention value after legal review.
 
 ## 9. Privacy and data handling
 
@@ -122,7 +133,7 @@ Retention is 365 days by default and configurable (AUD-P-04, demo default). This
 |---|---|
 | Argon2id tuning on target hardware | ADR-004 AUTH-P-05 (baseline adopted; tune upward) |
 | RLS adoption | TEN-OQ-06 |
-| Audit retention (production value) and access | ADR-004 AUD-P-04; [[PERMISSION-MATRIX]] §9 |
+| Audit retention (production value after legal review) and audit-log access | ADR-004 AUD-P-04 (demo value approved with conditions, D-026); [[PERMISSION-MATRIX]] §9 |
 | CSP adoption | This document §6 |
 | Alerting thresholds | [[AUTHENTICATION-ARCHITECTURE]] §9 |
 
@@ -157,3 +168,4 @@ Do not claim legal or regulatory compliance based only on these controls. Payrol
 | 2026-12-17 | Applied D-017 (admin-supplied temporary password, never returned), D-019 (login tenant resolution), D-022 (password policy), D-023 (location retention and purge), D-024 (approved-cancellation audit); removed resolved items from the open list. | SA |
 | 2026-12-18 | Linked [[ADR-004-sys-security-parameters]]: concrete token/cookie/CSRF/refresh/rate-limit defaults, inactive-account response, audit fields (`request_id`, `ip_hash`) and 365-day configurable retention (legal verification pending), raw SQL policy, and background-job tenant context. Reduced the open list to genuinely open items. | SA |
 | 2026-12-18 | Review fix M-3: audit attribution is now nullable `actor_user_id` plus `actor_type` (`USER`, `SYSTEM`); system jobs use `actor_type=SYSTEM` with a descriptive action, never a synthetic UUID. | SA |
+| 2026-12-18 | Recorded D-026: 365-day configurable audit retention is approved with conditions (production requires legal/regulatory verification, no universal-compliance claim). Documented the tenant-scoped, idempotent, audited audit-purge strategy and kept it separate from location purging. | SA |

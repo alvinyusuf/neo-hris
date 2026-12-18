@@ -3,7 +3,7 @@ id: PROJECT-CONTEXT
 type: persistent-memory
 status: approved
 owner: orchestrator
-updated: 2026-12-17
+updated: 2026-12-18
 tags: [project-context, memory]
 ---
 
@@ -34,6 +34,7 @@ tags: [project-context, memory]
 - Flutter ESS is owned by `mobile-engineer`; Next.js web by `fe`.
 - Decision IDs and details: [[DECISION-REGISTER]].
 - SYS security defaults live in [[ADR-004-sys-security-parameters]]; "adopted default" is not founder approval.
+- First vertical slice: SYS + EMP identity on web (D-027); development still requires founder authorization.
 
 ## Working principles
 - Build against approved requirements/contracts, not assumptions.

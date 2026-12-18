@@ -14,7 +14,7 @@ tags: [active-work, memory]
 |---|---|---|---|---|---|---|
 | TASK-INIT-001 | Initialization documentation and decision reconciliation | REVIEW | orchestrator | Founder technical approval pending (SYS defaults recorded; no High findings) | Request founder approval; then scaffold SYS | [[DECISION-REGISTER]] |
 
-Founder decisions FD-01–FD-08 registered 2026-12-17 (D-017–D-024). QA designed 189 MVP test scenarios, 0 traceability orphans, none executed. SYS contract finalization 2026-12-18: ADR-004 records adopted defaults (not approvals); final verification found no High findings.
+Founder decisions FD-01–FD-08 registered 2026-12-17 (D-017–D-024) and D-025–D-028 on 2026-12-18. QA designed 278 MVP test scenarios, 0 traceability orphans, none executed. SYS/EMP contracts finalized in ADR-004 and [[SLICE-001-SYS-EMP-WEB]]; development is gated on founder authorization.
 
 ## Notes
 - No development task is active. Application scaffolding requires explicit founder approval.

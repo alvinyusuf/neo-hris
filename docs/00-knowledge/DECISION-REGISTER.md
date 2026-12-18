@@ -3,7 +3,7 @@ id: KNOWLEDGE-DECISIONS
 type: decision-register
 status: approved
 owner: orchestrator
-updated: 2026-12-17
+updated: 2026-12-18
 tags: [hris, decisions]
 ---
 
@@ -44,13 +44,17 @@ Approved during project initialization after review of the Initialization Decisi
 | D-022 | FD-06 | Password policy | Minimum 12 characters, passphrases supported, no mandatory composition rules, Argon2id hashing, authentication rate limiting, and no forced periodic expiration in the MVP. | Security |
 | D-023 | FD-07 | Location data retention | Demo retention configuration is 90 days, configurable, with a documented purge strategy. Attendance business records are separated from precise location data where feasible. Privacy implications documented; production retention requires legal/regulatory verification. 90 days is not claimed as universally compliant. | Privacy |
 | D-024 | FD-08 | Approved leave cancellation | HR Admin or authorized Company Admin may cancel approved leave. Only the unused portion is returned; consumed leave is not automatically refunded. Transaction-safe ledger with exactly-once adjustment, recording actor, timestamp, reason, and adjustment details. HR adjustments are auditable. | Business |
+| D-025 | FC-01 | MVP role set reconfirmed | The MVP has exactly four roles: Company Admin, HR Admin, Manager, Employee. This reconfirms D-005. | Product |
+| D-026 | FC-02 | Audit retention (AUD-P-04) | Demo audit retention is 365 days and configurable. Production retention requires legal/regulatory verification. No universal compliance is claimed. | Security/Privacy |
+| D-027 | FC-03 | First vertical slice | SYS authentication, tenant context, permission enforcement, audit service, employee identity CRUD, Next.js web integration, and PostgreSQL integration with negative security tests. | Delivery |
+| D-028 | FC-04 | Development architecture | Modular monolith using NestJS, Next.js, Flutter, PostgreSQL, and Prisma. This reconfirms D-002/D-003. | Architecture |
 
 Detailed business rules live in [[BRD-ATTENDANCE]], [[BRD-LEAVE]], and the SRS documents once authored. Canonical technical design lives in `docs/03-architecture/`.
 
 ## Decision status summary
 
-- **Approved:** D-001 (project brief), D-004 through D-024 (founder; D-017 to D-024 approved 2026-12-17).
-- **Confirmed 2026-12-17:** D-002 (see D-020), D-003 (see D-021).
+- **Approved:** D-001 (project brief), D-004 through D-028 (founder; D-017 to D-024 approved 2026-12-17; D-025 to D-028 approved 2026-12-18).
+- **Confirmed 2026-12-17:** D-002 (see D-020), D-003 (see D-021); reconfirmed 2026-12-18 by D-028.
 - **Deferred:** see below.
 
 ## Deferred decisions
@@ -84,6 +88,8 @@ Status 2026-12-17: attendance and leave business rules are addressed by D-006 an
 - [ ] Define payroll scope and detailed rules (outside MVP). (Deferred)
 - [ ] Select first fingerprint hardware integration (outside MVP). (Deferred)
 - [x] Confirm detailed attendance and leave business rules before implementation. → D-006, D-007
+- [ ] Decide account-creation authority (OQ-EMP-05): HR Admin demo flow vs `user:manage` Company Admin.
+- [ ] Decide EMP status-transition matrix and Manager list-vs-detail scope (OQ-EMP-04, OQ-EMP-12).
 
 Use [[TEMPLATE-ADR]] for technical decisions and update this register with links.
 
@@ -93,3 +99,4 @@ Use [[TEMPLATE-ADR]] for technical decisions and update this register with links
 |---|---|---|
 | 2026-12-17 | Recorded founder-approved initialization decisions D-004 to D-016; marked attendance/leave rules addressed; documented deferred items, demo assumptions, and limitations. | orchestrator |
 | 2026-12-17 | Registered founder approvals FD-01 to FD-08 as D-017 to D-024; confirmed D-002/D-003 via D-020/D-021. | orchestrator |
+| 2026-12-18 | Registered founder approvals D-025 to D-028: four-role reconfirmation, 365-day configurable audit retention (AUD-P-04), first vertical slice, and development architecture reconfirmation. | orchestrator |

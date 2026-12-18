@@ -27,6 +27,7 @@ Entry point for project knowledge. Read this first, then follow only relevant li
 - [[BRD-LEAVE]] — leave requirements and approved business rules.
 - [[SRS-ATTENDANCE]] — attendance functional specification and acceptance criteria (proposed).
 - [[SRS-LEAVE]] — leave functional specification and acceptance criteria (proposed).
+- [[SRS-EMPLOYEE]] — employee identity functional specification and acceptance criteria (proposed).
 - [[PERMISSION-MATRIX]] — MVP roles, permissions, object-level rules, negative tests (proposed).
 
 ## Architecture and engineering
@@ -45,6 +46,7 @@ Entry point for project knowledge. Read this first, then follow only relevant li
 - [[ADR-003-api-contract-conventions]] — API contract conventions.
 - [[ADR-004-sys-security-parameters]] — SYS auth/tenant/audit parameter defaults.
 - [[DECISION-CLOSURE-PLAN]] — founder decisions, review triage, and reconciliation plan.
+- [[SLICE-001-SYS-EMP-WEB]] — first vertical slice (SYS + EMP identity on web) specification and task plan.
 - [[DOCUMENTATION-STANDARDS]] — metadata, templates, linking, lifecycle.
 - [[DECISION-REGISTER]] — founder decisions and unresolved questions.
 
