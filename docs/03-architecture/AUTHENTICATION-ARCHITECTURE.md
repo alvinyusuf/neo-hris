@@ -4,13 +4,13 @@ type: system-design
 status: proposed
 owner: SA
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 tags: [hris, architecture, authentication, session, security]
 ---
 
 # Authentication and Session Architecture
 
-> **Decision status:** The core approach is **approved** by the founder as D-008 ([[DECISION-REGISTER]]). The admin-assisted reset is **approved** as D-014 and refined by D-017. Login tenant resolution is approved as D-019 and the password policy as D-022. Remaining parameters (token lifetimes, signing, Argon2id cost, cookie/CSRF details, refresh concurrency) are **open** and marked as such; they must not be treated as implementation contracts until decided.
+> **Decision status:** The core approach is **approved** by the founder as D-008 ([[DECISION-REGISTER]]). The admin-assisted reset is **approved** as D-014 and refined by D-017. Login tenant resolution is approved as D-019 and the password policy as D-022. Remaining implementation parameters (token lifetimes, signing, Argon2id cost, cookie/CSRF details, refresh concurrency, inactive-account response) are recorded as explicit configurable defaults in [[ADR-004-sys-security-parameters]]; they are technical defaults, not founder approvals, and remain subject to technical documentation approval.
 
 ## 1. Context and scope
 
@@ -57,26 +57,23 @@ Multi-factor authentication and single sign-on are **not specified** in the appr
 
 ### 2.3 Parameters
 
-**Open (not decided):**
+All AUTH-OQ items are resolved. Founder decisions are cited directly; remaining implementation parameters are explicit configurable defaults in [[ADR-004-sys-security-parameters]] (AUTH-P-01 … AUTH-P-12), **not** founder approvals.
 
-| ID | Open item | Impact |
-|---|---|---|
-| AUTH-OQ-02 | Access token TTL, refresh token TTL, absolute session lifetime, clock-skew leeway. | Security/usability balance. |
-| AUTH-OQ-03 | Signing algorithm and key management for the access JWT (e.g., HMAC vs asymmetric, rotation). | Deployment and verification model. |
-| AUTH-OQ-05 | Argon2id cost parameters. | Hashing cost benchmark-dependent. |
-| AUTH-OQ-06 | Refresh token hash function (a fast hash such as SHA-256/HMAC is sufficient for high-entropy random tokens; Argon2id is for passwords). | Storage and verification cost. |
-| AUTH-OQ-07 | CSRF protection for the refresh cookie endpoint (SameSite policy plus double-submit token or required custom header). | Web security. |
-| AUTH-OQ-08 | How the API distinguishes web (cookie) from mobile (JSON body) refresh-token delivery. | API contract shape. |
-| AUTH-OQ-10 | Concurrent refresh handling (strict rotation can produce false reuse detection on retries; a short grace window or per-session serialization may be needed). | Mobile reliability vs reuse detection. |
-| AUTH-OQ-11 | Whether a locked/disabled account returns a distinct error or the generic credential error. | Enumeration resistance vs UX. |
-
-**Resolved by founder decision:**
-
-| ID | Resolution | Decision |
+| ID | Resolution | Source |
 |---|---|---|
 | AUTH-OQ-01 | Login resolves the tenant server-side from `email` plus an optional `company_code`; ambiguous matches return the generic credential error. | D-019 |
-| AUTH-OQ-04 | Minimum 12 characters, passphrases allowed, no mandatory composition, rate limiting, no periodic expiry. | D-022 |
+| AUTH-OQ-02 | Access token 15 min; refresh token 7 days sliding; absolute session 30 days. | ADR-004 AUTH-P-01..03 |
+| AUTH-OQ-03 | HS256 with a 256-bit secret, `kid`, active + previous key, 90-day rotation, secret from environment/secret manager. | ADR-004 AUTH-P-04 |
+| AUTH-OQ-04 | Minimum 12 characters, passphrases allowed, no mandatory composition, rate limiting, no periodic expiry. | D-022 (thresholds: ADR-004 AUTH-P-11) |
+| AUTH-OQ-05 | Argon2id `m=19456` KiB, `t=2`, `p=1`, salt 16 B, hash 32 B; benchmark and tune upward. | ADR-004 AUTH-P-05 |
+| AUTH-OQ-06 | Refresh token 256-bit random; SHA-256 at rest; constant-time comparison. | ADR-004 AUTH-P-06 |
+| AUTH-OQ-07 | Cookie `HttpOnly; Secure; SameSite=Lax; Path=/auth`, no `Domain`; CSRF Origin/Referer validation plus double-submit token. | ADR-004 AUTH-P-07, AUTH-P-08 |
+| AUTH-OQ-08 | Web: cookie only. Mobile: JSON body plus platform secure storage. | ADR-004 AUTH-P-09 |
 | AUTH-OQ-09 | The administrator supplies the temporary password; it is never returned or logged; delivery is out of band (email deferred). | D-017 |
+| AUTH-OQ-10 | Client single-flight; server 30-second grace returns the successor; reuse outside the grace window revokes the family. | ADR-004 AUTH-P-10 |
+| AUTH-OQ-11 | Valid credentials + disabled user/tenant → `403 AUTH_ACCOUNT_DISABLED`; invalid credentials → generic `401 AUTH_INVALID_CREDENTIALS`; rate-limit lockout → `429 AUTH_RATE_LIMITED`. | ADR-004 AUTH-P-12 |
+
+Clock-skew leeway is a small implementation constant (seconds), not a security parameter; it must never disable expiry checks. Retention of expired/revoked session rows for audit remains open.
 
 ## 3. Component/module boundaries
 
@@ -102,9 +99,9 @@ All authentication concerns belong to the backend `SYS` module (identity, users,
 | Property | Access token | Refresh token |
 |---|---|---|
 | Format | Signed JWT | Opaque high-entropy random value (e.g., 256-bit) |
-| Lifetime | Short *(AUTH-OQ-02)* | Longer *(AUTH-OQ-02)* |
-| Storage (web) | In memory (JS variable) | `httpOnly; Secure; SameSite` cookie |
-| Storage (mobile) | In memory | Platform secure storage (Keychain/Keystore via Flutter plugin) |
+| Lifetime | 15 minutes (AUTH-P-01) | 7 days sliding, bounded by a 30-day absolute session (AUTH-P-02/03) |
+| Storage (web) | In memory (JS variable) | `HttpOnly; Secure; SameSite=Lax; Path=/auth` cookie, no `Domain` (AUTH-P-07) |
+| Storage (mobile) | In memory | Platform secure storage: Keychain `afterFirstUnlockThisDeviceOnly` / Keystore-backed encrypted storage (AUTH-P-09) |
 | Stored server-side | No (verified statelessly, then session-checked) | Yes, hashed only |
 | Revocable | Effectively, via session check | Yes, per token and per session/family |
 | Rotated | On each refresh (new access token) | On every successful refresh |
@@ -161,18 +158,23 @@ sequenceDiagram
         A->>D: Audit login.failed
     else User found
         A->>P: Verify Argon2id hash
-        alt Invalid password or inactive user/tenant
+        alt Invalid password
             A-->>C: 401 AUTH_INVALID_CREDENTIALS
             A->>D: Audit login.failed
-        else Valid credentials
-            A->>S: Create session (tenant, user)
-            A->>S: Issue refresh token (hash stored, family created)
-            A->>S: Sign short-lived access JWT (sub, tid, sid)
-            A->>D: Persist session + refresh hash; audit login.succeeded
-            alt must_change_password = true (D-014)
-                A-->>C: 200 { restricted access, passwordChangeRequired: true }
-            else Normal
-                A-->>C: 200 { accessToken, expiresIn } + Set-Cookie(refresh) for web
+        else Password valid
+            alt User or tenant inactive/disabled
+                A->>D: Audit login.disabled
+                A-->>C: 403 AUTH_ACCOUNT_DISABLED
+            else Active
+                A->>S: Create session (tenant, user)
+                A->>S: Issue refresh token (hash stored, family created)
+                A->>S: Sign short-lived access JWT (sub, tid, sid)
+                A->>D: Persist session + refresh hash; audit login.succeeded
+                alt must_change_password = true (D-014)
+                    A-->>C: 200 { restricted access, must_change_password: true }
+                else Normal
+                    A-->>C: 200 { accessToken, expiresIn } + Set-Cookie(refresh) for web
+                end
             end
         end
     end
@@ -180,7 +182,7 @@ sequenceDiagram
 
 Notes:
 
-- Credential errors are deliberately generic to reduce account enumeration.
+- Credential errors are deliberately generic to reduce account enumeration. The password is verified **before** any account-status check, so a disabled account is only distinguishable with valid credentials (`403 AUTH_ACCOUNT_DISABLED`, AUTH-P-12). A rate-limited/locked attempt returns `429 AUTH_RATE_LIMITED`.
 - Tenant resolution is server-side (D-019): the user is looked up by `email`. When `company_code` is supplied it narrows the lookup to that tenant. When it is omitted and the email matches exactly one tenant, that tenant is used. When it is omitted and the email matches several tenants, the API returns the same generic `AUTH_INVALID_CREDENTIALS` as a wrong password and never reveals that the email exists in multiple tenants.
 - Login creates a **new** session (no fixation of pre-login state).
 - When `must_change_password` is set, the client may only call change-password and logout; the restricted token has the shortest feasible lifetime *(open)*.
@@ -199,7 +201,9 @@ sequenceDiagram
     A->>S: Hash presented token, look up refresh row
     alt Not found or expired
         A-->>C: 401 AUTH_UNAUTHENTICATED (clear cookie)
-    else Found but already rotated (reuse) or revoked
+    else Already rotated within the 30-second grace window
+        A-->>C: 200 successor access token (+ successor refresh_token for mobile; no second rotation)
+    else Already rotated outside grace (reuse) or revoked
         A->>D: Revoke entire token family and session
         A->>D: Audit token.reuse_detected (security event)
         A-->>C: 401 AUTH_TOKEN_REUSED (reuse) or AUTH_SESSION_REVOKED (clear cookie; force login)
@@ -208,11 +212,15 @@ sequenceDiagram
         A->>S: Mark old token rotated
         A->>S: Issue new refresh token in same family + new access JWT
         A->>D: Persist rotation; audit token.refreshed
-        A-->>C: 200 { accessToken, expiresIn } + Set-Cookie(new refresh)
+        A-->>C: 200 { accessToken, expiresIn } + Set-Cookie(new refresh) for web / refresh_token for mobile
     end
 ```
 
 Reuse detection is the core theft signal: a correctly rotated token must never be presented twice. The response to reuse is to invalidate the whole family and session, not just the presented token.
+
+Concurrency (AUTH-P-10): clients serialize refreshes (single-flight). If a retry presents a token that was already rotated **within 30 seconds**, the server returns the existing successor rather than treating it as theft; a presentation **outside** that window is reuse and revokes the family. The grace window does not extend the token's own expiry.
+
+Transport (AUTH-P-07/09): web clients present the refresh token only through the `Path=/auth` cookie and receive the rotated successor only through `Set-Cookie`; mobile clients send `refresh_token` in the JSON body and receive the rotated successor as `refresh_token` in the JSON response. OpenAPI models this as cookie **or** body. Refresh tokens, cookies, and their hashes are never logged, echoed in errors, or written to the audit trail.
 
 ### 4.5 Logout and revocation
 
@@ -267,7 +275,7 @@ sequenceDiagram
         Admin->>U: Deliver temporary password out-of-band (email deferred)
         U->>A: POST /auth/login {email, password, company_code?}
         A->>D: Credentials valid; must_change_password = true
-        A-->>U: 200 { passwordChangeRequired: true, restricted access }
+        A-->>U: 200 { must_change_password: true, restricted access }
         U->>A: POST /auth/change-password {current_password, new_password}
         A->>D: Verify current, validate policy, store new Argon2id hash
         A->>D: Clear must_change_password; revoke other sessions; audit password.changed
@@ -322,16 +330,17 @@ Contract rules:
 
 | Failure | Behavior |
 |---|---|
-| Unknown email or wrong password | Same generic 401 `AUTH_INVALID_CREDENTIALS`; dummy Argon2id verification; audit failure; rate-limit → `AUTH_RATE_LIMITED` *(threshold open)*. |
-| Inactive user or tenant | Reject; do not issue tokens (`AUTH_ACCOUNT_DISABLED`, 403; exact shape AUTH-OQ-11). |
+| Unknown email or wrong password | Same generic 401 `AUTH_INVALID_CREDENTIALS`; dummy Argon2id verification; audit failure; rate-limit → `429 AUTH_RATE_LIMITED` (AUTH-P-11). |
+| Inactive/disabled user or tenant | Checked **only after** the password verifies: `403 AUTH_ACCOUNT_DISABLED`; no tokens issued (AUTH-P-12). Never disclosed for a wrong password. |
+| Rate-limited or temporarily locked | `429 AUTH_RATE_LIMITED` with `Retry-After`; 15-minute lockout after 10 failures; no permanent lock (AUTH-P-11). |
 | Access token expired | 401 `AUTH_TOKEN_EXPIRED`; client performs one refresh and retries; no infinite retry loop. |
 | Refresh token missing/expired | 401 `AUTH_UNAUTHENTICATED`; clear cookie; force login. |
 | Refresh token revoked | 401 `AUTH_SESSION_REVOKED`; clear cookie; force login. |
 | Refresh token reused | Revoke family + session; audit security event; 401 `AUTH_TOKEN_REUSED` and force login. |
 | Session revoked (logout, reset, password change) | Access token rejected on next request with `AUTH_SESSION_REVOKED` because the session check fails. |
-| Concurrent refresh *(AUTH-OQ-10)* | Must not corrupt the family; resolution open (serialize or short grace window). |
+| Concurrent refresh | Client single-flight; a rotated token replayed within 30 seconds returns the successor; outside the grace window it is reuse and revokes the family (AUTH-P-10). |
 | Database unavailable | Fail closed (503); never skip authentication or tenant checks. |
-| Clock skew | Small configured leeway *(open)*; do not disable expiry checks. |
+| Clock skew | Small configured leeway (implementation constant); do not disable expiry checks. |
 | Token `tid`/`sub` mismatch with session | Revoke session; audit `principal_mismatch`; 401. |
 | Change-password attempted while not in forced state | Treated as a normal self-service change if allowed; otherwise 409 *(open)*. |
 | Protected endpoint while `must_change_password` | 403 `AUTH_PASSWORD_CHANGE_REQUIRED`; only change-password and logout are allowed. |
@@ -341,30 +350,30 @@ Contract rules:
 
 ### 8.1 Web cookie and CSRF
 
-- Refresh cookie attributes: `HttpOnly`, `Secure` (except localhost development), `SameSite=Strict` or `Lax` *(AUTH-OQ-07)*, `Path` limited to the refresh/logout endpoints, host-only (no broad `Domain`).
+- Refresh cookie attributes (AUTH-P-07): `HttpOnly`, `Secure` (relaxed only for localhost development), `SameSite=Lax`, `Path=/auth` (covers refresh and logout), no `Domain` (host-only), `Max-Age` equal to the refresh TTL.
 - Normal API calls use `Authorization: Bearer`, which is not sent automatically by browsers and is therefore not CSRF-susceptible.
-- The refresh endpoint *is* cookie-driven and needs CSRF defense: SameSite plus either a double-submit CSRF token or a required custom header *(open)*.
+- The refresh/logout endpoints *are* cookie-driven and require CSRF defense (AUTH-P-08): Origin/Referer validation **plus** a double-submit `X-CSRF-Token` header. SameSite=Lax alone is not treated as sufficient. Mobile body-token clients do not send the header.
 - Access tokens stay in memory, never `localStorage`/`sessionStorage`.
 
 ### 8.2 Mobile
 
-- Refresh token in platform secure storage; access token in memory.
-- No cookie handling on mobile.
-- Device compromise is a residual risk; reuse detection and short access lifetime limit impact.
+- Refresh token in platform secure storage (AUTH-P-09): Keychain `afterFirstUnlockThisDeviceOnly` on iOS, Keystore-backed encrypted storage on Android; access token in memory.
+- No cookie handling on mobile; the refresh token travels in the JSON body.
+- Device compromise is a residual risk; reuse detection and the 15-minute access lifetime limit impact.
 
 ### 8.3 Password and credential handling
 
-- Argon2id for all password and temporary-password hashes (D-008). Parameters *(AUTH-OQ-05)* must be benchmarked, not guessed.
+- Argon2id for all password and temporary-password hashes (D-008). Baseline parameters (AUTH-P-05): `m=19456` KiB, `t=2`, `p=1`, salt 16 B, hash 32 B; benchmark on target hardware and tune upward.
 - Password policy (D-022): minimum 12 characters; passphrases allowed; no mandatory composition rules; authentication rate limiting; no forced periodic expiry. Forced change applies only after an admin reset.
 - Temporary passwords are single-use in effect: `must_change_password` forces replacement; all prior sessions are revoked. They are never returned or logged (D-017).
 - Credentials are compared with constant-time verification where applicable.
 
 ### 8.4 Token and JWT hardening
 
-- Pin the accepted algorithm; reject `none` and algorithm substitution.
-- Validate signature, `exp`, `iss`, `aud`; keep keys out of source control.
+- Pin the accepted algorithm (HS256, AUTH-P-04); reject `none` and algorithm substitution.
+- Validate signature, `exp`, `iss`, `aud`; keep keys out of source control. Sign with the active key, publish `kid`, and accept the previous key during the 90-day rotation overlap.
 - Never log tokens, cookies, password hashes, or raw credentials; redact `Authorization` and `Cookie` headers.
-- Refresh token lookup uses a constant-time comparison or a unique hash lookup.
+- Refresh token lookup uses a constant-time comparison or a unique hash lookup (SHA-256 at rest, AUTH-P-06).
 
 ### 8.5 Tenant isolation
 
@@ -379,8 +388,8 @@ Contract rules:
 | Stolen access token | Short TTL; session revocation; no refresh capability | Theft within TTL (XSS/device). |
 | Stolen refresh token | Hash at rest; rotation; reuse detection; revocation | Attacker may win the race before reuse is detected. |
 | XSS on web | Access token only in memory; `httpOnly` refresh cookie; CSP *(open)* | XSS can act as the user while the page is open. |
-| CSRF on refresh | SameSite + CSRF token/custom header *(open)* | Misconfiguration. |
-| Refresh replay | Family revocation on reuse | False positives under concurrency (AUTH-OQ-10). |
+| CSRF on refresh | `SameSite=Lax` + Origin/Referer validation + double-submit token (AUTH-P-08) | Misconfiguration. |
+| Refresh replay | Family revocation on reuse; 30-second grace for retries (AUTH-P-10) | Theft inside the grace window. |
 | Credential brute force | Argon2id cost; rate limiting; generic errors | Thresholds open. |
 | Account enumeration | Generic errors; dummy hash | Timing or lockout differences. |
 | JWT confusion | Pinned algorithm/claims | Key compromise. |
@@ -424,7 +433,7 @@ There is no application code yet ([[CURRENT-STATE]]). When implementation is app
 4. Integrate the web client (in-memory access, cookie refresh) and the Flutter client (secure storage).
 5. Add negative and rotation/reuse tests before exposing other modules.
 
-No data migration is required for a greenfield database. Parameter values must be decided before implementation is considered done.
+No data migration is required for a greenfield database. Parameter values are recorded in [[ADR-004-sys-security-parameters]]; Argon2id must still be benchmarked on target hardware before implementation is considered done.
 
 ## 12. Related documents
 
@@ -448,3 +457,5 @@ No data migration is required for a greenfield database. Parameter values must b
 |---|---|---|
 | 2026-12-17 | Initial authentication/session architecture from D-008, D-014, D-009, D-005. Core approach approved; parameters marked open. | SA |
 | 2026-12-17 | Reconciled with D-017 (admin-supplied temporary password, 204, no secret returned), D-019 (email + optional company_code tenant resolution), D-022 (password policy); aligned error codes to the API-CONTRACT registry. | SA |
+| 2026-12-18 | Applied [[ADR-004-sys-security-parameters]] (token TTLs, HS256/`kid` rotation, Argon2id baseline, refresh hashing, cookie/CSRF, mobile storage, 30-second refresh grace, rate limits) and resolved AUTH-OQ-11: valid credentials + disabled → `403 AUTH_ACCOUNT_DISABLED`, invalid credentials → generic `401`, lockout → `429`. Aligned §2.3, §4.1, §4.3, §4.4, §7, §8. | SA |
+| 2026-12-18 | Review fixes: documented web-cookie vs mobile-body refresh transport and the rotated successor returned to mobile (H-1), named the `X-CSRF-Token` double-submit header, and replaced `passwordChangeRequired` with `must_change_password` (L-5). | SA |

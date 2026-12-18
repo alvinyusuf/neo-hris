@@ -22,22 +22,22 @@ tags: [project-state, memory]
 - [x] Attendance/Leave BRDs updated; SRS Attendance/Leave authored (proposed).
 - [x] Permission matrix authored (proposed).
 - [x] Architecture: system, authentication, tenant isolation, database/ERD, API contract, OpenAPI 3.1, security, frontend, backend, mobile.
-- [x] ADR-001, ADR-002, ADR-003.
+- [x] ADR-001, ADR-002, ADR-003, ADR-004.
 - [x] Test strategy updated.
 - [x] Decision register records D-004 to D-016 as founder-approved.
 - [x] Initial independent review completed; findings reconciled through the decision-closure phase.
 - [x] Founder decisions FD-01 to FD-08 registered as D-017 to D-024; D-002/D-003 confirmed.
 - [x] QA designed 106 MVP test scenarios with zero traceability orphans (none executed).
-- [ ] Final independent re-review of the reconciled documents.
+- [x] Final independent re-review completed (0 Critical/High; 6 Medium/10 Low documentation items remain).
 - [ ] Founder approval of technical contracts.
 
 ## Implementation snapshot
 No application implementation exists. Attendance, leave, authentication, tenant isolation, and mobile capabilities are documented only. Do not infer completion from documentation.
 
 ## Remaining documentation gaps
-- Final independent re-review of the reconciled set is pending (see [[KNOWN-ISSUES]]).
+- Final review findings are partially reconciled; remaining Medium/Low items are tracked in [[KNOWN-ISSUES]].
 - Open questions remain in the SRS and architecture documents (see [[KNOWN-ISSUES]]).
-- Remaining authentication parameters: token TTLs, cookie/CSRF details, rate-limit thresholds (tenant login resolution and password policy are decided).
+- SYS parameter defaults are recorded in [[ADR-004-sys-security-parameters]] as adopted technical defaults; founder approval and legal verification for retention remain pending.
 - Production location-retention duration still requires legal verification.
 - The OpenAPI contract may change after review.
 

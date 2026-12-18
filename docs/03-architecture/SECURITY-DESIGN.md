@@ -4,13 +4,13 @@ type: security-design
 status: proposed
 owner: SA
 created: 2026-12-15
-updated: 2026-12-17
+updated: 2026-12-18
 tags: [hris, security, privacy]
 ---
 
 # Security and Privacy Design
 
-> **Decision status:** Controls below marked **approved** come from founder decisions D-005, D-008, D-009, D-014, D-015, D-017, D-019, D-022, D-023, and D-024 ([[DECISION-REGISTER]]). Details marked *(open)* are not decided and are not implementation contracts. This document summarizes and links; it does not duplicate the detailed designs in [[AUTHENTICATION-ARCHITECTURE]] and [[TENANT-ISOLATION-ARCHITECTURE]].
+> **Decision status:** Controls below marked **approved** come from founder decisions D-005, D-008, D-009, D-014, D-015, D-017, D-019, D-022, D-023, and D-024 ([[DECISION-REGISTER]]). Implementation parameters are configurable defaults in [[ADR-004-sys-security-parameters]]; they are not founder approvals. Details marked *(open)* are not decided and are not implementation contracts. This document summarizes and links; it does not duplicate the detailed designs in [[AUTHENTICATION-ARCHITECTURE]] and [[TENANT-ISOLATION-ARCHITECTURE]].
 
 ## 1. Data sensitivity
 
@@ -50,8 +50,9 @@ Summary of approved controls:
 - Admin-assisted reset: the administrator supplies a temporary password; the server validates policy, stores only an Argon2id hash, revokes all sessions, sets `must_change_password`, returns `204` with no body, and never returns or logs the password (D-014, D-017).
 - Login resolves the tenant server-side from `email` plus an optional `company_code`; ambiguous matches return the generic credential error (D-019).
 - Password policy: minimum 12 characters, passphrases allowed, no mandatory composition, rate limiting, no forced periodic expiry (D-022).
+- Inactive account: the password is verified first; valid credentials + disabled user/tenant → `403 AUTH_ACCOUNT_DISABLED`, invalid credentials → generic `401`, lockout → `429` (AUTH-P-12).
 
-Open: token lifetimes, signing algorithm/key management, Argon2id cost, CSRF mechanism, refresh concurrency, lockout thresholds ([[AUTHENTICATION-ARCHITECTURE]] §2.3).
+Parameters (configurable defaults, [[ADR-004-sys-security-parameters]]): access JWT 15 min, refresh 7 days sliding, 30-day absolute session, HS256 with `kid` rotation, Argon2id baseline, SHA-256 refresh hashing, `SameSite=Lax` cookie with Origin/Referer + double-submit CSRF, 30-second refresh grace, and rate-limit thresholds. These are technical defaults, not founder decisions.
 
 ## 4. Authorization
 
@@ -79,14 +80,14 @@ Summary of approved controls:
 - Negative integration tests with two tenants are mandatory.
 - Self-hosted single-tenant deployments use the same schema and enforcement, with no bypass flag.
 
-Open: RLS timeline, per-tenant uniqueness, raw SQL allowlist, exempt tables, background-job context ([[TENANT-ISOLATION-ARCHITECTURE]] §2.3). Cross-tenant error semantics are resolved: `400 TENANT_CONTEXT_FORBIDDEN` for a supplied tenant field, `404` for a cross-tenant resource.
+Raw SQL is parameterized, tenant-predicated, allowlisted, and reviewed; `$queryRawUnsafe` is banned. Background jobs receive an explicit tenant context from trusted input (TEN-P-01, TEN-P-03). Open: RLS timeline, per-tenant uniqueness, and exempt tables ([[TENANT-ISOLATION-ARCHITECTURE]] §2.3). Cross-tenant error semantics are resolved: `400 TENANT_CONTEXT_FORBIDDEN` for a supplied tenant field, `404` for a cross-tenant resource.
 
 ## 6. Transport, cookies, and browser security
 
 - HTTPS is mandatory outside local development (D-011).
-- Web refresh cookie: `HttpOnly`, `Secure`, `SameSite` *(open: Strict vs Lax)*, path-limited, host-only.
+- Web refresh cookie (AUTH-P-07): `HttpOnly; Secure; SameSite=Lax; Path=/auth`, host-only (no `Domain`), `Max-Age` = refresh TTL.
 - Access tokens are sent as `Authorization: Bearer`, not as cookies, avoiding CSRF on normal API calls.
-- The cookie-driven refresh endpoint needs CSRF defense (double-submit token or required custom header) *(open)*.
+- The cookie-driven refresh/logout endpoints require Origin/Referer validation **plus** a double-submit CSRF token (AUTH-P-08); SameSite=Lax alone is not sufficient.
 - Content Security Policy for the web app is recommended but **open**; it is not an approved requirement yet.
 - CORS must allow only the known web origin(s) and required headers.
 
@@ -102,7 +103,9 @@ Open: RLS timeline, per-tenant uniqueness, raw SQL allowlist, exempt tables, bac
 
 Security-relevant events are recorded without secrets: login success/failure, token refresh, refresh reuse detection, session revocation, logout, password reset request/completion, password change, and authorization denials. The event table is in [[AUTHENTICATION-ARCHITECTURE]] §9. Audit log read access is permission-gated ([[PERMISSION-MATRIX]]); the MVP has no audit UI.
 
-Open: retention period, alert thresholds, whether cross-tenant denials are audited, and who can read audit logs beyond the current matrix.
+Audit record fields (AUD-P-01): `id`, `tenant_id`, `actor_user_id` (nullable), `actor_type`, `action`, `entity_type`, `entity_id`, redacted `before`/`after`, `request_id`, `ip_hash`, `user_agent`, `created_at`. The actor model (AUD-P-02) is a nullable `actor_user_id` plus `actor_type` (`USER`, `SYSTEM`): system jobs set `actor_type=SYSTEM` with a descriptive action and never a synthetic UUID, and the actor is never taken from the client. Rows are append-only with no `UPDATE`/`DELETE` grant to the application role (AUD-P-03). The `ip_hash` is a one-way hash, not the raw address.
+
+Retention is 365 days by default and configurable (AUD-P-04, demo default). This value requires legal/regulatory verification before production. Open: alert thresholds, whether cross-tenant denials are audited beyond metrics, and who can read audit logs beyond the current matrix.
 
 ## 9. Privacy and data handling
 
@@ -117,15 +120,13 @@ Open: retention period, alert thresholds, whether cross-tenant denials are audit
 
 | Item | Source |
 |---|---|
-| Rate-limit and lockout thresholds | AUTH-OQ-04 (control decided by D-022; thresholds open) |
-| Token lifetimes, signing keys, Argon2id cost | AUTH-OQ-02/03/05 |
-| CSRF mechanism and cookie policy | AUTH-OQ-07 |
-| Concurrent refresh behavior | AUTH-OQ-10 |
+| Argon2id tuning on target hardware | ADR-004 AUTH-P-05 (baseline adopted; tune upward) |
 | RLS adoption | TEN-OQ-06 |
-| Audit retention and access | [[PERMISSION-MATRIX]] §9 |
+| Audit retention (production value) and access | ADR-004 AUD-P-04; [[PERMISSION-MATRIX]] §9 |
 | CSP adoption | This document §6 |
+| Alerting thresholds | [[AUTHENTICATION-ARCHITECTURE]] §9 |
 
-Resolved and no longer open: password policy (D-022), login tenant resolution (D-019), temporary-password delivery (D-017), location data retention (D-023), cross-tenant error semantics (TEN-OQ-03).
+Resolved or defaulted: password policy (D-022), login tenant resolution (D-019), temporary-password delivery (D-017), location data retention (D-023), cross-tenant error semantics (TEN-OQ-03), token lifetimes/signing/Argon2id baseline/CSRF/cookie/concurrent refresh/rate-limit thresholds (ADR-004 AUTH-P-01..11), inactive-account response (ADR-004 AUTH-P-12), raw SQL policy and background-job context (ADR-004 TEN-P-01/03).
 
 ## 11. Compliance caution
 
@@ -154,3 +155,5 @@ Do not claim legal or regulatory compliance based only on these controls. Payrol
 | 2026-12-15 | Initial security and privacy baseline. | SA |
 | 2026-12-17 | Linked and summarized the approved authentication/session and tenant-isolation controls (D-005, D-008, D-009, D-014, D-015); added ADR links; kept open items open. | SA |
 | 2026-12-17 | Applied D-017 (admin-supplied temporary password, never returned), D-019 (login tenant resolution), D-022 (password policy), D-023 (location retention and purge), D-024 (approved-cancellation audit); removed resolved items from the open list. | SA |
+| 2026-12-18 | Linked [[ADR-004-sys-security-parameters]]: concrete token/cookie/CSRF/refresh/rate-limit defaults, inactive-account response, audit fields (`request_id`, `ip_hash`) and 365-day configurable retention (legal verification pending), raw SQL policy, and background-job tenant context. Reduced the open list to genuinely open items. | SA |
+| 2026-12-18 | Review fix M-3: audit attribution is now nullable `actor_user_id` plus `actor_type` (`USER`, `SYSTEM`); system jobs use `actor_type=SYSTEM` with a descriptive action, never a synthetic UUID. | SA |

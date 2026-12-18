@@ -9,6 +9,12 @@ tags: [memory, changelog]
 
 # Memory Changelog
 
+## 2026-12-18 — SYS contract finalization and verification
+- Recorded ADR-004 SYS defaults (auth, tenant, audit) as adopted technical defaults, not founder approvals.
+- Reconciled M-03, M-07, M-16, M-12, and M-13; fixed H-1 (mobile refresh successor token), audit actor model, audit field naming, and work-location ownership rules.
+- Final independent re-verification: no High findings remain; `is_active` backend evidence is unverifiable because no application source exists.
+- QA test strategy now contains 189 designed scenarios; none executed.
+
 ## 2026-12-17 — Final independent review
 - Result: 0 Critical, 0 High, 6 Medium, 10 Low; development readiness PARTIALLY READY.
 - Remaining Medium items: stale resolved-item list in BACKEND §12.5; pre-approval wording in DECISION-CLOSURE-PLAN; inactive-account response ambiguity; stale M-03/M-16 references in FRONTEND/MOBILE; work-location field-permission split.

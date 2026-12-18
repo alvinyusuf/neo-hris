@@ -4,7 +4,7 @@ type: system-design
 status: draft
 owner: FE
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 tags: [hris, frontend, nextjs, architecture, web]
 ---
 
@@ -30,7 +30,7 @@ Define how the Neoprism HRIS **web** application is structured, how it authentic
 - Flutter/ESS mobile screens, mobile GPS clock-in/out, mobile secure token storage (D-010, [[HRIS-basic-knowledge#11. Aplikasi Mobile (ESS)]]).
 - Employee self-service surfaces that [[HRIS-MVP-demo]] §5 does not list for web (own attendance history, own leave balance and request status, profile). These are Flutter-owned and deferred on web (L-07).
 - Backend business rules, authorization decisions, and tenant resolution (backend is authoritative; see [[SYSTEM-ARCHITECTURE]], [[SECURITY-DESIGN]]).
-- API endpoint definitions, DTO fields, error codes, and status enums (owned by SA in [[API-CONTRACT]] / OpenAPI). Marked **TODO** until published.
+- API endpoint definitions, DTO fields, the error-code registry, and status enums (owned by SA in [[API-CONTRACT]] / OpenAPI). This document only maps screens to published contracts; unpublished fields stay **TODO** and are not invented here.
 - Payroll and HR Administration (outside MVP).
 
 ### 1.4 MVP boundary
@@ -75,7 +75,7 @@ MVP roles are Company Admin, HR Admin, Manager, Employee (D-005). Super Admin is
 - Backend is the sole authority for authentication, authorization, tenant isolation, and business rules ([[AGENTS]] guardrails, [[SECURITY-DESIGN]]).
 - Frontend permission checks are **usability only**: they hide/disable controls, they never substitute for backend enforcement.
 - Do not log tokens, passwords, precise location, or unnecessary personal data in the browser ([[AGENTS]], [[SECURITY-DESIGN]]).
-- API shapes are still `proposed` in [[API-CONTRACT]]. The canonical error envelope is RFC 9457 `application/problem+json` with an application `code` extension and optional `trace_id` ([[API-CONTRACT]] §7); the UI maps `code`, never the human-readable `title`/`detail`. Endpoint fields and status enums that are not published remain **TODO**.
+- API shapes are owned by SA in [[API-CONTRACT]] and `openapi.yaml`. The canonical error envelope is RFC 9457 `application/problem+json` with an application `code` extension and optional `trace_id` ([[API-CONTRACT]] §7); the UI maps `code`, never the human-readable `title`/`detail`. The error-code registry is [[API-CONTRACT]] §7 and is canonical (M-03 is closed on the frontend side; the web client defines no codes of its own). Endpoint fields and status enums that are not published remain **TODO**.
 
 ## 3. Component/module boundaries
 
@@ -146,25 +146,33 @@ Rules:
 ### 4.3 Auth flow (D-008)
 
 1. **Login:** the user submits email, password, and (for hosted deployments) an optional company code to the backend (D-019). Backend sets the refresh token as an `httpOnly`, `Secure`, `SameSite` cookie and returns a short-lived access token plus the principal (user, roles, permissions).
-2. **Access token:** kept **in memory** (React context/store). Never in `localStorage`/`sessionStorage`.
+2. **Access token:** kept **in memory** (React context/store). Never in `localStorage`/`sessionStorage`. It is short-lived: **15 minutes**, the adopted default in [[ADR-004-sys-security-parameters]] (AUTH-P-01, configurable).
 3. **Authenticated requests:** API client attaches `Authorization: Bearer <access>`.
-4. **Refresh:** on expiry/401, the client calls the refresh endpoint (cookie sent automatically) to obtain a new access token. The backend rotates the refresh token and detects reuse (D-008). On refresh failure, the session is cleared and the user is sent to login.
-5. **Logout:** call the logout endpoint (revokes session) and clear in-memory state.
-6. **Forced password change (D-014):** if the principal indicates a temporary password, redirect to the change-password screen and block the shell until changed.
+4. **Silent refresh:** the client refreshes proactively shortly before expiry, and reactively on `401 AUTH_TOKEN_EXPIRED`, by calling `POST /auth/refresh`; the browser sends the `httpOnly` refresh cookie automatically. The backend rotates the refresh token and detects reuse (D-008).
+5. **Single-flight refresh:** refresh calls are de-duplicated. Concurrent requests that need a new token await the same in-flight refresh promise and then retry **once** with the new token. There is no retry loop and no parallel refresh storm; the server also keeps a 30-second grace window that returns the successor token (AUTH-P-10 in [[ADR-004-sys-security-parameters]]).
+6. **Refresh outcomes:** `AUTH_UNAUTHENTICATED`, `AUTH_SESSION_REVOKED`, or `AUTH_TOKEN_REUSED` clear the in-memory session and route to login. `AUTH_TOKEN_REUSED` is treated as a security event and is never retried. Any other refresh failure falls back to the same login redirect.
+7. **Logout:** call the logout endpoint (revokes session) and clear in-memory state and any cached principal.
+8. **Forced password change (D-014):** if login returns `must_change_password` (or a protected call returns `403 AUTH_PASSWORD_CHANGE_REQUIRED`), redirect to the change-password screen and block the shell until changed. Only change-password and logout are available in that state; the change flow is described in 4.3.3.
 
-CSRF note: because the refresh cookie is used for token refresh, the API must define CSRF protection (SameSite plus any token header). **TODO:** confirm the mechanism in [[API-CONTRACT]]/[[SECURITY-DESIGN]] (AUTH-OQ-07).
+CSRF note: refresh and logout are cookie-driven and therefore CSRF-relevant. The adopted defense is **Origin/Referer validation plus a double-submit CSRF token** (AUTH-P-08 in [[ADR-004-sys-security-parameters]]): the server issues a CSRF value the client can read, and the client echoes it in a request header on refresh/logout. Exact cookie/header names and token lifetime remain implementation details to confirm with SA (AUTH-OQ-07). Bearer-authenticated calls are not CSRF-susceptible.
+
+Cookie behavior the web must respect (AUTH-P-07): the refresh cookie is `HttpOnly`, `Secure` (except localhost development), `SameSite=Lax`, `Path=/auth`, and host-only (no broad `Domain`). Because it is `SameSite=Lax`, the web app and API must be deployed same-site (or behind one origin) for it to be sent; a cross-site deployment would need a different, explicitly approved cookie policy.
 
 ### 4.3.1 Login UX (D-019)
 
 - Fields: **email**, **password**, and an **optional company code**. The company code is shown only where the deployment requires it (hosted multi-tenant); single-tenant/self-hosted installs do not need it. It is a plain text field, never a tenant picker.
 - All credential failures show the same generic message. The UI must not reveal whether the email exists, which tenant it belongs to, or whether the company code matched.
+- `429 AUTH_RATE_LIMITED` shows a non-enumerating "too many attempts, try again later" message, honors `Retry-After` when present, and disables submit during the cooldown. There is no automatic retry loop.
+- `403 AUTH_ACCOUNT_DISABLED` shows that the account or company is inactive and to contact an administrator. It does not reveal tenant membership or account details, and no session is established.
+- A successful login with `must_change_password` routes directly to the forced change-password screen (4.3.3) instead of the shell.
 - No `tenant_id` field, hidden input, or header is ever sent (D-009).
 
 ### 4.3.2 Admin-assisted password reset UI (D-014, D-017)
 
 - Entry point: user administration (requires `user:manage`; in the MVP matrix only Company Admin holds it).
-- The admin enters the **temporary password** and a **reason**, then submits the reset request. The UI never generates a password itself.
-- On success the server returns **204**. The UI shows a confirmation and tells the admin to deliver the temporary password out of band; it never displays, echoes, or logs the password.
+- Form fields: the target user (read-only context), a **temporary password** input (type `password`, never prefilled and never generated by the client), and an optional **reason**. The admin types the temporary password; the UI never generates one.
+- Client-side hint only: minimum 12 characters, passphrases encouraged. The server validates the policy and returns `400 AUTH_PASSWORD_POLICY`, mapped to the password field; the client hint is not the authority.
+- On submit the form is disabled while pending. On success the server returns **204**. The UI immediately clears the password from form state, shows a confirmation, and tells the admin to deliver the temporary password out of band; it never displays, echoes, stores, or logs the password.
 - The target user's sessions are revoked server-side; the target user must change the password at next login.
 
 ### 4.3.3 Password-policy UX (D-022)
@@ -173,6 +181,7 @@ CSRF note: because the refresh cookie is used for token refresh, the API must de
 - No composition hints ("must contain uppercase/digit/symbol") and no strength meter that implies mandatory composition.
 - No expiry messaging or periodic-change prompts in the MVP.
 - Client validation is usability only; the server enforces the policy. The only mandatory change flow is the forced change after an admin reset.
+- **Forced change flow:** the screen collects `current_password` and `new_password`; it never shows or generates a password. `400 AUTH_PASSWORD_POLICY` maps to the new-password field with the policy summary, and a failed current password maps to a generic credential message. On `204`, the restricted state is cleared and the session is re-established through a single refresh; if refresh fails, the user returns to login. Other sessions are revoked server-side.
 
 ### 4.4 Guards
 
@@ -186,7 +195,8 @@ CSRF note: because the refresh cookie is used for token refresh, the API must de
 - Nav items are declared with the permission they require; items are filtered by the principal's permission set.
 - Sections mirror the MVP web pages ([[HRIS-MVP-demo]] §5): Dashboard, Karyawan (Employees), Organisasi (Organization), Kehadiran (Attendance), Cuti (Leave), Pengaturan (Settings).
 - Manager sees approval-oriented leave views for **direct reports only** (D-015); no team-wide or peer data, and no team attendance view in MVP. HR Admin is tenant-wide and is the approval fallback when an employee has no manager, but may never approve their own request. Company Admin administers users and company settings but is not an automatic approver ([[PERMISSION-MATRIX]] §4–§6).
-- **Pengaturan** is limited to company/tenant configuration (`company_settings:manage`; Company Admin only in the MVP matrix). Its API endpoint is not yet published (SA is adding it under M-16); fields are **TODO** and must not be invented beyond tenant/company configuration. Leave-type and holiday administration are separate Cuti administration surfaces gated by `leave_type:manage` / `holiday:manage` (Company Admin and HR Admin), not part of company settings.
+- **Pengaturan** is limited to company/tenant configuration (`company_settings:manage`; Company Admin only in the MVP matrix) and maps to `GET/PATCH /company-settings` (M-16). Fields are those published in the `CompanySettings` / `CompanySettingsInput` schemas (§6). Leave-type and holiday administration are separate Cuti administration surfaces gated by `leave_type:manage` / `holiday:manage` (Company Admin and HR Admin), not part of company settings.
+- **Organisasi** work-location editing respects the M-07 permission split: identity fields under `work_location:manage`, attendance-policy fields under `attendance_config:manage`, in separate permission-scoped sections (§6).
 - Role-based navigation is **usability only**: it hides or disables controls but never replaces backend authorization (D-005).
 
 ## 5. Data flow
@@ -212,18 +222,37 @@ CSRF note: because the refresh cookie is used for token refresh, the API must de
 
 ### 5.4 Error mapping
 
-A single mapper in `lib/api` converts the backend error envelope into a UI-friendly shape (field errors from `errors[]`, form-level message, auth errors, not-found, forbidden). The canonical envelope is RFC 9457 `application/problem+json` with a `code` extension and optional `trace_id` ([[API-CONTRACT]] §7). The mapper switches on `code` (HTTP status only as a fallback), never on localized `title`/`detail` text. The final code vocabulary is still under review (M-03); unknown codes fall back to a generic message. Requirements:
+A single mapper in `lib/api` converts the backend error envelope into a UI-friendly shape (field errors from `errors[]`, form-level message, auth errors, not-found, forbidden). The canonical envelope is RFC 9457 `application/problem+json` with a `code` extension and optional `trace_id` ([[API-CONTRACT]] §7). The mapper switches on `code` (HTTP status only as a fallback), never on localized `title`/`detail` text. [[API-CONTRACT]] §7 is the canonical registry (M-03); the web client defines no codes and does not maintain a parallel vocabulary.
 
-- Distinguish 401 (re-auth), 403 (not permitted), 404 (not found / cross-tenant), 409/422 (business validation), 5xx (generic).
+Auth/session codes handled explicitly by the client:
+
+| Code | HTTP | Web behavior |
+|---|---|---|
+| `AUTH_UNAUTHENTICATED` | 401 | No valid session: clear state and go to login. |
+| `AUTH_FORBIDDEN` | 403 | Not permitted: show "not permitted", hide the action, do not retry. |
+| `AUTH_TOKEN_EXPIRED` | 401 | Single-flight refresh, then retry the original request once; on refresh failure go to login. |
+| `AUTH_TOKEN_REUSED` | 401 | Security event: clear state, go to login, never retry. |
+| `AUTH_SESSION_REVOKED` | 401 | Clear state, go to login with a "session ended" message. |
+| `AUTH_ACCOUNT_DISABLED` | 403 | Show inactive account/company message and contact-admin guidance; clear state; no retry. |
+| `AUTH_PASSWORD_CHANGE_REQUIRED` | 403 | Redirect to the forced change-password screen and block the shell. |
+| `AUTH_RATE_LIMITED` | 429 | Show a cooldown message, honor `Retry-After`, disable the action until then; no automatic retry. |
+| `AUTH_PASSWORD_POLICY` | 400 | Map to the password field; show the policy summary (minimum 12 characters, passphrase encouraged). |
+| `TENANT_CONTEXT_FORBIDDEN` | 400 | Client defect: the client must never send tenant context. Show a generic error and report it; never retry with a tenant value. |
+
+Requirements:
+
+- Every other code, including domain codes (attendance, leave, validation, generic) and any unknown or newly added code, is handled generically: show a safe message (the API `detail` only if it is meant for end users, otherwise a generic message), keep user input, and never expose internal details. Unknown codes must not break the UI and must not be matched by `title`/`detail` text.
+- Distinguish 401 (re-auth), 403 (not permitted), 404 (not found / cross-tenant), 409/422 (business validation), 429 (cooldown), 5xx (generic).
 - Never surface raw stack traces or internal details.
 - Never leak another tenant's existence through differentiated messages; follow the backend's contract.
 
 ## 6. API interactions
 
 - The **OpenAPI document** maintained by the backend is the machine-readable contract ([[API-CONTRACT]] §1). The web client is typed from it where practical.
-- This document does **not** define endpoints, request/response fields, status enums, or error codes. All such references are **TODO** until SA publishes them in [[API-CONTRACT]] / OpenAPI.
+- This document assigns screens to published endpoints but does **not** define request/response fields, status enums, or error codes. Where [[API-CONTRACT]] / `openapi.yaml` is silent, the item is **TODO** (§13.4) and is not invented here.
 - MVP API domains the web consumes ([[API-CONTRACT]] §3): Authentication/users (login with optional company code, refresh, logout, change-password, admin reset), Organization and employee, Attendance (tenant-wide read/summary for HR Admin; clock-in/out is mobile ESS), Leave (web submission where MVP §5 lists it, approval, cancellation, balance reads for HR/Admin), Dashboard.
-- **Settings:** `company_settings:manage` exists in [[PERMISSION-MATRIX]], but no company-settings endpoint is published in [[API-CONTRACT]] yet. SA is adding it (M-16); the screen maps to that endpoint once published, and its fields are **TODO**. Only tenant/company configuration is in scope.
+- **Pengaturan / company settings (M-16):** `GET /company-settings` (read) and `PATCH /company-settings` (update), permission `company_settings:manage`, Company Admin only in the MVP matrix. Editable fields come from `CompanySettingsInput`: `name`, `default_timezone`, `default_work_start_time`, `default_work_end_time`, `default_working_days`, `default_late_grace_minutes`, `default_gps_accuracy_threshold_m`, `annual_leave_entitlement_days`. `slug` is read-only and appears only in the `CompanySettings` GET response. Work-location values override these tenant defaults. The form loads via GET, submits a partial PATCH of changed fields, and validates `HH:mm` times, weekday numbers 1–7, and non-negative numeric values client-side (usability only).
+- **Organisasi / work locations (M-07):** the permission split is not merged. `PATCH /work-locations/{id}` covers work-location identity (name, coordinates, timezone; `work_location:manage`), while `PATCH /work-locations/{id}/attendance-policy` covers attendance policy (radius, accuracy threshold, grace, schedule, working days; `attendance_config:manage`). The UI renders two permission-scoped sections with separate submit actions, and never sends policy fields through the identity endpoint. `GET /work-locations` is readable by HR/attendance administrators; [[API-CONTRACT]] §3 lists `employee:manage` or `attendance_config:manage`, while [[ADR-004-sys-security-parameters]] lists `work_location:manage` or `attendance_config:manage` (read-permission discrepancy tracked as OQ-FE-11 and not guessed in the UI). Contract note: the checked-in `openapi.yaml` at the time of writing still shows a single `PATCH /work-locations/{id}`; the attendance-policy sub-resource must be published by SA before policy-field wiring is final (OQ-FE-11).
 - Tenant identity is never sent by the client; the backend derives it from the principal (D-009).
 
 ## 7. Failure handling
@@ -288,19 +317,19 @@ Route-level `error.tsx` boundaries prevent a single failing region from breaking
 
 | Screen | Primary roles | Depends on API contract |
 |---|---|---|
-| Login | All | TODO — auth endpoints; email + password + optional company code (D-019) |
-| Forced change password (D-014, D-022) | All | TODO — auth endpoints |
-| Admin password reset | Company Admin (`user:manage`) | TODO — reset endpoint; admin supplies temporary password + reason; 204; no password displayed (D-017) |
+| Login | All | `POST /auth/login`; email + password + optional company code (D-019); 401 generic, 403 disabled, 429 rate-limited |
+| Forced change password (D-014, D-022) | All | `POST /auth/change-password`; `403 AUTH_PASSWORD_CHANGE_REQUIRED` gate; no generated password |
+| Admin password reset | Company Admin (`user:manage`) | `POST /users/{userId}/password-reset`; admin supplies temporary password + reason; 204; no password displayed (D-017) |
 | Dashboard (summary) | HR Admin, Company Admin | TODO — dashboard endpoints |
 | Karyawan list / detail / form | HR Admin, Company Admin | TODO — employee endpoints |
-| Organisasi (departments, positions, work locations) | Company Admin, HR Admin (per matrix) | TODO — organization endpoints |
+| Organisasi (departments, positions, work locations) | Company Admin, HR Admin (per matrix) | Departments/positions: TODO. Work locations: `GET /work-locations`; identity `PATCH /work-locations/{id}` (`work_location:manage`); policy `PATCH /work-locations/{id}/attendance-policy` (`attendance_config:manage`) — M-07 |
 | Kehadiran (attendance recap/read) | HR Admin, Company Admin | TODO — attendance read endpoints; Manager/Employee self views are mobile ESS |
 | Cuti: submission | Employee, Manager (self, per matrix); MVP §5 web | TODO — leave endpoints; split from mobile ESS pending OQ-FE-10 |
 | Cuti: approval queue | Manager (direct reports), HR Admin (fallback) | TODO — leave decide endpoints |
-| Pengaturan (company settings) | Company Admin (`company_settings:manage`) | TODO — endpoint pending SA (M-16); fields TODO, tenant/company configuration only |
+| Pengaturan (company settings) | Company Admin (`company_settings:manage`) | `GET/PATCH /company-settings`; `CompanySettingsInput` fields; `slug` read-only (M-16) |
 | Cuti administration (leave types, holidays) | Company Admin, HR Admin (`leave_type:manage`, `holiday:manage`) | TODO — `/leave/types`, `/holidays` endpoints; fields TODO |
 
-Status values, fields, and permissions for each screen are **TODO** until [[API-CONTRACT]] and [[PERMISSION-MATRIX]] finalize them. Web ESS surfaces not listed in MVP §5 (own attendance history, leave balance/status, profile) are deferred to the Flutter app (L-07).
+Error codes are canonical via [[API-CONTRACT]] §7 (M-03). Status values, fields, and permissions not published there or in `openapi.yaml` remain **TODO** until [[API-CONTRACT]] and [[PERMISSION-MATRIX]] finalize them. Web ESS surfaces not listed in MVP §5 (own attendance history, leave balance/status, profile) are deferred to the Flutter app (L-07).
 
 ## 12. Testing
 
@@ -321,10 +350,11 @@ Aligned with [[TEST-STRATEGY]].
 
 - **API contract not final:** most screen wiring is blocked; premature typing causes rework. Mitigation: build shell/auth/design system first.
 - **Auth split (server vs client) ambiguity:** the access-in-memory model interacts with server components; needs SA confirmation.
-- **CSRF protection for the refresh cookie:** must be specified by SA.
+- **CSRF protection for the refresh cookie:** Origin/Referer validation plus a double-submit token and `SameSite=Lax` are adopted defaults ([[ADR-004-sys-security-parameters]], AUTH-P-07/P-08); residual risk is implementation drift or a cross-site deployment that the cookie policy does not support.
 - **Permission catalog naming not final:** nav gating could churn.
 - **Status enums not final:** leave/attendance status rendering could churn.
-- **Company-settings contract gap (M-16):** the Pengaturan screen cannot be wired until SA publishes the company-settings endpoint; mitigation: build the shell and permission gate only, keep fields TODO.
+- **Company-settings field set still provisional (M-16):** the endpoints and schema now exist, but the editable set is described as provisional pending final [[PERMISSION-MATRIX]] naming; mitigation: type the form from `openapi.yaml` and fail on drift.
+- **Work-location permission split vs OpenAPI (M-07):** the UI separates `work_location:manage` from `attendance_config:manage`, but `openapi.yaml` still shows one PATCH path; mitigation: keep the two sections separate and do not wire policy fields until the sub-resource is published.
 - **Web/mobile ESS scope overlap (L-07):** MVP §5 lists Cuti submission on web while the ESS app owns the employee experience; mitigation: keep web Cuti minimal until OQ-FE-10 is resolved.
 - **Scope creep into mobile:** keep web-only boundaries (D-010).
 
@@ -345,16 +375,17 @@ Aligned with [[TEST-STRATEGY]].
 
 ### 13.4 Open questions
 
-- OQ-FE-01 Exact auth endpoint shapes (login request including the optional company code, refresh, forced change) and whether server components can read the session.
-- OQ-FE-02 CSRF strategy for cookie-based refresh.
+- OQ-FE-01 Auth endpoint shapes are published in `openapi.yaml` (login with optional company code, refresh, logout, change-password, admin reset); still open: whether server components can read the session or all auth-dependent reads stay client-side.
+- OQ-FE-02 CSRF details for cookie-based refresh: resolved in principle by [[ADR-004-sys-security-parameters]] (Origin/Referer + double-submit token, `SameSite=Lax`); exact cookie/header names and token lifetime remain implementation details to confirm with SA.
 - OQ-FE-03 Final permission identifier format and nav mapping.
 - OQ-FE-04 Leave/attendance status enum values and display labels (i18n?).
 - OQ-FE-05 Internationalization: UI copy language (product is Indonesian; documentation is English per D-013).
 - OQ-FE-06 Approved data-fetching/state library and E2E framework.
 - OQ-FE-07 Whether Manager has any web attendance view in MVP (SRS says team attendance is not MVP; [[PERMISSION-MATRIX]] marks it open/deferred).
 - OQ-FE-08 Company Admin as approver? ([[PERMISSION-MATRIX]] open question.)
-- OQ-FE-09 Company-settings endpoint shape, field set, and whether it is one resource or several (M-16; SA).
+- OQ-FE-09 Company-settings resource shape is resolved: one resource with `GET/PATCH /company-settings` and the published `CompanySettings` / `CompanySettingsInput` schema (M-16). Still open: whether the editable field set changes after final [[PERMISSION-MATRIX]] naming.
 - OQ-FE-10 Exact split of Cuti between web (MVP §5 lists "pengajuan dan approval") and the mobile ESS form, and whether employees submit leave on web in the demo.
+- OQ-FE-11 Publication of `PATCH /work-locations/{id}/attendance-policy` in `openapi.yaml`; reconciliation of the `GET /work-locations` read permission ([[API-CONTRACT]] §3 says `employee:manage` or `attendance_config:manage`, [[ADR-004-sys-security-parameters]] says `work_location:manage` or `attendance_config:manage`); and ownership of `is_active` between `work_location:manage` and `attendance_config:manage` (M-07).
 
 ## Related documents
 
@@ -366,6 +397,7 @@ Aligned with [[TEST-STRATEGY]].
 - [[HRIS-basic-knowledge]]
 - [[SYSTEM-ARCHITECTURE]]
 - [[AUTHENTICATION-ARCHITECTURE]]
+- [[ADR-004-sys-security-parameters]]
 - [[API-CONTRACT]]
 - [[SECURITY-DESIGN]]
 - [[DATABASE-DESIGN]]
@@ -382,3 +414,4 @@ Aligned with [[TEST-STRATEGY]].
 |---|---|---|
 | 2026-12-17 | Created web frontend architecture baseline from approved decisions D-005/D-008/D-009/D-010/D-011/D-013/D-014/D-015; API-dependent items marked TODO. | FE |
 | 2026-12-17 | Reconciled D-017–D-024: login with optional company code, admin reset UX (204, no generated password), password-policy UX, manager direct-report scope, canonical RFC 9457 error mapping, Pengaturan↔company-settings (M-16, fields TODO), and deferred web ESS surfaces to match MVP §5 (L-07). Status remains `draft`. | FE |
+| 2026-12-18 | Closed frontend contract references: M-03 error vocabulary now points to [[API-CONTRACT]] §7 with explicit auth-code behavior and generic unknown-code handling; M-16 maps Pengaturan to `GET/PATCH /company-settings` with the published schema fields, `company_settings:manage`, Company Admin; M-07 keeps `work_location:manage` and `attendance_config:manage` as separate UI/permission sections. Added auth UX for 15-minute silent refresh, single-flight refresh, double-submit CSRF + SameSite cookie behavior, 429/403 messaging, forced password change, and the admin reset form. Updated risks, open questions, and screen inventory. | FE |

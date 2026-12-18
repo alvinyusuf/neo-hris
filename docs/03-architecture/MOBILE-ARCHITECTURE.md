@@ -4,13 +4,13 @@ type: system-design
 status: draft
 owner: mobile-engineer
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 tags: [hris, mobile, flutter, ess, architecture]
 ---
 
 # Mobile Architecture — Flutter Employee Self-Service (ESS)
 
-> Engineering document (English, D-013). This describes the Flutter/Dart ESS app owned by the `mobile-engineer` agent (D-010). It is not an implementation contract for anything still marked TODO; API-dependent details stay TODO until the OpenAPI document is published.
+> Engineering document (English, D-013). This describes the Flutter/Dart ESS app owned by the `mobile-engineer` agent (D-010). It is not an implementation contract for anything still marked TODO; API-dependent details not yet fixed in the OpenAPI document remain TODO.
 
 ## 1. Context and scope
 
@@ -43,7 +43,7 @@ Define the architecture of the Neoprism HRIS mobile ESS app so the MVP demo jour
 | Ref | Requirement | Impact on mobile |
 |---|---|---|
 | D-006 | Attendance policy: GPS radius, accuracy quality gate, online-only, server-authoritative timezone/lateness, idempotency key | App captures GPS + accuracy, sends an idempotency key, performs no radius/lateness computation itself |
-| D-008 | Hybrid short-lived access JWT + rotating refresh token; secure storage for Flutter | Access token in memory, refresh token in platform secure storage |
+| D-008 | Hybrid short-lived access JWT + rotating refresh token; secure storage for Flutter | Access token in memory (15 min), refresh token in platform secure storage (7-day sliding, 30-day absolute session cap) |
 | D-009 | Tenant from authenticated principal only | App never sends or stores a tenant identifier |
 | D-011 | HTTPS mandatory for GPS testing on physical devices | Dev/test against an HTTPS endpoint; no cleartext for device testing |
 | D-014 | Admin reset forces password change at next login | App must support a forced-change-password state |
@@ -133,7 +133,7 @@ Each feature exposes: an immutable UI state (loading, empty, error, success, plu
 
 ### 4.1a Login flow
 1. Employee enters email, password, and (when the client requires or the employee knows it) an optional company code (D-019). The company code is used only for this request and is not persisted.
-2. App submits the login request; field names follow [[API-CONTRACT]] §4 (`email`, `password`, plus the company-code field once the OpenAPI document defines it — **TODO**).
+2. App submits the login request; field names follow [[API-CONTRACT]] §4 and the `LoginRequest` schema in `openapi.yaml`: `email`, `password`, and the optional `company_code`.
 3. On success the access token is kept in memory and the refresh token is written to secure storage; the app then routes to the forced-change screen or the ESS shell based on the server response (e.g. `must_change_password`).
 4. On failure the app shows a generic credential message. It does not reveal whether the account, company code, or tenant exists (D-019, [[AUTHENTICATION-ARCHITECTURE]] §4.3).
 5. The app never stores a company code or tenant id after login.
@@ -179,18 +179,22 @@ Screen (presentation)
 - Base URL is environment-configured (dev/hosted demo) via build flavors; never hardcoded to a tenant.
 
 ### 6.2 Error mapping
-The app maps the API error envelope (RFC 9457 Problem Details with a `code` extension) into UI-facing failure types. The canonical registry is [[API-CONTRACT]] §7; the app must use those codes exactly and must not invent codes. The registry is still `proposed` and may be reconciled (M-03), so unknown codes fall back to the generic treatment rather than being guessed.
+The app maps the API error envelope (RFC 9457 Problem Details with a `code` extension) into UI-facing failure types. The canonical registry is [[API-CONTRACT]] §7; the app must use those codes exactly and must not invent codes. M-03 is closed on the mobile side: the non-canonical `UNAUTHENTICATED` and `FORBIDDEN` codes are not handled, and `TENANT_CONTEXT_FORBIDDEN` remains distinct. An unknown or missing `code` falls back to the generic treatment by HTTP status rather than being guessed.
 
 Mobile-relevant canonical codes and their UI treatment:
 
 | Code (API-CONTRACT §7) | HTTP | Mobile UI treatment |
 |---|---|---|
-| `UNAUTHENTICATED` | 401 | Attempt one refresh; on failure → clear session → Login |
+| `AUTH_UNAUTHENTICATED` | 401 | Attempt one refresh; on failure → clear session → Login |
 | `AUTH_INVALID_CREDENTIALS` | 401 | Generic credential message on Login (no tenant/account disclosure) |
 | `AUTH_TOKEN_EXPIRED` | 401 | Single refresh-and-retry; no retry loop |
-| `AUTH_TOKEN_REUSED` | 401 | Clear secure storage and in-memory token → Login (reuse detected) |
+| `AUTH_TOKEN_REUSED` | 401 | Clear secure storage and in-memory token → Login (reuse outside the grace window forces logout) |
+| `AUTH_SESSION_REVOKED` | 401 | Clear session → Login (logout, reset, password change, or admin revocation) |
+| `AUTH_ACCOUNT_DISABLED` | 403 | Account-disabled message; no retry. Shown only after valid credentials; an invalid credential still gets the generic 401 |
 | `AUTH_PASSWORD_CHANGE_REQUIRED` | 403 | Route to the forced-change screen; block the ESS shell |
-| `FORBIDDEN` | 403 | Message; no retry loop |
+| `AUTH_RATE_LIMITED` | 429 | Show retry guidance (honor any `Retry-After`); no automatic retry storm |
+| `AUTH_PASSWORD_POLICY` | 400 | Inline password-policy error on the change-password screen |
+| `AUTH_FORBIDDEN` | 403 | Message; no retry loop |
 | `NOT_FOUND` | 404 | Not-found/empty state |
 | `TENANT_CONTEXT_FORBIDDEN` | 400 | Should not occur (the app never sends tenant context); log the defect category and show a generic error |
 | `VALIDATION_FAILED` | 422 | Inline field errors from `errors[]` |
@@ -237,26 +241,30 @@ The MVP endpoint index is in [[API-CONTRACT]] §3 (e.g. `/auth/login`, `/auth/re
 ## 8. Security and tenant isolation
 
 ### 8.1 Token storage (D-008)
-- **Access token:** held in memory only (in the auth session provider); never persisted.
-- **Refresh token:** stored in platform secure storage (`flutter_secure_storage` backed by iOS Keychain and Android Keystore/EncryptedSharedPreferences).
+- **Access token:** held in memory only (in the auth session provider); never persisted. SYS default lifetime is **15 minutes**; the app honors the server's `expires_in` rather than hardcoding it.
+- **Refresh token:** stored in platform secure storage. SYS default is a **7-day sliding** refresh lifetime with a **30-day absolute session cap**, both enforced server-side.
+  - iOS: Keychain with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`.
+  - Android: Keystore-backed encrypted storage (e.g. `EncryptedSharedPreferences`/encrypted file via `flutter_secure_storage`).
 - **Never** use `shared_preferences` (or any plaintext store) for tokens, credentials, or personal data.
 - Rotating refresh means the stored token is replaced on every successful refresh; server-side reuse detection invalidates the session on replay (D-008).
 - Logout clears both the in-memory access token and the persisted refresh token.
 
 ### 8.2 Refresh flow
-- A single-flight refresh coordinator prevents concurrent refreshes.
+- A **single-flight** refresh coordinator on the client: concurrent 401s await the same refresh future; only one refresh request is in flight.
+- The server allows a **30-second grace window** for a concurrent/concurrent-retry refresh and returns the **successor** token instead of flagging reuse. Outside that grace window, presenting an already-rotated token is treated as reuse and **logs the user out** (`AUTH_TOKEN_REUSED`).
 - On refresh success, update the in-memory access token and persist the rotated refresh token.
-- On refresh failure, clear secure storage and route to Login. Reuse detection (`AUTH_TOKEN_REUSED`) always forces logout; the exact code for an expired/invalid refresh token is contract-dependent (M-03, **TODO**).
+- On refresh failure (`AUTH_UNAUTHENTICATED`, `AUTH_TOKEN_REUSED`, `AUTH_SESSION_REVOKED`), clear secure storage and route to Login. No retry loop.
+- Mobile sends the refresh token in the request body (`RefreshRequest.refresh_token`) or the secure header defined by the contract. CSRF is a web-cookie concern (AUTH-OQ-07) and does not apply to the Flutter client, which has no cookie handling.
 
 ### 8.3 Logout
 - Logout calls the documented `POST /auth/logout` endpoint ([[API-CONTRACT]] §3), then clears the in-memory access token and deletes the refresh token from secure storage, and routes to Login. If the call fails, the app still clears local state.
 - Server-side revocation is a backend concern; local clearing is not optional.
 
 ### 8.4 Forced password change (D-014, D-017)
-- The server indicates a forced change through the login response (`must_change_password`) and/or `AUTH_PASSWORD_CHANGE_REQUIRED` (403). Exact signal is per the OpenAPI document (**TODO** where not yet fixed).
-- The app shows a forced-change screen and blocks the ESS shell until `POST /auth/change-password` succeeds.
+- The server signals a forced change through `must_change_password` in the login response and/or `AUTH_PASSWORD_CHANGE_REQUIRED` (403) on protected endpoints ([[API-CONTRACT]] §7, `openapi.yaml`).
+- The app shows a forced-change screen and **blocks the ESS shell** until `POST /auth/change-password` succeeds; only change-password and logout are available in that state.
 - The app **never displays or receives a temporary password**: admin reset is server-side and returns 204 (D-017). The administrator communicates the temporary password out-of-band.
-- Password UX (D-022): minimum 12 characters, passphrases supported, no composition hints. Client validation is UX only; the server is authoritative.
+- Password UX (D-022): minimum 12 characters, passphrases supported, no composition hints. Client validation is UX only; the server is authoritative (`AUTH_PASSWORD_POLICY`).
 
 ### 8.5 Tenant isolation and login resolution (D-009, D-019)
 - The app never sets or sends a tenant identifier. Tenant context comes solely from the authenticated principal on the server. No tenant id is stored client-side.
@@ -339,11 +347,9 @@ Status enum values shown to the user come from the server contract (TODO) and ar
 
 ## 15. Risks and open items
 
-- **API contract still `proposed`:** [[API-CONTRACT]] now indexes endpoints and error codes, but request/response schemas remain subject to `openapi.yaml`. Mobile code must not assume shapes beyond what is documented; contract-dependent details are TODO.
-- **Login company-code field:** D-019 approves optional company code, but the `LoginRequest` field name and validation are not yet in the OpenAPI document (**TODO**).
-- **Refresh error vocabulary:** `AUTH_TOKEN_REUSED` is canonical; the code for an expired/invalid refresh token is still being reconciled (M-03, **TODO**).
-- **Forced password-change signal:** `must_change_password` in `LoginResponse` and/or `AUTH_PASSWORD_CHANGE_REQUIRED` (403); the exact combination is contract-dependent (**TODO**).
-- **Concurrent refresh:** AUTH-OQ-10 (false reuse detection on retries) affects the single-flight design; resolution is open.
+- **API contract still `proposed`:** [[API-CONTRACT]] indexes endpoints and error codes, and `openapi.yaml` is the design baseline; request/response schemas may still change. Mobile code must not assume shapes beyond what is documented. M-03 (auth error vocabulary) is closed on the mobile side against the canonical registry.
+- **Token lifetimes (AUTH-OQ-02):** the SYS defaults are 15-minute access, 7-day sliding refresh, and a 30-day absolute session cap; they are server-enforced and may be tuned. The app reads `expires_in` and never hardcodes them.
+- **Rate-limit policy:** `AUTH_RATE_LIMITED` (429) is handled with retry guidance, but thresholds and the exact `Retry-After` format remain server-side/open (KI-002); the app performs no automatic retry storm.
 - **GPS accuracy UX (OQ-ATT-02):** precise retry/messaging behavior is open.
 - **Location retention (D-023):** retention is decided (90-day demo default, configurable, server-side); the app's privacy copy still needs final wording.
 - **Fake-location detection (OQ-ATT-06):** not in MVP; the app does not attempt it.
@@ -374,3 +380,4 @@ Status enum values shown to the user come from the server contract (TODO) and ar
 |---|---|---|
 | 2026-12-17 | Initial Flutter ESS mobile architecture from approved decisions (D-006, D-008, D-009, D-010, D-011, D-013, D-014). API-dependent details marked TODO. | mobile-engineer |
 | 2026-12-17 | Reconciled D-017–D-024: company-code login (D-019), no tenant id, forced-change without temporary-password display (D-017), password-policy UX (D-022), location retention (D-023), pending leave reservation (D-018); aligned errors to the [[API-CONTRACT]] §7 registry; clarified server-owned radius/accuracy/grace/timezone. Status remains `draft`. | mobile-engineer |
+| 2026-12-18 | Closed M-03 on mobile: replaced `UNAUTHENTICATED`/`FORBIDDEN` with `AUTH_UNAUTHENTICATED`/`AUTH_FORBIDDEN`, kept `TENANT_CONTEXT_FORBIDDEN`, added generic unknown-code fallback. Confirmed `company_code` in the OpenAPI `LoginRequest` and removed its TODO. Recorded SYS session parameters (15-min access, 7-day sliding refresh, 30-day absolute cap), platform secure-storage accessibility, single-flight refresh with a 30-second server grace, inactive-account and rate-limit behavior, mobile CSRF scope, and forced-change shell blocking. Updated open items. | mobile-engineer |

@@ -16,11 +16,11 @@ No validated project-specific notes yet.
 ## BA
 No validated project-specific notes yet.
 ## SA
-No validated project-specific notes yet.
+- ADR-004 is the canonical SYS parameter register; "adopted default" is not founder approval. Evidence: [[ADR-004-sys-security-parameters]].
 ## FE
 No validated project-specific notes yet.
 ## BE
-No validated project-specific notes yet.
+- Audit rows use nullable `actor_user_id` + `actor_type` (`USER`/`SYSTEM`), `request_id`, `ip_hash`, and `metadata`. Evidence: [[DATABASE-DESIGN]] §4.4, [[ADR-004-sys-security-parameters]].
 ## QA
 No validated project-specific notes yet.
 ## Reviewer

@@ -4,7 +4,7 @@ type: system-design
 status: proposed
 owner: SA
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 tags: [hris, architecture, multi-tenancy, security, prisma]
 ---
 
@@ -58,11 +58,12 @@ Out of scope: authentication mechanics ([[AUTHENTICATION-ARCHITECTURE]]), role/p
 | TEN-OQ-01 | Exact Prisma extension API version and behavior for each operation (including `findUnique` handling). | Backend implementation. |
 | TEN-OQ-02 | Whether uniqueness is global or per tenant for each natural key (email, employee number, idempotency key). | Schema constraints. |
 | TEN-OQ-04 | Which tables are exempt from the tenant extension (`tenants` lookup, global reference data). | Extension registry. |
-| TEN-OQ-05 | Raw SQL allowlist and review process. | Security process. |
 | TEN-OQ-06 | Timing and scope of PostgreSQL RLS adoption. | Deferred hardening. |
-| TEN-OQ-07 | Tenant context for background jobs and seed/reset scripts. | Operational tooling. |
 
-**Resolved:** TEN-OQ-03 (cross-tenant error semantics) is resolved: a client-supplied tenant field is rejected with `400 TENANT_CONTEXT_FORBIDDEN`; a cross-tenant resource identifier returns `404`. See §6.
+**Resolved:**
+- TEN-OQ-03: a client-supplied tenant field is rejected with `400 TENANT_CONTEXT_FORBIDDEN`; a cross-tenant resource identifier returns `404`. See §6.
+- TEN-OQ-05: raw SQL must be parameterized, tenant-predicated, allowlisted and reviewed; `$queryRawUnsafe` is banned (TEN-P-03, [[ADR-004-sys-security-parameters]]).
+- TEN-OQ-07: background jobs receive an explicit tenant context from trusted input; there is no implicit global context (TEN-P-01).
 
 ## 3. Component/module boundaries
 
@@ -108,9 +109,10 @@ interface TenantContext {
 ```
 
 - Set by the auth guard after principal resolution.
-- Cleared automatically when the request scope ends.
+- Cleared automatically when the request scope ends (`AsyncLocalStorage` scope); no tenant leaks into the next request on a reused worker.
 - A missing context is an error, never "all tenants".
-- Background jobs must create an explicit context from trusted job payload (TEN-OQ-07).
+- Background jobs create an explicit context from a trusted job payload; they never inherit a request context (TEN-P-01).
+- Before authentication, only the SYS auth repository may touch tenant-owned auth tables, using a unique credential value (see §4.3).
 
 ### 4.2 Prisma extension rules (design)
 
@@ -120,8 +122,8 @@ The extension is a `$allOperations` hook over the extended client:
 2. Require a tenant context; otherwise throw `TenantContextMissingError`.
 3. For reads (`findMany`, `findFirst`, `findUnique`, `count`, `aggregate`, `groupBy`): merge `tenantId` into `where`. For `findUnique`, rewrite to an equivalent filtered operation (e.g., `findFirst` with `{ id, tenantId }`) because a unique-only `where` cannot express the tenant predicate. *(TEN-OQ-01)*
 4. For `create`/`createMany`: inject `tenantId`; reject input that specifies a different value.
-5. For `update`/`updateMany`/`delete`/`deleteMany`/`upsert`: merge the tenant predicate into `where`; for `upsert`, enforce tenant in both `where` and `create`.
-6. Nested writes: `connect` to an existing related record bypasses simple `where` injection. Composite FKs and service-level ownership checks must cover this; the extension alone is not sufficient.
+5. For `update`/`updateMany`/`delete`/`deleteMany`/`upsert`: merge the tenant predicate into `where`; reject any write that attempts to change `tenant_id`; for `upsert`, enforce tenant in both `where` and `create`.
+6. Nested writes: validate every nested `create`/`connect`/`update` target. `connect` to an existing related record bypasses simple `where` injection, so composite FKs and service-level ownership checks must cover it; the extension alone is not sufficient.
 7. Do not let an operator-provided `where` override or negate the tenant predicate (no `OR` escape that widens scope). Merge with `AND`.
 
 Illustrative shape only (not application code):
@@ -231,12 +233,13 @@ No single layer is trusted alone.
 
 ### 8.2 Raw SQL policy
 
-- Prefer the Prisma query API. `$queryRawUnsafe` and string-concatenated SQL are **banned** *(proposed)*.
+- Prefer the Prisma query API. `$queryRawUnsafe` and string-concatenated SQL are **banned** (TEN-P-03, [[ADR-004-sys-security-parameters]]).
 - If raw SQL is unavoidable (complex reporting, locks), it must:
   - be parameterized;
   - include an explicit `tenant_id = $tenant` predicate on every tenant table;
   - live in a reviewed repository function with a comment and a linked test;
-  - never accept tenant as a free string from a caller.
+  - never accept tenant as a free string from a caller;
+  - be listed in a small reviewed allowlist with an owner (TEN-OQ-05).
 - The extension cannot reliably rewrite arbitrary raw SQL, so this is a code-review and test control, not a runtime guarantee until RLS exists.
 
 ### 8.3 Self-hosted single-tenant parity
@@ -261,6 +264,8 @@ Connection pooling and `SET LOCAL` scope must be verified before adoption.
 
 Fixtures: Tenant A and Tenant B, each with a user, employee, manager, attendance event, leave request, and leave balance. Every test asserts both "no data returned" and "no mutation occurred".
 
+Every endpoint that reads, updates, deletes, or approves tenant data requires at least one two-tenant negative case (TEN-P-05): a cross-tenant identifier returns `404`, and a client-supplied tenant field returns `400 TENANT_CONTEXT_FORBIDDEN`.
+
 | ID | Scenario | Expected |
 |---|---|---|
 | NT-TEN-01 | A user reads B employee by id | 404 / not found |
@@ -270,7 +275,7 @@ Fixtures: Tenant A and Tenant B, each with a user, employee, manager, attendance
 | NT-TEN-05 | A HR admin lists attendance/leave | Only A rows |
 | NT-TEN-06 | Create child row with B parent under A context | FK/extension rejection |
 | NT-TEN-07 | Nested `connect` to B record | Rejected |
-| NT-TEN-08 | Client sends `tenant_id = B` in body/header | Ignored/rejected; operation stays in A |
+| NT-TEN-08 | Client sends `tenant_id = B` in body/header | `400 TENANT_CONTEXT_FORBIDDEN`; operation never runs in A or B |
 | NT-TEN-09 | Access token `tid = A` but session/user tenant B | Rejected and session revoked |
 | NT-TEN-10 | Aggregate/count/groupBy/dashboard | Only A totals |
 | NT-TEN-11 | Upsert targeting B id | Cannot update B; no B row created |
@@ -326,3 +331,4 @@ These extend the business negative tests NT-01…NT-12 in [[PERMISSION-MATRIX]];
 |---|---|---|
 | 2026-12-17 | Initial tenant isolation architecture from D-009; extension, composite FK, raw SQL policy, self-hosted parity, RLS path, two-tenant negative tests. | SA |
 | 2026-12-17 | Resolved TEN-OQ-03: client-supplied tenant field is rejected with `400 TENANT_CONTEXT_FORBIDDEN`; cross-tenant resources return `404`. Documented D-019 login tenant resolution in the pre-authentication section. | SA |
+| 2026-12-18 | Applied [[ADR-004-sys-security-parameters]] TEN-P-01..05: context lifecycle and clearing, explicit background-job context, pre-auth auth-repository-only access, tenant-write validation, raw-SQL allowlist with `$queryRawUnsafe` banned, and a two-tenant negative fixture per endpoint. Resolved TEN-OQ-05 and TEN-OQ-07; aligned NT-TEN-08 to `400`. | SA |

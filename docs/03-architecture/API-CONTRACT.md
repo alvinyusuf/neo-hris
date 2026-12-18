@@ -4,7 +4,7 @@ type: api-contract-index
 status: proposed
 owner: SA
 created: 2026-12-15
-updated: 2026-12-17
+updated: 2026-12-18
 tags: [hris, api, openapi, rest]
 ---
 
@@ -23,12 +23,14 @@ tags: [hris, api, openapi, rest]
 
 - **Login:** `POST /auth/login` with `{ email, password, company_code? }`. The tenant is resolved server-side (D-019): `company_code` is optional when the email maps to exactly one tenant and is sent by hosted clients when it maps to several. Ambiguous resolution returns the generic `AUTH_INVALID_CREDENTIALS`.
 - **Access token:** short-lived JWT `Bearer` in the `Authorization` header. The tenant and user identity are claims of the authenticated principal.
-- **Refresh token:** rotating refresh token, hashed at rest, with reuse detection (D-008). Web receives it as a secure `httpOnly` cookie; Flutter stores it in secure storage and sends it in the refresh request body.
+- **Refresh token:** rotating refresh token, hashed at rest, with reuse detection (D-008). Transport is web cookie **or** mobile body: web receives the token only as a secure `httpOnly` cookie; Flutter stores it in secure storage and sends it in the refresh request body. The rotated successor is returned in `Set-Cookie` for web and as `refresh_token` in the JSON body for mobile. Refresh tokens are never logged.
+- **CSRF (web refresh/logout):** the cookie-driven endpoints require Origin/Referer validation plus a double-submit `X-CSRF-Token` header; failure is `403 AUTH_FORBIDDEN` (ADR-004 AUTH-P-08). Mobile body-token clients do not use the cookie and therefore do not send the CSRF header.
 - **Password hashing:** Argon2id (D-008).
 - **Password policy:** minimum 12 characters, passphrases allowed, no mandatory composition, rate limiting, no periodic expiry (D-022).
 - **Admin reset:** the administrator supplies a temporary password; the server validates policy, stores only the Argon2id hash, revokes all sessions, sets `must_change_password = true`, and returns `204` with no body. The password is never returned or logged (D-014, D-017).
 - **Authorization:** permission-based checks (`<resource>:<action>[:<scope>]`) enforced by route guards plus service-level object scoping ([[PERMISSION-MATRIX]] §7). Manager scope is direct reports only; HR Admin is tenant-wide; Company Admin is company-level administrative (D-015).
 - **Tenant:** always derived from the principal. Any client-supplied `tenant_id` (body, query, or header) is rejected with `400 TENANT_CONTEXT_FORBIDDEN` (D-009). A cross-tenant resource identifier returns `404`.
+- **Inactive account:** after the password verifies, a disabled user/tenant returns `403 AUTH_ACCOUNT_DISABLED`; invalid credentials return the generic `401 AUTH_INVALID_CREDENTIALS`; rate-limited attempts return `429 AUTH_RATE_LIMITED` (ADR-004 AUTH-P-11/12).
 
 ## 3. Endpoints
 
@@ -58,12 +60,13 @@ Legend: permission names follow [[PERMISSION-MATRIX]] (proposed naming). "Self/T
 | POST | `/positions` | Create position | `employee:manage` |
 | GET | `/positions/{id}` | Position detail | `employee:manage` |
 | PATCH | `/positions/{id}` | Update position | `employee:manage` |
-| GET | `/work-locations` | List work locations | `employee:manage` or `attendance_config:manage` |
-| POST | `/work-locations` | Create work location (geofence, timezone, schedule override) | `attendance_config:manage` |
-| GET | `/work-locations/{id}` | Work location detail | `employee:manage` or `attendance_config:manage` |
-| PATCH | `/work-locations/{id}` | Update radius, accuracy, grace, schedule, working days, timezone | `attendance_config:manage` |
-| GET | `/company-settings` | Read tenant-level settings and policy defaults | `company_settings:manage` |
-| PATCH | `/company-settings` | Update tenant-level settings and policy defaults | `company_settings:manage` |
+| GET | `/work-locations` | List work locations (read-only reference) | `work_location:manage` **or** `attendance_config:manage` **or** `employee:manage` |
+| POST | `/work-locations` | Create work-location identity (name, coordinates, timezone); policy fields start from tenant defaults | `work_location:manage` |
+| GET | `/work-locations/{id}` | Work location detail (read-only reference) | `work_location:manage` **or** `attendance_config:manage` **or** `employee:manage` |
+| PATCH | `/work-locations/{id}` | Update identity only: name, coordinates, IANA timezone, active flag | `work_location:manage` |
+| PATCH | `/work-locations/{id}/attendance-policy` | Update attendance policy: radius, accuracy threshold, grace, schedule start/end, working days | `attendance_config:manage` |
+| GET | `/company-settings` | Read tenant profile and policy defaults | `company_settings:manage` |
+| PATCH | `/company-settings` | Update tenant profile and policy defaults | `company_settings:manage` |
 | POST | `/attendance/clock-in` | Record a GPS clock-in event | `attendance:clock` (self) |
 | POST | `/attendance/clock-out` | Record a GPS clock-out event | `attendance:clock` (self) |
 | GET | `/attendance/events` | Attendance event history | `attendance:read:own` / `attendance:read:tenant` |
@@ -85,20 +88,27 @@ Legend: permission names follow [[PERMISSION-MATRIX]] (proposed naming). "Self/T
 
 Explicitly **not** in MVP: `DELETE /employees/{id}` (no hard delete), attendance correction/approval endpoints, multi-level leave approval, attachments, half-day leave (D-016), Super Admin endpoints (D-005).
 
+Work-location permission split (M-07, final): identity writes (including `is_active`) use `work_location:manage`; attendance-policy writes use `attendance_config:manage`; reads accept `work_location:manage`, `attendance_config:manage`, or `employee:manage` (read-only reference), always tenant-scoped. Employee only sees their assigned location through ESS; Manager has no list access. `POST /work-locations` uses `work_location:manage`, with policy fields initialized from tenant defaults. The two write permissions are **never merged**. [[PERMISSION-MATRIX]] is BA-owned; BA will align it to this rule (SA does not edit it).
+
+Company settings (M-16): `GET`/`PATCH /company-settings` are the API behind the web Pengaturan screen and require `company_settings:manage` (Company Admin in the MVP matrix). They cover the tenant profile and policy defaults; per-work-location values override those defaults.
+
 ## 4. Request schemas
 
 Detailed schemas are in `openapi.yaml`. Summary:
 
 - `LoginRequest`: `email`, `password`, `company_code` (optional; required only to disambiguate a multi-tenant email).
-- `RefreshRequest`: `refresh_token` (mobile; web uses the cookie).
+- `RefreshRequest`: `refresh_token` (mobile; web uses the cookie). The `X-CSRF-Token` header is required when the refresh cookie is used (web refresh/logout).
 - `ChangePasswordRequest`: `current_password`, `new_password`.
 - `PasswordResetRequest` (admin): `temporary_password`, `reason` (optional). The password is never echoed back.
 - `ClockRequest`: `latitude`, `longitude`, `accuracy_m`; header `Idempotency-Key` (required).
 - `LeaveRequestCreate`: `leave_type_id`, `start_date`, `end_date`, `reason?`.
 - `LeaveDecision`: `note?`.
 - `LeaveCancel`: `reason?`.
-- `CompanySettingsInput`: tenant policy defaults (`name`, `default_timezone`, schedule defaults, GPS accuracy/grace defaults, annual leave entitlement). The exact editable field set is provisional pending [[PERMISSION-MATRIX]] naming.
-- `EmployeeCreate` / `EmployeeUpdate`, `EmergencyContactInput`, `DepartmentInput`, `PositionInput`, `WorkLocationInput`: **provisional** field sets pending an employee-management SRS; see the TODO list in §13.
+- `CompanySettingsInput`: tenant profile and policy defaults (`name`, `default_timezone`, `default_work_start_time`, `default_work_end_time`, `default_working_days`, `default_late_grace_minutes`, `default_gps_accuracy_threshold_m`, `default_gps_radius_m`, `annual_leave_entitlement_days`). Editable fields mirror the `CompanySettings` response; `slug` is read-only.
+- `WorkLocationCreateInput` (M-07): `name`, `latitude`, `longitude`, `timezone` (IANA), all required; used by `POST /work-locations`.
+- `WorkLocationUpdateInput` (M-07): the same identity fields, all optional (`minProperties: 1`), plus `is_active`; used by `PATCH /work-locations/{id}` (`work_location:manage`).
+- `AttendancePolicyInput` (M-07): `gps_radius_m`, `gps_accuracy_threshold_m`, `late_grace_minutes`, `work_start_time`, `work_end_time`, `working_days`. Used only by `PATCH /work-locations/{id}/attendance-policy`.
+- `EmployeeCreate` / `EmployeeUpdate`, `EmergencyContactInput`, `DepartmentInput`, `PositionInput`: **provisional** field sets pending an employee-management SRS; see the TODO list in §13.
 
 ## 5. Response schemas
 
@@ -106,8 +116,10 @@ Detailed schemas are in `openapi.yaml`. Summary:
 - Collections are returned as `{ "data": [...], "pagination": { "next_cursor": string|null, "has_more": boolean } }`.
 - Errors use RFC 9457 Problem Details (`application/problem+json`) with an application `code` extension (§7).
 - `LoginResponse`: `access_token`, `token_type` (`Bearer`), `expires_in`, `must_change_password`, and `refresh_token` only for mobile clients.
+- `TokenResponse` (refresh): `access_token`, `token_type`, `expires_in`, and `refresh_token` only for mobile clients; web clients receive the rotated token in `Set-Cookie`. The token is never logged.
 - Admin password reset: `204 No Content`, no body.
-- `CompanySettings`: tenant-level settings and policy defaults (single resource).
+- `WorkLocation`: identity fields plus the effective attendance-policy fields (radius, accuracy threshold, grace, schedule start/end, working days, timezone). Policy fields are read-only here and change only through `PATCH /work-locations/{id}/attendance-policy`.
+- `CompanySettings`: tenant profile and policy defaults (single resource).
 
 ## 6. Validation rules
 
@@ -117,6 +129,8 @@ Detailed schemas are in `openapi.yaml`. Summary:
 - UUID path/body identifiers must be well-formed UUIDs.
 - `end_date >= start_date`; at least one working day; half-day requests are rejected (`LEV_HALF_DAY_UNSUPPORTED`, D-016).
 - Clock coordinates within valid ranges; `accuracy_m > 0`.
+- Work-location identity: latitude ∈ [-90, 90], longitude ∈ [-180, 180], `timezone` is a valid IANA zone.
+- Attendance policy: `gps_radius_m > 0`, `gps_accuracy_threshold_m > 0`, `late_grace_minutes ≥ 0`, working days are ISO weekday numbers 1–7, and schedule times are `HH:mm`.
 - Radius: distance ≤ configured radius (boundary semantics **Open**, OQ-ATT-03). GPS accuracy is a separate quality gate and never expands the radius (D-006).
 - Enum values are explicit and versioned; unknown values are rejected.
 
@@ -201,6 +215,7 @@ Notes:
 - No endpoint accepts `tenant_id`.
 - Cross-tenant identifiers return `404 NOT_FOUND` (not `403`) to avoid existence disclosure, except when a tenant-context field is explicitly supplied (`400 TENANT_CONTEXT_FORBIDDEN`).
 - Tenant-scoped list endpoints never return rows from another tenant, even for Company Admin.
+- Every endpoint requires two-tenant negative coverage (read/update/delete/approve): a cross-tenant identifier returns `404`, and a client-supplied tenant field returns `400 TENANT_CONTEXT_FORBIDDEN` ([[TENANT-ISOLATION-ARCHITECTURE]] §8.5).
 
 ## 11. OpenAPI location
 
@@ -220,13 +235,13 @@ Notes:
 |---|---|
 | Employee management field set and validation (create/detail/form) | TODO — needs an employee-management SRS from BA |
 | Organization (department/position) field set | TODO |
-| Work-location policy fields (radius, accuracy, grace, schedule, working days, timezone) | Owned by `work_locations` columns; see [[DATABASE-DESIGN]] §4.7 |
-| Company-settings editable field set | TODO — depends on final [[PERMISSION-MATRIX]] naming |
+| Work-location field ownership | Resolved (M-07): identity (including `is_active`) via `PATCH /work-locations/{id}` (`work_location:manage`); policy via `PATCH /work-locations/{id}/attendance-policy` (`attendance_config:manage`); reads accept `work_location:manage`, `attendance_config:manage`, or `employee:manage`. See [[DATABASE-DESIGN]] §4.7. |
+| Company-settings editable field set | Partially resolved (M-16): endpoint and `company_settings:manage` published; fields mirror `CompanySettings`; permission naming remains proposed in [[PERMISSION-MATRIX]] |
 | Emergency-contact field validation | TODO |
 | Whether employee creation also creates a user account in one call | TODO |
 | Exact permission-name format (`resource:action:scope`) | Open (permission matrix §9) |
-| Refresh-token transport contract details for mobile vs web | Open (owned by [[AUTHENTICATION-ARCHITECTURE]]) |
-| Rate limiting and lockout policy | Open |
+| Refresh-token transport contract details for mobile vs web | Resolved: web cookie vs mobile body; the rotated successor is returned in `Set-Cookie` or in the body respectively ([[AUTHENTICATION-ARCHITECTURE]] §4.4) |
+| Rate limiting and lockout policy | Defaulted in [[ADR-004-sys-security-parameters]] AUTH-P-11; thresholds configurable |
 | Employee update concurrency (ETag) | TODO |
 
 ## 14. Related documents
@@ -244,3 +259,10 @@ Notes:
 - [[BRD-LEAVE]]
 - [[TEST-STRATEGY]]
 - [[TEMPLATE-API-CONTRACT]]
+
+## Change history
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-18 | M-07: split work-location identity (`work_location:manage`) from attendance policy (`attendance_config:manage`), with reads accepting either; M-16: published company-settings GET/PATCH under `company_settings:manage`. Added identity/policy schemas and validation; noted the BA-owned matrix dependency. | SA |
+| 2026-12-18 | Final-review fixes: documented mobile refresh rotation in the response (H-1); finalized work-location reads to `work_location:manage`/`attendance_config:manage`/`employee:manage` (M-1) and `POST` to `work_location:manage` (M-2); published `is_active` under identity update and split create/update schemas (M-5, L-8); modeled the CSRF header (L-7). | SA |

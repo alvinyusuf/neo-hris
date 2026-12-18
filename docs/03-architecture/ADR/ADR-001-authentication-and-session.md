@@ -4,7 +4,7 @@ type: architecture-decision
 status: approved
 owner: SA
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 tags: [hris, architecture, adr, authentication, security]
 ---
 
@@ -12,7 +12,7 @@ tags: [hris, architecture, adr, authentication, security]
 
 ## Status
 
-**Accepted.** Founder-approved as D-008 and D-014 in [[DECISION-REGISTER]] (2026-12-17), refined by D-017 (admin-supplied temporary password), D-019 (login tenant resolution), and D-022 (password policy). Parameters not covered by those decisions remain open (see [[AUTHENTICATION-ARCHITECTURE]] §2.3).
+**Accepted.** Founder-approved as D-008 and D-014 in [[DECISION-REGISTER]] (2026-12-17), refined by D-017 (admin-supplied temporary password), D-019 (login tenant resolution), and D-022 (password policy). Implementation parameters are recorded as configurable defaults in [[ADR-004-sys-security-parameters]]; they are not founder approvals.
 
 ## Context
 
@@ -69,16 +69,16 @@ Adopt **Option C**:
 
 ### Negative / trade-offs
 - One session lookup per request (acceptable for the modular monolith).
-- Concurrent refresh from a flaky mobile network can look like reuse; needs a serialization or grace strategy (AUTH-OQ-10).
+- Concurrent refresh from a flaky mobile network can look like reuse; mitigated by client single-flight plus a 30-second server grace window (ADR-004 AUTH-P-10), which slightly widens replay exposure for an already-rotated token.
 - Two token lifecycles and more tests.
 - Forced-change state adds a restricted-token mode.
 
 ## Security and operational impact
 
-- Must pin the JWT algorithm and validate all registered claims.
+- Must pin the JWT algorithm and validate all registered claims (HS256 with `kid` rotation, ADR-004 AUTH-P-04).
 - Must never log tokens, cookies, or credentials.
-- CSRF protection is required on the cookie-based refresh endpoint (AUTH-OQ-07).
-- Token lifetimes, lockout thresholds, and Argon2id parameters remain open and must be decided before implementation is considered complete. Password policy is decided (D-022).
+- CSRF protection is required on the cookie-based refresh/logout endpoints: Origin/Referer validation plus a double-submit token (ADR-004 AUTH-P-08).
+- Token lifetimes, lockout thresholds, and Argon2id parameters are recorded as configurable defaults in [[ADR-004-sys-security-parameters]]; Argon2id still needs a benchmark on target hardware. Password policy is decided (D-022).
 - Session-table retention for audit is open.
 
 ## Migration / rollout plan

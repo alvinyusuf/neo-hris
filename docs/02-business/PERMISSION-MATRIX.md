@@ -4,7 +4,7 @@ type: permission-matrix
 status: proposed
 owner: BA
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 tags: [hris, security, rbac, authorization]
 ---
 
@@ -39,8 +39,8 @@ Konvensi penamaan: `<resource>:<action>[:<scope>]`. Penamaan final milik [[API-C
 | `attendance:clock` | attendance_event | create | Clock-in/out untuk diri sendiri |
 | `attendance:read:own` | attendance_event | read | Riwayat kehadiran sendiri |
 | `attendance:read:tenant` | attendance_event | read | Kehadiran seluruh tenant |
-| `work_location:manage` | work_location | create/update | Data lokasi kerja: nama, titik koordinat, zona waktu IANA |
-| `attendance_config:manage` | attendance_policy | update | Kebijakan kehadiran: radius, ambang akurasi, tenggang, jadwal default/override |
+| `work_location:manage` | work_location | create/update | Identitas lokasi kerja: nama, titik koordinat, zona waktu IANA, dan status aktif `is_active` (`POST /work-locations`, `PATCH /work-locations/{id}`) |
+| `attendance_config:manage` | attendance_policy | update | Kebijakan kehadiran per lokasi: radius, ambang akurasi, tenggang, jadwal, hari kerja (`PATCH /work-locations/{id}/attendance-policy`) |
 | `leave_request:create` | leave_request | create | Mengajukan cuti |
 | `leave_request:read:own` | leave_request | read | Pengajuan sendiri |
 | `leave_request:read:team` | leave_request | read | Pengajuan bawahan langsung |
@@ -53,8 +53,8 @@ Konvensi penamaan: `<resource>:<action>[:<scope>]`. Penamaan final milik [[API-C
 | `leave_type:manage` | leave_type | create/update | Jenis cuti |
 | `holiday:manage` | holiday | create/update/delete | Kalender hari libur |
 | `employee:manage` | employee | create/update | Data karyawan |
-| `user:manage` | user | create/update/reset-password | Akun, peran, dan reset password admin-assisted |
-| `company_settings:manage` | company | update | Pengaturan perusahaan (profil, konfigurasi dasar) |
+| `user:manage` | user | create/update/reset-password | Akun, peran, dan reset password admin-assisted (`POST /users/{userId}/password-reset`) |
+| `company_settings:manage` | company | update | Profil tenant dan default kebijakan melalui `/company-settings` |
 | `dashboard:read:tenant` | dashboard | read | Ringkasan HR |
 | `audit_log:read` | audit_log | read | Melihat audit (tampilan belum ada di MVP) |
 
@@ -90,13 +90,18 @@ Catatan:
 - **Kebijakan password** (D-022): minimal 12 karakter, passphrase didukung, tanpa aturan komposisi wajib, rate limiting, dan tanpa kedaluwarsa berkala di MVP.
 - **Login** (D-019): email + password + kode perusahaan opsional; kode perusahaan wajib bagi klien hosted bila email cocok ke banyak tenant; pesan error tidak mengungkap keberadaan atau keanggotaan tenant.
 - **Jenis cuti dan hari libur** (D-015): HR Admin mengelola secara operasional; Company Admin memiliki override administratif.
-- **Kebijakan kehadiran** (`attendance_policy`): radius, ambang akurasi, tenggang, jadwal default/override; `work_location` menyimpan nama, titik koordinat, dan zona IANA.
+- **Kebijakan kehadiran** (`attendance_policy`): radius, ambang akurasi, tenggang, jadwal default/override, dan hari kerja; dikelola melalui `PATCH /work-locations/{id}/attendance-policy` di bawah `attendance_config:manage`. `work_location` menyimpan nama, titik koordinat, dan zona waktu IANA; dikelola melalui `PATCH /work-locations/{id}` di bawah `work_location:manage`.
+- **Kepemilikan field (M-07):** setiap field memiliki tepat satu izin pengelola. Identitas lokasi (nama, koordinat, zona IANA, `is_active`) → `work_location:manage`; parameter kebijakan (radius, akurasi, tenggang, jadwal, hari kerja) → `attendance_config:manage`; profil tenant dan default kebijakan → `company_settings:manage`. Tidak ada endpoint yang dijaga dua izin tanpa penegakan field-level.
+- **Pembuatan lokasi kerja:** `POST /work-locations` memerlukan `work_location:manage`; field kebijakan diinisialisasi dari default tenant, bukan dari izin kedua.
+- **Status aktif lokasi:** `is_active` adalah bagian identitas lokasi dan diperbarui melalui `PATCH /work-locations/{id}` di bawah `work_location:manage`.
+- **Aturan baca lokasi kerja (diputuskan):** `GET /work-locations` dan `GET /work-locations/{id}` diizinkan bagi pemegang `work_location:manage` ATAU `attendance_config:manage` ATAU `employee:manage` (hanya baca sebagai data referensi), karena ketiganya membutuhkan data referensi lokasi. Employee hanya dapat membaca lokasi kerja yang ditugaskan kepadanya melalui konteks ESS/clock-in (self), bukan daftar lokasi tenant. Manager tidak memiliki akses daftar lokasi kerja pada MVP. Semua pembacaan dibatasi `tenant_id` principal (D-009).
 
 ## 5. Object-level rules
 
 Aturan tingkat objek tidak dapat ditegakkan oleh guard rute saja; wajib diperiksa di service/domain.
 
-- **Employee:** hanya objek milik principal (`employee_id = principal.employee_id`) untuk kehadiran, pengajuan, dan saldo.
+- **Employee:** hanya objek milik principal (`employee_id = principal.employee_id`) untuk kehadiran, pengajuan, dan saldo; untuk lokasi kerja, hanya lokasi yang ditugaskan kepadanya.
+- **Work location:** pembacaan daftar hanya oleh pemegang izin baca yang sah; penulisan identitas dan kebijakan dipisahkan per field (M-07).
 - **Manager:** hanya bawahan langsung (`target.manager_id = principal.employee_id`). Tidak berlaku untuk karyawan lain, peer, atau atasan.
 - **HR Admin:** seluruh tenant, tetapi tidak boleh memutus pengajuan miliknya sendiri (separasi tugas).
 - **Company Admin:** seluruh tenant untuk administrasi; bukan approver otomatis.
@@ -109,8 +114,9 @@ Aturan tingkat objek tidak dapat ditegakkan oleh guard rute saja; wajib diperiks
 - **Isolasi tenant (D-009):** semua query data perusahaan dibatasi `tenant_id` dari principal. Relasi lintas tenant ditolak.
 - **Tanpa self-approval:** approver ≠ pemohon untuk setiap peran, termasuk HR Admin fallback dan Manager.
 - **Satu tingkat (MVP):** approver adalah manager langsung atau HR Admin fallback; tidak ada eskalasi berjenjang.
-- **Pemisahan administratif:** hanya Company Admin yang mengelola `user` dan `company_settings`; HR Admin mengelola operasional HR.
+- **Pemisahan administratif:** hanya Company Admin yang mengelola `user`, `company_settings`, `work_location`, dan `attendance_config`; HR Admin mengelola operasional HR.
 - **Otoritas konfigurasi (D-015):** HR Admin mengelola jenis cuti dan hari libur secara operasional; Company Admin memiliki override administratif. Reset password mengikuti `user:manage` (D-014, D-017).
+- **Kepemilikan field lokasi (M-07):** `work_location:manage` hanya untuk identitas lokasi; `attendance_config:manage` hanya untuk parameter kebijakan. Satu endpoint tidak boleh meminta dua izin untuk field yang sama tanpa penegakan field-level.
 - **Super Admin** tidak ada di MVP; bila ditambahkan kelak, ia peran platform, bukan anggota tenant biasa.
 
 ## 7. Enforcement mapping
@@ -126,8 +132,11 @@ Aturan tingkat objek tidak dapat ditegakkan oleh guard rute saja; wajib diperiks
 | `leave_request:decide` | Ya | Bawahan langsung/fallback; bukan self; tenant | AC-LEV-004, 007, 008, 011, NT-02, 03, 10, 12 |
 | `leave_request:cancel:own` | Ya | `employee_id = principal`; status PENDING | AC-LEV-010, NT-05 |
 | `leave_request:cancel:admin` | Ya | Tenant; status APPROVED; audit | AC-LEV-009 |
-| `attendance_config:manage` / `work_location:manage` | Ya | Tenant; kebijakan lokasi/jadwal | NT-07 |
-| `user:manage` / `company_settings:manage` | Ya | Tenant; peran Company Admin; reset password tanpa plaintext | NT-07, NT-13 |
+| `work_location:manage` | Ya (`POST /work-locations`, `PATCH /work-locations/{id}`) | Tenant; hanya field identitas (nama, koordinat, zona IANA, `is_active`); kebijakan awal dari default tenant | NT-07, NT-15 |
+| `work_location:manage` / `attendance_config:manage` / `employee:manage` (baca) | Ya (`GET /work-locations*`, read-only) | Tenant; Employee hanya lokasi yang ditugaskan; Manager tanpa akses daftar | NT-16 |
+| `attendance_config:manage` | Ya (`PATCH /work-locations/{id}/attendance-policy`) | Tenant; hanya field kebijakan (radius, akurasi, tenggang, jadwal, hari kerja) | NT-07, NT-15 |
+| `company_settings:manage` | Ya (`PATCH /company-settings`) | Tenant; profil dan default kebijakan | NT-14 |
+| `user:manage` | Ya (`POST /users/{userId}/password-reset`) | Tenant; peran Company Admin; reset password tanpa plaintext | NT-13 |
 
 Prinsip: **guard** menegakkan izin kasar (sudah login, punya izin); **service** menegakkan kepemilikan, scoping objek, status, dan tenant.
 
@@ -148,6 +157,9 @@ Negative test cases (setiap kasus harus gagal dengan aman):
 - **NT-11** Manager mengubah saldo cuti secara langsung → ditolak.
 - **NT-12** HR Admin memutus pengajuan miliknya sendiri → ditolak (self-approval).
 - **NT-13** Pengguna tanpa `user:manage` (mis. HR Admin atau Manager) mencoba reset password pengguna lain → ditolak; respons reset yang diizinkan tidak memuat plaintext.
+- **NT-14** HR Admin atau Manager mencoba mengubah pengaturan perusahaan (`/company-settings`) → ditolak.
+- **NT-15** Pemegang `work_location:manage` mencoba mengubah radius/akurasi/tenggang/jadwal melalui endpoint kebijakan → ditolak; pemegang `attendance_config:manage` mencoba mengubah nama/koordinat/zona melalui endpoint identitas → ditolak.
+- **NT-16** Employee mencoba membuka daftar lokasi kerja tenant → ditolak; hanya lokasi yang ditugaskan kepadanya yang dapat dibaca.
 
 Setiap izin positif minimal punya satu uji positif dan satu uji negatif. Bukti eksekusi dilaporkan QA ([[TEST-STRATEGY]]).
 
@@ -178,3 +190,5 @@ Setiap izin positif minimal punya satu uji positif dan satu uji negatif. Bukti e
 | Tanggal | Perubahan | Penulis |
 |---|---|---|
 | 2026-12-17 | Memisahkan `work_location:manage` dan `attendance_config:manage` (radius, akurasi, tenggang, jadwal, zona waktu) untuk M-07; menambahkan reset password di bawah `user:manage` (D-014/D-017), kebijakan password (D-022), login (D-019); menyelaraskan otoritas jenis cuti/hari libur (D-015); menambah NT-13; mencatat konvensi bahasa D-013. | BA |
+| 2026-12-18 | Menyelaraskan M-07 dengan pembagian endpoint final: `work_location:manage` untuk identitas lokasi (nama, koordinat, zona IANA) via `PATCH /work-locations/{id}`; `attendance_config:manage` untuk radius/akurasi/tenggang/jadwal/hari kerja via `PATCH /work-locations/{id}/attendance-policy`; `company_settings:manage` untuk profil/default kebijakan; `user:manage` untuk reset password. Menetapkan aturan baca lokasi kerja; memisahkan baris enforcement; menambah NT-14/NT-15/NT-16; mencatat OQ kepemilikan field `POST /work-locations`. | BA |
+| 2026-12-18 | Menutup keputusan lanjutan: `GET /work-locations*` untuk `work_location:manage` ATAU `attendance_config:manage` ATAU `employee:manage` (read-only, tenant-scoped; Employee hanya lokasi yang ditugaskan, Manager tanpa daftar); `POST /work-locations` dan `is_active` di bawah `work_location:manage` dengan field kebijakan diinisialisasi dari default tenant; menghapus OQ terkait. Tidak ada kode error di matriks sehingga L-9 tidak memerlukan perubahan. | BA |

@@ -4,7 +4,7 @@ type: database-design
 status: proposed
 owner: SA
 created: 2026-12-15
-updated: 2026-12-17
+updated: 2026-12-18
 tags: [hris, database, prisma, postgresql]
 ---
 
@@ -111,11 +111,12 @@ Cardinality/optionality notes:
 | default_working_days | smallint[] | No | '{1,2,3,4,5}' | ISO weekday numbers (Mon=1). Default working days; a work location may override. |
 | default_late_grace_minutes | integer | No | 15 | Tenant default grace period (D-006); the effective value is owned by `work_locations`. Configurable, not hardcoded. |
 | default_gps_accuracy_threshold_m | numeric(6,2) | No | 50 | Tenant default accuracy quality gate; the effective value is owned by `work_locations`. Must not expand the radius. |
+| default_gps_radius_m | integer | No | 100 | Tenant default geofence radius (D-006 demo). Used to initialize a new `work_locations.gps_radius_m`; a location may override it. |
 | annual_leave_entitlement_days | numeric(5,1) | No | 12 | D-007 demo default for annual grant; configurable. |
 | status | tenant_status | No | 'ACTIVE' | `ACTIVE`, `SUSPENDED`. |
 | created_at / updated_at | timestamptz | No | now() | |
 
-Note: policy values live in the database so they are configurable (BRULE-ATT-011, BRULE-LEV-014). Tenant-level values are **defaults**; `work_locations` holds the effective GPS, accuracy, grace, schedule, working-day, and timezone values used by attendance. A future dedicated `settings` table is **Open**.
+Note: policy values live in the database so they are configurable (BRULE-ATT-011, BRULE-LEV-014). Tenant-level values are **defaults**; `work_locations` holds the effective GPS radius, accuracy, grace, schedule, working-day, and timezone values used by attendance. A future dedicated `settings` table is **Open**.
 
 ### 4.2 `users`
 
@@ -149,16 +150,17 @@ Note: policy values live in the database so they are configurable (BRULE-ATT-011
 | Column | Type | Nullable | Default | Notes |
 |---|---|---|---|---|
 | tenant_id | uuid | Yes | — | Null only for platform-level events; all MVP actions carry a tenant. |
-| actor_user_id | uuid | Yes | — | Stored as a value **without FK** so history survives user changes. Null for system actions. |
+| actor_user_id | uuid | Yes | — | Stored as a value **without FK** so history survives user changes. Null when `actor_type = SYSTEM` or for platform actions. |
+| actor_type | audit_actor_type | No | 'USER' | `USER` or `SYSTEM`. System jobs use `SYSTEM` with a descriptive action; never a synthetic user UUID (AUD-P-02). |
 | action | text | No | — | Stable verb, e.g. `leave.request.approved`, `auth.password.reset`. |
 | entity_type | text | No | — | e.g. `leave_request`, `attendance_event`. |
 | entity_id | uuid | Yes | — | |
 | before | jsonb | Yes | — | Redacted snapshot; never stores secrets or precise coordinates. |
 | after | jsonb | Yes | — | Redacted snapshot. |
-| metadata | jsonb | Yes | — | Correlation, reason codes, etc. |
-| ip_address | inet | Yes | — | |
+| metadata | jsonb | Yes | — | Optional extension for reason codes and correlation; never secrets. |
+| request_id | uuid | Yes | — | Ties an API request to its log entries. |
+| ip_hash | text | Yes | — | One-way hash of the client IP; the raw address is not stored (AUD-P-01). |
 | user_agent | text | Yes | — | |
-| correlation_id | uuid | Yes | — | Ties an API request to its log entries. |
 | created_at | timestamptz | No | now() | Append-only. |
 
 ### 4.5 `departments`
@@ -184,7 +186,7 @@ Note: policy values live in the database so they are configurable (BRULE-ATT-011
 | name | text | No | — | Unique per tenant: `(tenant_id, name)`. |
 | latitude | numeric(9,6) | No | — | Geofence centre. |
 | longitude | numeric(9,6) | No | — | Geofence centre. |
-| gps_radius_m | integer | No | — | Geofence radius in metres (demo: 100). Configurable; no hardcoding (D-006). Boundary inclusivity is **Open** (OQ-ATT-03). |
+| gps_radius_m | integer | No | — | Geofence radius in metres (demo: 100). Initialized from `tenants.default_gps_radius_m` on create and changed through `PATCH /work-locations/{id}/attendance-policy`. Configurable; no hardcoding (D-006). Boundary inclusivity is **Open** (OQ-ATT-03). |
 | gps_accuracy_threshold_m | numeric(6,2) | Yes | NULL | Accuracy quality gate (demo: 50). NULL = tenant default. It must **not** extend `gps_radius_m` (D-006). |
 | late_grace_minutes | integer | Yes | NULL | Lateness grace period (demo: 15). NULL = tenant default (D-006). |
 | timezone | text | No | — | IANA zone (e.g. `Asia/Makassar` = WITA). Required by D-006. |
@@ -196,7 +198,7 @@ Note: policy values live in the database so they are configurable (BRULE-ATT-011
 
 `CHECK (latitude BETWEEN -90 AND 90)`, `CHECK (longitude BETWEEN -180 AND 180)`, `CHECK (gps_radius_m > 0)`, `CHECK (gps_accuracy_threshold_m IS NULL OR gps_accuracy_threshold_m > 0)`, `CHECK (late_grace_minutes IS NULL OR late_grace_minutes >= 0)`.
 
-`work_locations` owns the effective GPS radius, accuracy threshold, grace period, timezone, schedule, and working days used by attendance. Tenant values in §4.1 are defaults only; resolution order is work location → tenant default. The configuration API is `PATCH /work-locations/{id}`; permission is `attendance_config:manage` ([[PERMISSION-MATRIX]]).
+`work_locations` owns the effective GPS radius, accuracy threshold, grace period, timezone, schedule, and working days used by attendance. Tenant values in §4.1 are defaults only; resolution order is work location → tenant default. Identity fields (name, coordinates, IANA timezone) change through `PATCH /work-locations/{id}` (`work_location:manage`); attendance-policy fields change through `PATCH /work-locations/{id}/attendance-policy` (`attendance_config:manage`); `is_active` is identity and is managed under `work_location:manage`. Reads accept `work_location:manage`, `attendance_config:manage`, or `employee:manage` (read-only reference), always tenant-scoped ([[PERMISSION-MATRIX]], [[API-CONTRACT]]). The two write permissions are never merged.
 
 ### 4.8 `employees`
 
@@ -474,12 +476,12 @@ Available is `entitlement_days - used_days - pending_days` (D-007). The reservat
 
 ## 9. Audit/history strategy
 
-- **`audit_logs`**: append-only, written in the same transaction as the business change for security-relevant actions (auth, employee changes, leave decisions/cancellations, configuration changes). Payloads are redacted: no passwords, tokens, precise coordinates, or full personal data.
+- **`audit_logs`**: append-only, written in the same transaction as the business change for security-relevant actions (auth, employee changes, leave decisions/cancellations, configuration changes). Payloads are redacted: no passwords, tokens, precise coordinates, or full personal data. Each row carries the fields in §4.4 (`actor_type`, `request_id`, `ip_hash`, `user_agent`), attributes the actor from the principal, and is protected by database privileges that deny `UPDATE`/`DELETE` to the application role ([[ADR-004-sys-security-parameters]] AUD-P-01..03). `actor_user_id` is nullable and pairs with `actor_type`: system jobs use `actor_type=SYSTEM` and a descriptive action, never a synthetic UUID, and the actor is never client-supplied.
 - **`attendance_events`**: append-only by design (D-006). No update/delete API and no `updated_at`. Enforce with database privileges (no UPDATE/DELETE grant to the app role) and optionally a trigger; a trigger is **proposed**.
 - **`leave_balance_transactions`**: append-only ledger. The balance row is a materialized total that must be reconcilable from the ledger.
 - **`leave_requests`**: status transitions audited; final states `REJECTED`/`CANCELLED` are terminal (SRS-LEAVE §9.1).
 - **Employees/users/tenants**: soft state only; no hard delete.
-- **Location retention (D-023):** precise coordinates, accuracy, and computed distance on `attendance_events` are purged after a configurable window (demo default 90 days) by a scheduled purge job. Non-location attendance facts (`attendance_days`, event type, timestamps, late flags) are retained as business records. The purge job must be idempotent, audited (counts only), and must not touch leave or audit records. Audit-log retention remains **Open**.
+- **Location retention (D-023):** precise coordinates, accuracy, and computed distance on `attendance_events` are purged after a configurable window (demo default 90 days) by a scheduled purge job. Non-location attendance facts (`attendance_days`, event type, timestamps, late flags) are retained as business records. The purge job must be idempotent, audited (counts only), and must not touch leave or audit records. Audit-log retention is 365 days by default and configurable (AUD-P-04, demo); the production value requires legal/regulatory verification.
 
 ## 10. Migration and backfill plan
 
@@ -525,4 +527,12 @@ Available is `entitlement_days - used_days - pending_days` (D-007). The reservat
 - [[HRIS-MVP-demo]]
 - [[DECISION-REGISTER]]
 - [[TEST-STRATEGY]]
+- [[ADR-004-sys-security-parameters]]
 - [[TEMPLATE-DATABASE-DESIGN]]
+
+## Change history
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-18 | M-07 field ownership: added `tenants.default_gps_radius_m`, documented radius initialization, and mapped identity vs attendance-policy endpoints to their permissions. Aligned `audit_logs` to AUD-P-01 (`request_id`, `ip_hash`) and documented configurable 365-day retention pending legal verification. | SA |
+| 2026-12-18 | Review fixes: `audit_logs` adds `actor_type` (`USER`/`SYSTEM`) with nullable `actor_user_id` (M-3); work-location reads accept `work_location:manage`, `attendance_config:manage`, or `employee:manage`, and `is_active` is documented as identity under `work_location:manage` (M-1, M-5). | SA |

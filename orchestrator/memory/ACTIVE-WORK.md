@@ -12,9 +12,9 @@ tags: [active-work, memory]
 ## Active tasks
 | Task ID | Objective | Status | Owner | Blocker | Next action | Source |
 |---|---|---|---|---|---|---|
-| TASK-INIT-001 | Initialization documentation and decision reconciliation | REVIEW | orchestrator | Final independent re-review and founder technical approval pending | Run final reviewer; update handoff; request approval | [[DECISION-REGISTER]] |
+| TASK-INIT-001 | Initialization documentation and decision reconciliation | REVIEW | orchestrator | Founder technical approval pending (SYS defaults recorded; no High findings) | Request founder approval; then scaffold SYS | [[DECISION-REGISTER]] |
 
-Founder decisions FD-01–FD-08 registered 2026-12-17 (D-017–D-024). QA designed 106 MVP test scenarios, 0 traceability orphans, none executed.
+Founder decisions FD-01–FD-08 registered 2026-12-17 (D-017–D-024). QA designed 189 MVP test scenarios, 0 traceability orphans, none executed. SYS contract finalization 2026-12-18: ADR-004 records adopted defaults (not approvals); final verification found no High findings.
 
 ## Notes
 - No development task is active. Application scaffolding requires explicit founder approval.

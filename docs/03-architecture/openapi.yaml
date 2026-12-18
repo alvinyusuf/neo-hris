@@ -67,8 +67,17 @@ paths:
       tags: [Auth]
       operationId: refresh
       summary: Rotate refresh token and issue a new access token
+      description: >-
+        Credential transport is web cookie OR mobile request body. The empty
+        security alternative below represents the mobile body-token path, which
+        OpenAPI cannot express as a security scheme. The rotated successor is
+        delivered in Set-Cookie for web and as refresh_token in the JSON body for
+        mobile. Refresh tokens are never logged.
       security:
         - refreshCookie: []
+        - {}
+      parameters:
+        - $ref: '#/components/parameters/CsrfTokenHeader'
       requestBody:
         required: false
         description: Mobile clients send the refresh token in the body; web clients rely on the cookie.
@@ -78,24 +87,47 @@ paths:
               $ref: '#/components/schemas/RefreshRequest'
       responses:
         '200':
-          description: New access token
+          description: New access token (and rotated refresh token for mobile)
+          headers:
+            Set-Cookie:
+              description: Rotated refresh cookie for web clients (httpOnly, Secure, SameSite=Lax, Path=/auth).
+              schema:
+                type: string
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/TokenResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: CSRF validation failed (AUTH_FORBIDDEN; missing or invalid X-CSRF-Token / Origin).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
 
   /auth/logout:
     post:
       tags: [Auth]
       operationId: logout
       summary: Revoke the current session
+      description: >-
+        Requires the access token. When the refresh cookie is also presented,
+        the double-submit CSRF header is required. The refresh token is never
+        logged.
+      parameters:
+        - $ref: '#/components/parameters/CsrfTokenHeader'
       responses:
         '204':
           description: Session revoked
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: CSRF validation failed (AUTH_FORBIDDEN).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
 
   /auth/me:
     get:
@@ -547,6 +579,15 @@ paths:
       tags: [Organization]
       operationId: listWorkLocations
       summary: List work locations
+      description: >-
+        Readable with work_location:manage, attendance_config:manage, or
+        employee:manage (read-only reference); always tenant-scoped. Employees
+        see only their assigned location through ESS; Managers have no list
+        access.
+      x-permissions:
+        - work_location:manage
+        - attendance_config:manage
+        - employee:manage
       parameters:
         - $ref: '#/components/parameters/CursorParam'
         - $ref: '#/components/parameters/LimitParam'
@@ -564,13 +605,19 @@ paths:
     post:
       tags: [Organization]
       operationId: createWorkLocation
-      summary: Create work location
+      summary: Create work-location identity
+      description: >-
+        Requires work_location:manage. Creates name, coordinates, and IANA
+        timezone. Attendance-policy fields are initialized from tenant defaults
+        and change only through PATCH /work-locations/{id}/attendance-policy.
+      x-permissions:
+        - work_location:manage
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/WorkLocationInput'
+              $ref: '#/components/schemas/WorkLocationCreateInput'
       responses:
         '201':
           description: Created
@@ -594,6 +641,15 @@ paths:
       tags: [Organization]
       operationId: getWorkLocation
       summary: Work location detail
+      description: >-
+        Readable with work_location:manage, attendance_config:manage, or
+        employee:manage (read-only reference); always tenant-scoped. Employees
+        see only their assigned location through ESS; Managers have no list
+        access.
+      x-permissions:
+        - work_location:manage
+        - attendance_config:manage
+        - employee:manage
       responses:
         '200':
           description: Work location
@@ -610,13 +666,58 @@ paths:
     patch:
       tags: [Organization]
       operationId: updateWorkLocation
-      summary: Update work location (geofence, timezone, schedule override)
+      summary: Update work-location identity
+      description: >-
+        Requires work_location:manage. Accepts only identity fields (name,
+        coordinates, IANA timezone) and the active flag. Attendance policy
+        changes use the attendance-policy endpoint.
+      x-permissions:
+        - work_location:manage
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/WorkLocationInput'
+              $ref: '#/components/schemas/WorkLocationUpdateInput'
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkLocation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /work-locations/{id}/attendance-policy:
+    parameters:
+      - $ref: '#/components/parameters/IdParam'
+    patch:
+      tags: [Organization]
+      operationId: updateWorkLocationAttendancePolicy
+      summary: Update work-location attendance policy
+      description: >-
+        Requires attendance_config:manage. Accepts radius, accuracy threshold,
+        grace period, schedule start/end, and working days. These values override
+        the tenant defaults. Keeping this separate from identity updates keeps
+        work_location:manage and attendance_config:manage independently
+        enforceable (M-07).
+      x-permissions:
+        - attendance_config:manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttendancePolicyInput'
       responses:
         '200':
           description: Updated
@@ -639,7 +740,10 @@ paths:
     get:
       tags: [Settings]
       operationId: getCompanySettings
-      summary: Read tenant-level settings and policy defaults
+      summary: Read tenant profile and policy defaults
+      description: Requires company_settings:manage. Work-location values override these defaults.
+      x-permissions:
+        - company_settings:manage
       responses:
         '200':
           description: Company settings
@@ -654,7 +758,10 @@ paths:
     patch:
       tags: [Settings]
       operationId: updateCompanySettings
-      summary: Update tenant-level settings and policy defaults
+      summary: Update tenant profile and policy defaults
+      description: Requires company_settings:manage. Work-location values override these defaults.
+      x-permissions:
+        - company_settings:manage
       requestBody:
         required: true
         content:
@@ -1274,6 +1381,15 @@ components:
         type: string
         minLength: 8
         maxLength: 128
+    CsrfTokenHeader:
+      name: X-CSRF-Token
+      in: header
+      required: false
+      description: >-
+        Double-submit CSRF token. Required when the refresh cookie is used
+        (web refresh/logout); not used by mobile body-token clients.
+      schema:
+        type: string
 
   responses:
     BadRequest:
@@ -1371,8 +1487,10 @@ components:
           format: email
         password:
           type: string
-          minLength: 12
           writeOnly: true
+          description: >-
+            Existing credential. Password policy is enforced when a password is
+            set or changed, not on login.
         company_code:
           type: string
           description: >-
@@ -1418,6 +1536,11 @@ components:
           const: Bearer
         expires_in:
           type: integer
+        refresh_token:
+          type: string
+          description: >-
+            Rotated successor refresh token, returned to mobile clients only.
+            Web clients receive it in Set-Cookie. Never logged.
 
     ChangePasswordRequest:
       type: object
@@ -2050,7 +2173,7 @@ components:
           type: number
         gps_radius_m:
           type: integer
-          description: Configurable geofence radius in metres (demo 100).
+          description: Effective geofence radius in metres (demo 100). Changes require attendance_config:manage.
         gps_accuracy_threshold_m:
           type: [number, 'null']
           description: GPS accuracy quality gate (demo 50 m). Never expands the radius. Null means tenant default.
@@ -2075,10 +2198,11 @@ components:
         is_active:
           type: boolean
 
-    WorkLocationInput:
+    WorkLocationCreateInput:
       type: object
       additionalProperties: false
-      required: [name, latitude, longitude, gps_radius_m, timezone]
+      description: Identity fields for creation (work_location:manage).
+      required: [name, latitude, longitude, timezone]
       properties:
         name:
           type: string
@@ -2091,6 +2215,43 @@ components:
           type: number
           minimum: -180
           maximum: 180
+        timezone:
+          type: string
+          description: IANA timezone (e.g. Asia/Makassar).
+
+    WorkLocationUpdateInput:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: >-
+        Partial identity update (work_location:manage). The active flag is owned
+        here, not by the attendance-policy endpoint.
+      properties:
+        name:
+          type: string
+          minLength: 1
+        latitude:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          minimum: -180
+          maximum: 180
+        timezone:
+          type: string
+          description: IANA timezone (e.g. Asia/Makassar).
+        is_active:
+          type: boolean
+
+    AttendancePolicyInput:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: >-
+        Attendance-policy fields only (attendance_config:manage). Values override
+        tenant defaults. They never expand the geofence radius.
+      properties:
         gps_radius_m:
           type: integer
           minimum: 1
@@ -2100,21 +2261,18 @@ components:
         late_grace_minutes:
           type: [integer, 'null']
           minimum: 0
-        timezone:
-          type: string
         work_start_time:
           type: [string, 'null']
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
         work_end_time:
           type: [string, 'null']
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
         working_days:
           type: [array, 'null']
           items:
             type: integer
             minimum: 1
             maximum: 7
-        is_active:
-          type: boolean
-          default: true
 
     WorkLocationList:
       type: object
@@ -2138,6 +2296,7 @@ components:
         - default_working_days
         - default_late_grace_minutes
         - default_gps_accuracy_threshold_m
+        - default_gps_radius_m
         - annual_leave_entitlement_days
       properties:
         name:
@@ -2165,6 +2324,10 @@ components:
         default_gps_accuracy_threshold_m:
           type: number
           exclusiveMinimum: 0
+        default_gps_radius_m:
+          type: integer
+          minimum: 1
+          description: Tenant default radius used to initialize new work locations.
         annual_leave_entitlement_days:
           type: number
           minimum: 0
@@ -2197,6 +2360,9 @@ components:
         default_gps_accuracy_threshold_m:
           type: number
           exclusiveMinimum: 0
+        default_gps_radius_m:
+          type: integer
+          minimum: 1
         annual_leave_entitlement_days:
           type: number
           minimum: 0

@@ -16,7 +16,7 @@ tags: [hris, implementation, reconciliation, decisions]
 Prepare Neoprism HRIS for final technical documentation approval by closing founder decisions, resolving the two High review findings, and prioritizing the 17 Medium findings. This plan produces documentation corrections only; it does not start application development.
 
 ## 2. Source requirements and design
-- [[DECISION-REGISTER]]: D-002 and D-003 are still `proposed`; D-004 to D-016 are founder-approved.
+- [[DECISION-REGISTER]]: D-002 and D-003 were confirmed on 2026-12-17 (D-020/D-021); D-004 to D-024 are founder-approved.
 - [[KNOWN-ISSUES]]: KI-005 (review reconciliation), KI-006 (temporary password), KI-007 (pending leave release).
 - [[AGENT-HANDOFF]] and the Initialization Completion Report.
 - Independent review report of 2026-12-17 (0 Critical, 2 High, 17 Medium, 11 Low).
@@ -200,19 +200,21 @@ Final readiness requires all of the following:
 - **Risk:** legal assumptions. **Mitigation:** expert verification for Indonesian HR/privacy rules.
 - **Rollback:** each change is a documentation edit; revert the affected file to its previous content via Git (only with founder authorization).
 
-## 10. Open decisions
-| ID | Decision | Status | Blocks |
+## 10. Decision status
+| ID | Decision | Status | Register |
 |---|---|---|---|
-| FD-01 | Temporary password delivery | Pending founder | H-01, M-02 |
-| FD-02 | Pending leave release | Pending founder | H-02, M-05 |
-| FD-03 | Tenant login resolution | Pending founder | M-01 |
-| FD-04 | Confirm D-002 modular monolith | Pending founder | M-12 |
-| FD-05 | Confirm D-003 stack | Pending founder | M-12 |
-| FD-06 | Password policy | Pending founder | M-15 |
-| FD-07 | Location data retention | Pending founder/legal | Attendance privacy section |
-| FD-08 | Approved cancellation balance | Pending founder | SRS-LEAVE OQ-LEV-02 |
+| FD-01 | Temporary password delivery | Approved 2026-12-17 | D-017 |
+| FD-02 | Pending leave release | Approved 2026-12-17 | D-018 |
+| FD-03 | Tenant login resolution | Approved 2026-12-17 | D-019 |
+| FD-04 | Confirm D-002 modular monolith | Approved 2026-12-17 | D-020 |
+| FD-05 | Confirm D-003 stack | Approved 2026-12-17 | D-021 |
+| FD-06 | Password policy | Approved 2026-12-17 | D-022 |
+| FD-07 | Location data retention | Approved with conditions 2026-12-17 | D-023 |
+| FD-08 | Approved cancellation balance | Approved 2026-12-17 | D-024 |
 
-Not requiring a founder decision now (SA may propose defaults in the ADR): token TTLs, cookie/CSRF details, cross-tenant error semantics (current proposal 404), and tenant-field rejection (current proposal `400 TENANT_CONTEXT_FORBIDDEN`).
+FD-07: 90-day demo retention is configurable; production retention still requires legal/regulatory verification.
+
+SYS parameter defaults (token TTLs, cookie/CSRF details, cross-tenant error semantics `404`, tenant-field rejection `400 TENANT_CONTEXT_FORBIDDEN`) are tracked in [[ADR-004-sys-security-parameters]] and the architecture documents.
 
 ## 11. Related documents
 - [[DECISION-REGISTER]]

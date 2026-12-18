@@ -4,7 +4,7 @@ type: system-design
 status: proposed
 owner: BE
 created: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 tags: [hris, backend, nestjs, prisma, architecture]
 ---
 
@@ -168,7 +168,7 @@ Request fields: `email`, `password`, and optional `company_code`. There is no cl
 6. Otherwise create a session and issue a short-lived access token plus a rotating refresh token.
 7. Web refresh token is delivered in a secure, httpOnly cookie; Flutter receives it through the defined API contract and stores it in secure storage.
 
-Password policy (D-022): minimum 12 characters, passphrases supported, no mandatory composition rules, Argon2id hashing, authentication rate limiting, and no forced periodic expiration in the MVP. The only forced change is after an admin reset. Token lifetimes, cookie attributes, and rate-limit thresholds remain open ([[AUTHENTICATION-ARCHITECTURE]], [[SECURITY-DESIGN]]).
+Password policy (D-022): minimum 12 characters, passphrases supported, no mandatory composition rules, Argon2id hashing, authentication rate limiting, and no forced periodic expiration in the MVP. The only forced change is after an admin reset. Token lifetimes, cookie attributes, and rate-limit thresholds are set by the SYS parameter baseline in §8.8; the upstream [[AUTHENTICATION-ARCHITECTURE]] and [[SECURITY-DESIGN]] open items are reconciled there.
 
 **Refresh (rotation)**
 1. Validate the refresh token by hash against the session record.
@@ -185,7 +185,7 @@ Password policy (D-022): minimum 12 characters, passphrases supported, no mandat
 - Response is `204 No Content`: the temporary password is never echoed in the response and never written to logs, audit payloads, or error details. The administrator communicates it out-of-band; email delivery is deferred.
 - Next login only allows changing the password. Session revocation is effective immediately because the guard checks session validity on every request.
 
-Token lifetimes, cookie attributes, and rate-limit thresholds are **TODO** ([[SECURITY-DESIGN]], [[HRIS-MVP-demo]] Annex A.5).
+Token lifetimes, cookie attributes, CSRF defense, and rate-limit thresholds are specified in the SYS parameter baseline (§8.8); the pending [[SECURITY-DESIGN]] and [[AUTHENTICATION-ARCHITECTURE]] open items are listed in §12.5.
 
 ### 4.3 Principal and tenant context
 
@@ -286,6 +286,28 @@ The authenticated principal carries at minimum: user id, tenant id, employee id 
 
 Audit writes for security-relevant and business-critical actions (login security events, user/role changes, password reset, leave decision/cancellation, configuration changes) occur in the same transaction as the change where atomicity matters. Audit records are tenant-scoped and readable only with `audit_log:read`.
 
+### 5.5 Configuration services: identity vs policy
+
+`ORG` exposes work-location data through **two application services with separate authorization boundaries**, matching the distinct permissions `work_location:manage` and `attendance_config:manage` in [[PERMISSION-MATRIX#3. Permission catalog]]. `SYS` owns tenant-level settings.
+
+| Endpoint | Service | Fields it may change | Route permission | Service-level check |
+|---|---|---|---|---|
+| `PATCH /work-locations/{id}` | `WorkLocationService.updateIdentity` | `name`, `latitude`, `longitude`, `timezone`, `is_active` | `work_location:manage` | Tenant-scoped id lookup; only the identity columns are written. |
+| `PATCH /work-locations/{id}/attendance-policy` | `AttendancePolicyService.updatePolicy` | `gps_radius_m`, `gps_accuracy_threshold_m`, `late_grace_minutes`, `work_start_time`, `work_end_time`, `working_days` | `attendance_config:manage` | Same tenant-scoped id lookup; validates policy ranges; never writes identity columns. |
+| `GET /company-settings` | `CompanySettingsService.get` | none (read) | `company_settings:manage` | Tenant from context; returns tenant defaults only. |
+| `PATCH /company-settings` | `CompanySettingsService.update` | Tenant defaults: default schedule, default radius/accuracy/grace, location-retention configuration | `company_settings:manage` | Company Admin scope per [[PERMISSION-MATRIX#4. Matrix]]; validated and audited. |
+
+Rules:
+
+- Both services resolve the tenant from the principal context (§4.3, §8.1) and never accept a tenant argument from the controller or DTO.
+- A work-location id belonging to another tenant resolves to `404 NOT_FOUND`, not `403` (§6.3, [[PERMISSION-MATRIX]] NT-04).
+- DTO whitelisting rejects policy fields on the identity endpoint and identity fields on the policy endpoint (`422 VALIDATION_FAILED`), so a permission for one group cannot be used to change the other.
+- Policy validation: `gps_radius_m > 0`, `gps_accuracy_threshold_m > 0`, `late_grace_minutes >= 0`; the accuracy gate never extends the radius (D-006, §5.2).
+- Configuration changes are audited (§8.7) and take effect on the next attendance evaluation. Caching/invalidation strategy is **TODO**; until it is defined, attendance reads configuration from the database per request.
+- Changing configuration is not retroactive: stored `attendance_events` and derived `attendance_days` are unchanged.
+
+[[ADR-004-sys-security-parameters]] and [[API-CONTRACT#4. Endpoint index]] record this split: `PATCH /work-locations/{id}` is guarded by `work_location:manage`, `PATCH /work-locations/{id}/attendance-policy` by `attendance_config:manage`, and reads accept `work_location:manage`, `attendance_config:manage`, or `employee:manage`. `is_active` is an identity field under `work_location:manage` ([[PERMISSION-MATRIX#3. Permission catalog]]), and its request schema is published in [[API-CONTRACT#4. Endpoint index]]. `POST /work-locations` is owned by `work_location:manage`, with policy fields initialized from tenant defaults.
+
 ## 6. API interactions
 
 ### 6.1 Contract ownership
@@ -378,11 +400,128 @@ At minimum ([[PERMISSION-MATRIX#8. Verification]]): cross-tenant read/write retu
 
 ### 8.7 Audit logging
 
-**Recorded:** actor user id, tenant id, action, resource type/id, outcome, timestamp, request/trace id, and redacted change summary. Security events include login failures, refresh reuse, password reset, role/permission changes, deactivation, and leave decisions/cancellations.
+**Recorded:** actor user id (nullable), actor type, tenant id, action, resource type/id, outcome, timestamp, request id, and redacted change summary. Security events include login failures, refresh reuse, password reset, role/permission changes, deactivation, and leave decisions/cancellations.
 
 **Never logged:** passwords or temporary passwords, access/refresh tokens or their hashes, precise GPS coordinates, full personal data payloads, and leave reasons or other sensitive free text beyond what an audit requirement needs. Attendance coordinates are business data stored in `attendance_events` under access control, not application logs.
 
-**Location retention and purge (D-023).** Precise location data (coordinates, accuracy, computed distance) is retained for a configurable window (demo: 90 days) and then purged by a backend purge job, while non-location attendance facts (employee, date, in/out times, lateness) are kept as business records. The backend owns: honoring the configured retention value, running the purge, and keeping precise location separable from attendance facts so it can be purged without destroying the business record. Production retention requires legal/regulatory verification; 90 days is not claimed as universally compliant. The exact purge job schedule and audit-log retention remain **TODO** ([[SECURITY-DESIGN]], OQ-ATT-01).
+**Location retention and purge (D-023).** Precise location data (coordinates, accuracy, computed distance) is retained for a configurable window (demo: 90 days) and then purged by a backend purge job, while non-location attendance facts (employee, date, in/out times, lateness) are kept as business records. The backend owns: honoring the configured retention value, running the purge, and keeping precise location separable from attendance facts so it can be purged without destroying the business record. Production retention requires legal/regulatory verification; 90 days is not claimed as universally compliant. The exact purge job schedule remains **TODO** ([[SECURITY-DESIGN]], OQ-ATT-01). Audit-log retention is specified in §8.10.
+
+### 8.8 Authentication parameter baseline (SYS)
+
+This is the backend's configured baseline for authentication. It enforces D-008, D-017, D-019 and D-022 without changing them, and mirrors the technical defaults recorded in [[ADR-004-sys-security-parameters]] (AUTH-P-01…12). These are configurable defaults, not founder approvals. Secrets and keys come from configuration/secret storage, never from source code.
+
+| Parameter | Baseline | Backend enforcement |
+|---|---|---|
+| Access token lifetime | 15 minutes | Signed JWT with `exp`; the guard rejects an expired token with `401 AUTH_TOKEN_EXPIRED`. |
+| Refresh token lifetime | 7 days, sliding | Each successful refresh extends the successor token's expiry; the raw token is stored only as a hash. |
+| Absolute session lifetime | 30 days | Hard cap measured from initial authentication; no refresh may extend past it, after which the family is revoked and re-login is required. |
+| Rotation, hashing, reuse detection | Rotate on every refresh; SHA-256 hash at rest; constant-time compare; detect reuse | Rotate the row (`replaced_by_session_id`) and insert a successor in the same family; presenting a rotated token outside the grace window revokes the whole family and session and raises `token.reuse_detected`. |
+| Concurrent-refresh grace | 30 seconds, client single-flight | A rotated token re-presented within 30 s of its rotation returns the already-issued successor result instead of triggering reuse revocation; after 30 s it is treated as reuse. The grace is bounded by the stored rotation timestamp and is never extended by retries. |
+| Access-token signing | HS256, 256-bit secret, `kid` header, active + previous key, 90-day rotation | The active key signs; the previous key only verifies during rotation overlap. Unknown `kid`, `alg: none`, or a non-HS256 algorithm is rejected. Secrets come from environment/secret manager. |
+| Password hashing | Argon2id, `m=19456` KiB, `t=2`, `p=1`, salt 16 B, hash 32 B | Used for passwords and temporary passwords; verification uses the stored parameters and is tuned upward after benchmarking, never below the baseline. A dummy verification runs when the account is not found to equalize timing. |
+| Refresh cookie (web) | `HttpOnly; Secure; SameSite=Lax; Path=/auth;` no `Domain`; `Max-Age` = refresh TTL | `Secure` may be relaxed only for localhost development. Set and cleared only by the server; the refresh token never appears in a JSON response body on web. Access token is `Authorization: Bearer`, not a cookie. |
+| CSRF defense | Origin/Referer validation **and** double-submit token | Applied to cookie-authenticated refresh/logout requests; a missing or mismatched origin or double-submit value is rejected. Bearer-authenticated API calls are not cookie-authenticated and need no CSRF token. |
+| Login rate limit | 5 failed attempts / 15 min per account | Exceeding it returns `429 AUTH_RATE_LIMITED`. A 15-minute temporary lockout applies after 10 failed attempts in the window; there is no permanent lock. |
+| Login rate limit | 20 attempts / 15 min per IP | Same `429` response; evaluated independently of the account limit. |
+| Inactive account | `403 AUTH_ACCOUNT_DISABLED` only after valid credentials | Credentials are verified first. An invalid password with an inactive account returns the same generic `401 AUTH_INVALID_CREDENTIALS` as any other failure; only a valid credential reveals the disabled state. |
+
+Additional invariants:
+
+- Lockout and rate-limit responses must not disclose whether the account exists; the counter is keyed by normalized email/account and by source IP.
+- Admin password reset, password change, deactivation, and reuse detection revoke the affected session(s); the per-request session check makes revocation effective on the next request.
+- A session whose token `tid`/`sub` does not match the stored session/user is revoked and rejected.
+
+### 8.9 Tenant context lifecycle, transactions, and raw SQL
+
+This consolidates the enforcement of D-009 (§8.1–§8.5; [[TENANT-ISOLATION-ARCHITECTURE]]).
+
+**Context lifecycle.**
+
+1. The authentication guard validates the access token, loads the session and user, checks the session is not revoked and the user/tenant active, and only then creates the immutable context `{ tenantId, userId, employeeId, sessionId, permissionsVersion }`.
+2. The context is stored in `AsyncLocalStorage` for the request scope with `als.run(...)`; it is never mutated afterwards and is discarded when the request completes.
+3. Controllers and DTOs cannot set or override it. A `tenant_id` in body, query, or header is rejected with `400 TENANT_CONTEXT_FORBIDDEN` (§8.4).
+4. Background jobs, seeds, and reset scripts create an explicit context from trusted input; there is no ambient "system" context that can query every tenant and no single-tenant bypass flag.
+
+**Prisma extension boundaries.**
+
+- The extension wraps the only application `PrismaClient`; a second, unextended client is a lint/architecture-test failure.
+- The registry of tenant-owned models is explicit and a schema test asserts it matches every tenant-owned model. Exemptions are limited to the auth lookup path (tenant discovery and session reads before context exists) and global reference data, and are tested.
+- Reads are filtered, creates inject `tenantId`, and updates/deletes verify it. `findUnique` uses composite unique inputs that include `tenantId`; a post-fetch check is not accepted as isolation.
+- Nested writes/`connect`/`upsert` are not fully rewritable by the extension: composite foreign keys plus service-level ownership checks cover them (§8.2).
+
+**Raw SQL restrictions.**
+
+- Prefer the Prisma query API. `$queryRaw`/`$executeRaw` require written justification and review, and every statement includes an explicit `tenant_id = $tenant` predicate bound from server context, never from client input.
+- Raw SQL that cannot be tenant-filtered is forbidden. A lint/search check flags raw SQL for review. Row locks (`SELECT ... FOR UPDATE`) are raw SQL and follow the same rule.
+
+**Transaction handling.**
+
+- Interactive transactions use the extended client so the extension applies inside `$transaction`.
+- The ambient tenant context flows into the transaction; it is never re-read from client input.
+- Lock ordering is fixed (leave request, then balance row) and transactions do not span external calls. The default isolation level is used unless a documented reason requires otherwise.
+- On failure the whole transaction rolls back; no partial event, request, status, or balance change survives.
+
+**Two-tenant negative tests.** The mandatory set is NT-TEN-01…14 in [[TENANT-ISOLATION-ARCHITECTURE#8.5 Negative test strategy (two tenants)]] plus NT-01…13 in [[PERMISSION-MATRIX#8. Verification]], run against two tenants (A and B) on real PostgreSQL.
+
+### 8.10 Audit event contract, append-only enforcement, and retention
+
+**Event fields** (aligned with `audit_logs` in [[DATABASE-DESIGN#4.4 audit_logs]] and [[ADR-004-sys-security-parameters]] AUD-P-01): `tenant_id`, `actor_user_id` (nullable), `actor_type` (`USER` | `SYSTEM`), `action` (stable verb such as `auth.login.failed`, `leave.request.approved`, `system.attendance.purge`), `entity_type`, `entity_id`, `before`/`after` (redacted), `metadata` (outcome, reason code, correlation), `request_id`, `ip_hash`, `user_agent`, `created_at`.
+
+**Principal attribution (final).** The actor is taken only from the verified principal, never from a request body or header. User actions set `actor_type = USER` and `actor_user_id` to the principal's user id. System actions (purge jobs, migrations) set `actor_type = SYSTEM`, leave `actor_user_id` null, and use a descriptive action name such as `system.attendance.purge`; they never write a synthetic UUID as the actor. There is no impersonation in the MVP; a delegated action records both the actor and the target in `metadata`. Tenant comes from the context.
+
+**Append-only.** The application role has `INSERT` and `SELECT` on `audit_logs` only, with no `UPDATE`/`DELETE` grant; a test asserts that update and delete attempts fail. Audit rows are written in the same transaction as the business change where atomicity matters, and are readable only with `audit_log:read`.
+
+**Retention.** Audit retention is **365 days by default, configurable**, pending legal/regulatory verification and founder approval of the value ([[ADR-004-sys-security-parameters]] AUD-P-04). The purge job deletes only rows older than the configured window, is idempotent, records counts (not row contents), and must not touch attendance or leave records. The configured value is a deployment setting, not hardcoded.
+
+**Redaction.** Never recorded: plaintext or hashed passwords/temporary passwords, access or refresh tokens or their hashes, signing keys, precise GPS coordinates, or full personal-data payloads. `before`/`after` are populated from an explicit per-action whitelist, and sensitive free text (for example a leave reason) is omitted or summarized unless an audit requirement needs it.
+
+### 8.11 SYS acceptance criteria
+
+Each criterion is testable at the API/integration layer with real PostgreSQL unless stated otherwise.
+
+**Authentication.**
+
+| ID | Given | When | Then |
+|---|---|---|---|
+| AC-SYS-AUTH-01 | A valid session | 15 minutes pass without refresh | The access token is rejected with `401 AUTH_TOKEN_EXPIRED`; one refresh restores access. |
+| AC-SYS-AUTH-02 | A valid refresh token | A refresh succeeds | The old token is rotated, a new one is issued, and only hashes are stored. |
+| AC-SYS-AUTH-03 | A rotated refresh token | It is re-presented within 30 seconds | The successor result is returned; the family is not revoked. |
+| AC-SYS-AUTH-04 | A rotated refresh token | It is re-presented after 30 seconds | The family and session are revoked, `token.reuse_detected` is audited, and `401 AUTH_TOKEN_REUSED` is returned. |
+| AC-SYS-AUTH-05 | A session authenticated 30 days ago | Refresh is attempted | Refresh is refused and re-login is required regardless of the sliding window. |
+| AC-SYS-AUTH-06 | The signing key is rotated | A token signed with the previous `kid` is presented during overlap | It verifies; after overlap it is rejected; an unknown `kid` is always rejected. |
+| AC-SYS-AUTH-07 | An inactive account | Login with a **wrong** password is attempted | `401 AUTH_INVALID_CREDENTIALS` (no disabled-state disclosure). |
+| AC-SYS-AUTH-08 | An inactive account | Login with the **correct** password is attempted | `403 AUTH_ACCOUNT_DISABLED`. |
+| AC-SYS-AUTH-09 | One account | A 6th failed login occurs within 15 minutes | It returns `429 AUTH_RATE_LIMITED`. |
+| AC-SYS-AUTH-10 | One account | 10 failed logins occur within 15 minutes | The account is locked for 15 minutes; after expiry login works again; there is no permanent lock. |
+| AC-SYS-AUTH-11 | One source IP across accounts | 21 attempts occur within 15 minutes | `429 AUTH_RATE_LIMITED` for the IP limit. |
+| AC-SYS-AUTH-12 | A web client with the refresh cookie | Refresh is called without the double-submit token or with a foreign Origin | The request is rejected; the cookie is not honored. |
+| AC-SYS-AUTH-13 | A stored password hash | It is inspected | It is Argon2id with `m=19456`, `t=2`, `p=1`; no plaintext is stored or logged. |
+
+**Tenant isolation.**
+
+| ID | Given | When | Then |
+|---|---|---|---|
+| AC-SYS-TEN-01 | Tenant A principal | It reads/updates a tenant B record by id | `404`/zero rows; no B data is returned or changed. |
+| AC-SYS-TEN-02 | Tenant A context | A create carries `tenant_id = B` in body or header | `400 TENANT_CONTEXT_FORBIDDEN`; nothing is written to B. |
+| AC-SYS-TEN-03 | Tenant A context | A nested `connect` targets a B record | Rejected by the extension/FK; no cross-tenant row. |
+| AC-SYS-TEN-04 | No tenant context | A repository query runs | It fails closed; no unscoped query executes. |
+| AC-SYS-TEN-05 | Tenant A context | `findUnique` is called without a tenant-composite key | The call is rejected by design/lint; isolation never relies on a post-fetch check. |
+| AC-SYS-TEN-06 | Tenant A context | Raw SQL omits the tenant predicate | Review/lint flags it; the statement is not merged. |
+| AC-SYS-TEN-07 | Two concurrent requests for A and B | They run through `AsyncLocalStorage` | Each sees only its own tenant; no context leaks across async boundaries. |
+| AC-SYS-TEN-08 | Tenant A context | An aggregate/count/dashboard query runs | Totals include A only. |
+| AC-SYS-TEN-09 | Access token claims `tid = A` | The stored session/user tenant is B | The session is revoked and the request rejected. |
+
+**Audit.**
+
+| ID | Given | When | Then |
+|---|---|---|---|
+| AC-SYS-AUD-01 | A security-relevant action | It succeeds or fails | An audit row records actor/actor_type, tenant, action, entity, outcome, request id, and timestamp. |
+| AC-SYS-AUD-07 | A system job (for example the purge job) | It writes an audit row | `actor_type = SYSTEM`, `actor_user_id` is null, and the action is descriptive; no synthetic UUID is used. |
+| AC-SYS-AUD-02 | A business transaction | It rolls back | No audit row is left behind (same-transaction write). |
+| AC-SYS-AUD-03 | The application role | It attempts `UPDATE` or `DELETE` on `audit_logs` | The attempt fails due to missing grants. |
+| AC-SYS-AUD-04 | A login failure, password reset, or token reuse | It is audited | No password, token, token hash, or precise coordinate appears in the audit payload or application logs. |
+| AC-SYS-AUD-05 | Rows older and newer than the configured retention | The purge job runs | Only expired rows are deleted; counts are audited; attendance/leave data is untouched; a second run is a no-op. |
+| AC-SYS-AUD-06 | A request body claiming a different actor | It is audited | The recorded actor is the verified principal, not the claimed value. |
 
 ## 9. Observability
 
@@ -447,7 +586,7 @@ Aligned with [[TEST-STRATEGY]]:
 
 - Final [[API-CONTRACT]]: endpoint paths, DTO fields, error codes/envelope, pagination.
 - Final [[DATABASE-DESIGN]]: schema, tenant constraints, indexes, summary strategy (ledger is now fixed as `leave_balance_transactions`).
-- Token lifetimes, cookie/CSRF details, and rate-limit thresholds ([[SECURITY-DESIGN]]); the password policy itself is decided by D-022.
+- Token lifetimes, cookie/CSRF details, and rate-limit thresholds are baselined in §8.8; only upstream reconciliation in [[AUTHENTICATION-ARCHITECTURE]]/[[SECURITY-DESIGN]]/ADR-004 remains (§12.5). The password policy is decided by D-022.
 - Attendance open questions that change behavior: radius boundary (OQ-ATT-03), repeated events and clock-out without clock-in (OQ-ATT-04), timezone edge cases (OQ-ATT-05).
 - Leave open questions that change behavior: negative balance (OQ-LEV-05), holidays definition (OQ-LEV-08), revalidation semantics (OQ-LEV-07). Approved-cancellation balance (OQ-LEV-02) is now decided by D-024; location retention (OQ-ATT-01) by D-023.
 
@@ -478,15 +617,26 @@ Tracked in [[SRS-ATTENDANCE#15. Open questions]], [[SRS-LEAVE#15. Open questions
 
 ### 12.5 Contract validation against DATABASE-DESIGN and API-CONTRACT
 
-The backend contract was checked against [[DATABASE-DESIGN]] and [[API-CONTRACT]]. Confirmed consistent: available = `entitlement_days − used_days − pending_days`; `leave_balance_transactions` as the append-only ledger with `(tenant_id, idempotency_key)` uniqueness; row-locked approval with request-then-balance lock order; RFC 9457 error envelope with the `code` extension and `TENANT_CONTEXT_FORBIDDEN`/`404` tenant semantics.
+The backend contract was checked again on 2026-12-18 against [[DATABASE-DESIGN]], [[API-CONTRACT]], `openapi.yaml`, [[AUTHENTICATION-ARCHITECTURE]], [[SRS-LEAVE]], [[PERMISSION-MATRIX]], and [[ADR-004-sys-security-parameters]]. Confirmed consistent: available = `entitlement_days − used_days − pending_days`; `leave_balance_transactions` as the append-only ledger with `(tenant_id, idempotency_key)` uniqueness; row-locked approval with request-then-balance lock order; RFC 9457 error envelope with the `code` extension and `TENANT_CONTEXT_FORBIDDEN`/`404` tenant semantics.
 
-Remaining mismatches, listed as open items rather than silently assumed:
+**Former mismatches — verified resolved:**
 
-- **Login DTO:** [[API-CONTRACT]] `LoginRequest` currently lists `email` + `password` only; D-019 adds optional `company_code`. The contract must be updated by the contract owner (SA).
-- **Password-reset endpoint:** [[API-CONTRACT]] uses `POST /users/{userId}/password-reset`, while [[AUTHENTICATION-ARCHITECTURE#4.6 Admin-assisted password reset (D-014)]] still shows `POST /users/{id}/reset-password` returning `202` and a server-generated password. D-017 requires an admin-supplied password and `204`; the authentication document needs the same correction (SA-owned).
-- **Approved-cancellation reversal:** [[DATABASE-DESIGN#8.4 Leave approval transaction and row locking]] still marks `used_days` restoration on approved cancellation as open (OQ-LEV-02); D-024 now decides it (return only unused days, exactly once, with ledger/audit). The database section should be updated (SA-owned).
-- **Overlap status set:** neither [[DATABASE-DESIGN]] nor [[SRS-LEAVE]] states explicitly that only `PENDING`/`APPROVED` requests block overlap; this document applies D-018 but the rule should be written into the data and business documents (SA/BA-owned).
-- **Rejection wording:** [[SRS-LEAVE]] A1 ("saldo tidak berubah") and A2 predate D-018's explicit pending-release wording; they should be aligned by BA to avoid ambiguity ("used unchanged, pending released").
+| Former item | Current evidence | Status |
+|---|---|---|
+| Login DTO lacked `company_code` | [[API-CONTRACT#2. Authentication and authorization]] and `LoginRequest` include optional `company_code`; `openapi.yaml` `LoginRequest` has it; [[AUTHENTICATION-ARCHITECTURE#4.3 Login]] documents server-side resolution. | RESOLVED |
+| Password-reset path/status conflicted (`/reset-password`, `202`, server-generated) | [[API-CONTRACT#4. Endpoint index]] and [[AUTHENTICATION-ARCHITECTURE]] §4.6/§7 use `POST /users/{userId}/password-reset`, admin-supplied password, `204`; `openapi.yaml` declares the path. | RESOLVED |
+| [[DATABASE-DESIGN#8.4 Leave balance transaction and row locking]] left approved-cancellation restoration open | §8.4 now implements D-024: `used_days -= returned`, `cancel-approved:{request_id}` ledger key, audit; OQ-LEV-02 marked resolved. | RESOLVED |
+| Overlap status set not stated | [[DATABASE-DESIGN#8.3 Leave overlap prevention]] excludes only `PENDING`/`APPROVED`; [[SRS-LEAVE#9.3 Semantik saldo (D-018, D-024)]] states `PENDING`/`APPROVED` reserve and `REJECTED`/`CANCELLED` do not. | RESOLVED |
+| [[SRS-LEAVE]] A1/A2 rejection wording predated D-018 | A1/A2 now say the pending reservation is released exactly once and `used_days` is unchanged, with an idempotent ledger entry. | RESOLVED |
+| Auth cookie/CSRF/token parameters listed as open | [[AUTHENTICATION-ARCHITECTURE#8.1 Web cookie and CSRF]] now specifies `SameSite=Lax`, `Path=/auth`, and Origin/Referer + double-submit; [[SECURITY-DESIGN]] §6/§11 cite [[ADR-004-sys-security-parameters]] AUTH-P-01…12. | RESOLVED |
+| Work-location endpoint/permission split absent from the contract | [[API-CONTRACT#4. Endpoint index]] splits identity (`work_location:manage`) from policy (`attendance_config:manage`) with reads accepting either; `openapi.yaml` declares `/work-locations/{id}/attendance-policy`; [[PERMISSION-MATRIX#3. Permission catalog]] agrees. | RESOLVED |
+| Audit field naming and retention | [[DATABASE-DESIGN#4.4 audit_logs]] now uses `metadata`, `request_id`, and `ip_hash`; 365-day configurable retention is documented in DATABASE §9 and [[SECURITY-DESIGN]], with legal verification and founder approval ([[ADR-004-sys-security-parameters]] AUD-P-04) still pending. | RESOLVED |
+
+**Residual open items (not resolved by this document):**
+
+- **`actor_type` column.** RESOLVED: [[DATABASE-DESIGN#4.4 audit_logs]] now has `actor_type` (`USER` | `SYSTEM`) with nullable `actor_user_id`, matching §8.10 and AUD-P-02.
+- **`POST /work-locations` ownership.** RESOLVED: `work_location:manage` in [[API-CONTRACT#4. Endpoint index]] and [[PERMISSION-MATRIX]]; `employee:manage` applies only to read-only reference reads.
+- **`is_active` request schema.** RESOLVED: published under `work_location:manage` in `WorkLocationUpdateInput` ([[API-CONTRACT#4. Endpoint index]], `openapi.yaml`).
 
 These items are outside this document's ownership and are recorded here for the orchestrator to route.
 
@@ -497,6 +647,7 @@ These items are outside this document's ownership and are recorded here for the 
 - [[DATABASE-DESIGN]]
 - [[API-CONTRACT]]
 - [[SECURITY-DESIGN]]
+- [[ADR-004-sys-security-parameters]]
 - [[PERMISSION-MATRIX]]
 - [[SRS-ATTENDANCE]]
 - [[SRS-LEAVE]]
@@ -511,3 +662,5 @@ These items are outside this document's ownership and are recorded here for the 
 |---|---|---|
 | 2026-12-17 | Created backend architecture design from approved decisions D-005/D-006/D-007/D-008/D-009/D-011/D-014/D-015, mapping them to NestJS modules, tenant isolation, authentication/authorization, attendance/leave domains, and testing. Contract-dependent details marked TODO. | BE |
 | 2026-12-17 | Reconciled decisions D-017–D-024 and review findings: pending-release semantics and overlap statuses (H-02/M-05), `leave_balance_transactions` ledger (M-06), password-reset 204 with admin-supplied temporary password (FD-01/H-01), company-code login and no-disclosure (FD-03/M-01), canonical error registry (M-03), work-location field ownership (M-07), location retention/purge (FD-07), approved-cancellation ledger/audit (FD-08), and a contract-validation open-item list (§12.5). Status remains proposed. | BE |
+| 2026-12-18 | Added the SYS parameter baseline (§8.8 auth, §8.9 tenant lifecycle/transactions/raw SQL, §8.10 audit contract/append-only/365-day retention/redaction) with testable acceptance criteria (§8.11); documented the work-location identity vs attendance-policy services and company-settings service (§5.5); re-verified §12.5, marking all five former mismatches RESOLVED and listing the remaining upstream contract items. Aligned the auth/audit baseline with [[ADR-004-sys-security-parameters]]. Status remains proposed. | BE |
+| 2026-12-18 | Final review fixes: audit actor model with nullable `actor_user_id` + `actor_type` (`USER`/`SYSTEM`, no synthetic UUID for jobs); audit fields renamed to `request_id`, `ip_hash`, `metadata`; stale contract claims corrected (work-location identity/policy split, `SameSite=Lax` + CSRF); `is_active` kept under `work_location:manage`. §12.5 re-verified. Status remains proposed. | BE |
