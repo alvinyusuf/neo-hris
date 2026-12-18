@@ -33,7 +33,7 @@ tags: [project-context, memory]
 - Documentation language: Bahasa Indonesia for product/business, English for engineering.
 - Flutter ESS is owned by `mobile-engineer`; Next.js web by `fe`.
 - Decision IDs and details: [[DECISION-REGISTER]].
-- SYS security defaults live in [[ADR-004-sys-security-parameters]]; "adopted default" is not founder approval.
+- SYS security defaults live in [[ADR-004-sys-security-parameters]]; D-032 approved them as the MVP baseline, still configurable and not a legal guarantee.
 - First vertical slice: SYS + EMP identity on web (D-027); development still requires founder authorization.
 
 ## Working principles

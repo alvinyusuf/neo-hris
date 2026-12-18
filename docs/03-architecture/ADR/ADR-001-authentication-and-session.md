@@ -12,7 +12,7 @@ tags: [hris, architecture, adr, authentication, security]
 
 ## Status
 
-**Accepted.** Founder-approved as D-008 and D-014 in [[DECISION-REGISTER]] (2026-12-17), refined by D-017 (admin-supplied temporary password), D-019 (login tenant resolution), and D-022 (password policy). Implementation parameters are recorded as configurable defaults in [[ADR-004-sys-security-parameters]]; they are not founder approvals.
+**Accepted.** Founder-approved as D-008 and D-014 in [[DECISION-REGISTER]] (2026-12-17), refined by D-017 (admin-supplied temporary password), D-019 (login tenant resolution), and D-022 (password policy). Implementation parameters in [[ADR-004-sys-security-parameters]] are the founder-approved **MVP implementation baseline** (D-032); they remain configurable and are not a legal guarantee. An Argon2id benchmark before production and a production security review remain required.
 
 ## Context
 

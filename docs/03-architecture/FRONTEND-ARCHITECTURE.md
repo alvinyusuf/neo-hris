@@ -69,6 +69,11 @@ MVP roles are Company Admin, HR Admin, Manager, Employee (D-005). Super Admin is
 | D-022 | Password-policy UX: minimum 12 characters, passphrases encouraged, no composition hints, no expiry messaging. |
 | D-018, D-024 | Leave balances are server-authoritative: pending reservations and cancellation adjustments are rendered from API results, never recomputed in the browser. |
 | D-023 | Do not display precise coordinates or raw location data; show only derived attendance facts the API returns. |
+| D-029 | HR Admin with `user:provision` may provision an Employee login account for an existing employee, Employee role only; Company Admin keeps full user management. The provisioning UI is permission-gated, tenant-scoped, and its action is audited. |
+| D-030 | Status/rehire UI stays at basic profile management. Complex transitions and rehire rules are deferred: unavailable options are hidden or shown disabled, never invented. |
+| D-031 | Manager employee access is detail-only for direct reports; no Manager employee list. |
+| D-032 | ADR-004 defaults are the approved baseline; no UI behavior change beyond the existing session handling (§4.3). |
+| D-033 | Raw IP addresses are never displayed; there is no IP field or screen in the web UI. |
 
 ### 2.3 Constraints from security and contracts
 
@@ -275,8 +280,8 @@ Status change is a confirmation dialog launched from detail/edit. There is **no 
 | Principal | Permission | Web behavior |
 |---|---|---|
 | Company Admin | `employee:manage` | Karyawan nav item; list, detail, create, edit, status change. |
-| HR Admin | `employee:manage` | Same as Company Admin for EMP. User-account administration (reset password) stays behind `user:manage` and is Company Admin only in the MVP matrix. |
-| Manager | `employee:read:team` | Read-only direct reports, detail-only in the current MVP-safe behavior. The Manager employee list is not approved (OQ-EMP-12 / OQ-FE-14); do not render the Karyawan list for Manager until list access is confirmed. No create/edit/status controls. |
+| HR Admin | `employee:manage`; `user:provision` | Same as Company Admin for EMP. May provision an **Employee** login account for an existing employee (D-029, §6.1.11); cannot assign any other role. General user administration and password reset stay behind `user:manage` (Company Admin). |
+| Manager | `employee:read:team` | Read-only direct reports, **detail-only** (D-031). The Manager employee list is not implemented; no Karyawan list, no create/edit/status controls. |
 | Employee | `employee:read:own` | No web Karyawan surface; own profile is ESS/mobile. |
 
 Gating is centralized in `lib/permissions` and is usability only; the backend enforces every request (D-005, D-009).
@@ -306,21 +311,21 @@ A new employee defaults to `ACTIVE` when `status` is omitted; the create form of
 - **Cursor handling:** `cursor` is opaque and the response is `{data, pagination: {next_cursor, has_more}}`. Keep a cursor stack (push on "next", pop on "back"), never parse or synthesize a cursor, and reset the stack whenever a filter or search changes. No offset or page-number math.
 - **Filters:** status select limited to `EmployeeStatus` values; department select loaded from `GET /departments` (requires `employee:manage`). Filter changes are debounced and refetch from the first page.
 - **Table columns:** `employee_no`, `full_name`, department, position, `status`, `join_date`. No birth date, address, or other personal data in the list. Rows link to detail.
-- **Manager scope:** `employee:read:team` is detail-only in the current MVP-safe behavior; the Manager employee list is not approved (OQ-EMP-12) and is not rendered for Manager until list access is confirmed. The backend scopes any authorized rows to direct reports.
+- **Manager scope:** `employee:read:team` is **detail-only** (D-031). No Manager employee list is rendered; direct-report detail is reached only through authorized links. The backend scopes any authorized read to direct reports.
 
 #### 6.1.5 Detail page
 
 - `GET /employees/{id}` renders the field groups above (identity, employment, contact, personal) plus a status badge.
 - Access: `employee:manage` (tenant-wide), `employee:read:team` (Manager, direct report only), or `employee:read:own` (ESS/mobile). The web shows the Manager read view; the Employee self view is not a web surface.
 - `404` (including cross-tenant identifiers) renders the generic not-found state; the UI never differentiates "does not exist" from "belongs to another tenant" (D-009).
-- Actions: **Edit** and **Change status**, both gated by `employee:manage`. No delete action.
+- Actions: **Edit** and **Change status**, both gated by `employee:manage`; **Provision Employee account** when permitted (D-029, §6.1.11). No delete action.
 - A failed or forbidden detail request does not leak partial data.
 
 #### 6.1.6 Create, edit, and status change
 
 - **Create:** `POST /employees` with `EmployeeCreateInput`. Required markers mirror the schema (`employee_no`, `full_name`, `join_date`); `status` is optional and defaults to `ACTIVE`, limited to `ACTIVE`/`PROBATION`/`CONTRACT`. `user_id` is not accepted. On `201`, navigate to the new detail and invalidate the list.
 - **Edit:** `PATCH /employees/{id}` with `EmployeeUpdateInput` (at least one property), sending only changed fields. `employee_no` and `join_date` are not updatable and are shown read-only.
-- **Status change:** a confirmation dialog that names the target status (five-value enum) and states that `RESIGNED`/`INACTIVE` deactivate the record rather than delete it. It submits `PATCH /employees/{id}` with `{status}`. A disallowed transition returns `409 EMP_INVALID_STATUS_TRANSITION`, shown on the dialog without changing the record. No reason field is added unless SA publishes one (TODO).
+- **Status change (basic profile management only, D-030):** a confirmation dialog that names the target status and states that `RESIGNED`/`INACTIVE` deactivate the record rather than delete it. It submits `PATCH /employees/{id}` with `{status}`. Complex transition and rehire rules are deferred: options the API does not accept are hidden or shown disabled as "not available yet", and no rehire/transition wizard is invented. A disallowed transition returns `409 EMP_INVALID_STATUS_TRANSITION`, shown on the dialog without changing the record. No reason field is added unless SA publishes one (TODO).
 - **Update strategy is pessimistic:** the mutation is disabled while pending and the detail/list are refetched after success. Optimistic row merging is not used because optimistic concurrency (ETag/`updated_at` precondition) is undecided ([[API-CONTRACT]] §13); last-write-wins is not assumed safe.
 - On any failure the form keeps user input and stays open.
 
@@ -363,12 +368,23 @@ Accessibility: labeled form controls, field-level error associations (`aria-desc
 
 | Item | Status |
 |---|---|
-| Status transition matrix (for example reactivation from `RESIGNED`) | Open BA rule (EMP-OQ-01). The UI renders server results only, offers no client-side transition logic, and surfaces `409 EMP_INVALID_STATUS_TRANSITION`. |
+| Status transition matrix (for example reactivation from `RESIGNED`) | Deferred by D-030 beyond basic profile management. The UI renders server results only, hides or disables unavailable options, offers no client-side transition logic, and surfaces `409 EMP_INVALID_STATUS_TRANSITION`. |
 | Optimistic concurrency / ETag | TODO ([[API-CONTRACT]] §13); the UI stays pessimistic until decided (OQ-FE-13). |
-| Manager list vs detail-only scope | Not approved (OQ-EMP-12 / OQ-FE-14): `employee:read:team` exists, but the Manager employee list is unconfirmed. Current MVP-safe behavior is detail-only. |
+| Manager employee list | Decided out (D-031): detail-only for direct reports; revisit only if business requirements are approved later. |
 | Status display labels and i18n | TODO (OQ-FE-05): enum values are canonical, localized labels are not defined. |
 | Manager option source for `manager_id` | TODO: the employee-picker endpoint/source is not confirmed; do not free-type a UUID. |
-| Whether `POST /employees` can create an account, not just link `user_id` | Account administration stays under `user:manage`; the EMP form treats `user_id` as derived/read-only. |
+| Whether `POST /employees` can create an account, not just link `user_id` | Account administration stays under `user:manage` and the D-029 provisioning flow; the EMP form treats `user_id` as derived/read-only. |
+
+#### 6.1.11 Provision Employee account (D-029)
+
+- **Entry point:** the Account section of the employee detail page. Show the action only when the principal holds `user:provision` **and** the employee has no linked account (derived `user_id` is null). If `user_id` is present, show the linked account read-only and no provision action; a second link is rejected with `409`.
+- **Permission:** `user:provision` allows provisioning only, never general user management. The role selector is **fixed to Employee**, rendered read-only/disabled; no Company Admin, HR Admin, or Manager option is ever shown. Company Admin retains full user/role management through `user:manage`, outside this flow. HR Admin does not receive unrestricted `user:manage`.
+- **Tenant:** the employee is addressed by the route id; no tenant field is sent (D-009).
+- **API:** `POST /employees/{id}/account` guarded by `user:provision`; request `{email, temporary_password}`; the server fixes the role to Employee and returns `201` with the Employee account. No plaintext password is returned.
+- **Form:** employee context is read-only; role is shown read-only as Employee. Fields are `email` and `temporary_password` (type `password`, admin-supplied, never prefilled, never generated by the client, cleared from state on success). A minimum-12-character hint is usability only (D-022); the server validates policy.
+- **Success state:** on `201`, clear the password from form state, show a confirmation plus the audit note below, and refetch the detail so the derived `user_id` appears. The password is never displayed, echoed, stored, or logged.
+- **Error states:** `400 BAD_REQUEST` (malformed), `403 AUTH_FORBIDDEN` (missing permission or a non-Employee role; hide the action, no retry), `404` (generic not-found for unknown or cross-tenant employee id), `409` (account already linked), `422 VALIDATION_FAILED` (field errors such as password policy), `429` (cooldown), `5xx`/network (generic retry). No credential material appears in any error message.
+- **Audit note:** the UI states that provisioning is tenant-scoped and recorded in the audit log (D-029). There is no audit-log screen in MVP.
 
 ## 7. Failure handling
 
@@ -406,6 +422,7 @@ Route-level `error.tsx` boundaries prevent a single failing region from breaking
 - No secrets in client bundles; only public env vars (`NEXT_PUBLIC_*`) reach the browser.
 - CSP and security headers are a deployment concern to coordinate with SA; **TODO** confirm.
 - Audit display is out of MVP scope; the `audit_log:read` permission exists but there is no screen yet ([[PERMISSION-MATRIX]]).
+- No raw IP address is displayed anywhere in the web UI (D-033); there is no IP field or screen.
 
 ## 9. Observability
 
@@ -436,7 +453,7 @@ Route-level `error.tsx` boundaries prevent a single failing region from breaking
 | Forced change password (D-014, D-022) | All | `POST /auth/change-password`; `403 AUTH_PASSWORD_CHANGE_REQUIRED` gate; no generated password |
 | Admin password reset | Company Admin (`user:manage`) | `POST /users/{userId}/password-reset`; admin supplies temporary password + reason; 204; no password displayed (D-017) |
 | Dashboard (summary) | HR Admin, Company Admin | TODO — dashboard endpoints |
-| Karyawan list / detail / form | HR Admin, Company Admin (manage); Manager (direct-report read) | `GET/POST /employees`, `GET/PATCH /employees/{id}`; integration contract in §6.1. Manager list not approved; detail-only (OQ-FE-14) |
+| Karyawan list / detail / form | HR Admin, Company Admin (manage); Manager (direct-report read) | `GET/POST /employees`, `GET/PATCH /employees/{id}`; integration contract in §6.1. Manager is detail-only, no list (D-031) |
 | Organisasi (departments, positions, work locations) | Company Admin, HR Admin (per matrix) | Departments/positions: TODO. Work locations: `GET /work-locations`; identity `PATCH /work-locations/{id}` (`work_location:manage`); policy `PATCH /work-locations/{id}/attendance-policy` (`attendance_config:manage`) — M-07 |
 | Kehadiran (attendance recap/read) | HR Admin, Company Admin | TODO — attendance read endpoints; Manager/Employee self views are mobile ESS |
 | Cuti: submission | Employee, Manager (self, per matrix); MVP §5 web | TODO — leave endpoints; split from mobile ESS pending OQ-FE-10 |
@@ -470,7 +487,7 @@ Aligned with [[TEST-STRATEGY]].
 - **Status enums not final:** leave/attendance status rendering could churn.
 - **Company-settings field set still provisional (M-16):** the endpoints and schema now exist, but the editable set is described as provisional pending final [[PERMISSION-MATRIX]] naming; mitigation: type the form from `openapi.yaml` and fail on drift.
 - **Work-location permission split vs OpenAPI (M-07):** the UI separates `work_location:manage` from `attendance_config:manage`, but `openapi.yaml` still shows one PATCH path; mitigation: keep the two sections separate and do not wire policy fields until the sub-resource is published.
-- **EMP status transitions are an open BA rule (EMP-OQ-01):** the frontend must not infer allowed transitions; mitigation: render server state, keep status choices aligned to the API, and surface `409 EMP_INVALID_STATUS_TRANSITION` without mutating the row.
+- **EMP status transitions are deferred (D-030, EMP-OQ-01):** the frontend must not infer allowed transitions; mitigation: render server state, hide or disable unavailable options, and surface `409 EMP_INVALID_STATUS_TRANSITION` without mutating the row.
 - **Web/mobile ESS scope overlap (L-07):** MVP §5 lists Cuti submission on web while the ESS app owns the employee experience; mitigation: keep web Cuti minimal until OQ-FE-10 is resolved.
 - **Scope creep into mobile:** keep web-only boundaries (D-010).
 
@@ -503,7 +520,6 @@ Aligned with [[TEST-STRATEGY]].
 - OQ-FE-10 Exact split of Cuti between web (MVP §5 lists "pengajuan dan approval") and the mobile ESS form, and whether employees submit leave on web in the demo.
 - OQ-FE-11 Publication of `PATCH /work-locations/{id}/attendance-policy` in `openapi.yaml`; reconciliation of the `GET /work-locations` read permission ([[API-CONTRACT]] §3 says `employee:manage` or `attendance_config:manage`, [[ADR-004-sys-security-parameters]] says `work_location:manage` or `attendance_config:manage`); and ownership of `is_active` between `work_location:manage` and `attendance_config:manage` (M-07).
 - OQ-FE-13 EMP update concurrency: optimistic concurrency (ETag/`updated_at` precondition) is undecided ([[API-CONTRACT]] §13); until decided the UI uses pessimistic refetch and does not assume last-write-wins is safe.
-- OQ-FE-14 Manager EMP scope: `employee:read:team` covers direct reports, but the Manager employee list is not approved; only `GET /employees/{id}` detail is the current MVP-safe behavior ([[PERMISSION-MATRIX]] §9, `SRS-EMPLOYEE` OQ-EMP-12). The web shows the Karyawan list to Manager only if list access is later confirmed.
 
 ## Related documents
 
@@ -536,3 +552,5 @@ Aligned with [[TEST-STRATEGY]].
 | 2026-12-18 | Added §6.1 EMP identity integration contract: employee routes, permission gating, field groups vs published schemas, cursor list handling, detail, create/edit/status-change with pessimistic updates, error mapping (400/403/404/409/422), UI states, shared-Zod shape validation, and EMP contract dependencies. Recorded OQ-FE-12–14 (field/status naming conflicts, search/409/concurrency, Manager read) and updated the Karyawan screen row and risks. | FE |
 | 2026-12-18 | Applied final SYS/EMP review fixes: `user_id` is a derived read-only response field and is not accepted on create/update (M-7); error mapping now uses the canonical registry codes (`BAD_REQUEST` 400, `VALIDATION_FAILED` and `EMP_MANAGER_SELF`/`EMP_MANAGER_CYCLE`/`EMP_INVALID_REFERENCE` 422, duplicates/state 409, cross-tenant path 404) (M-7); the Manager employee list is documented as not approved with detail-only as the current MVP-safe behavior (M-3); removed the note that both 400 and 422 are declared (H-1). | FE |
 | 2026-12-18 | Aligned §6.1 with the final EMP contract: `employee_no`, `EmployeeCreateInput`/`EmployeeUpdateInput`/`EmployeeStatus`, five-value status with `ACTIVE` default, required `join_date`, declared `409` codes, `employee:read:team` for Manager and `employee:read:own` for ESS (web ESS out of MVP), and `users.employee_id` as the authoritative account link (`user_id` read-only/derived). Removed the resolved EMP contract conflicts from the TODOs; OQ-FE-13 now covers only update concurrency and OQ-FE-14 only Manager list-vs-detail scope. | FE |
+| 2026-12-18 | Applied founder decisions D-029–D-033: added the `user:provision` Employee-account provisioning flow on employee detail with a fixed Employee role, permission gating, states, and audit note (§6.1.11, endpoint TODO); limited status/rehire UI to basic profile management with deferred transitions hidden or disabled (D-030); made Manager access detail-only with no employee list (D-031); recorded ADR-004 defaults as the baseline with no UI change (D-032); and confirmed no raw IP display (D-033). Removed OQ-FE-14 and added OQ-FE-15 for the unpublished provisioning contract. | FE |
+| 2026-12-18 | Reconciled §6.1.11 with the published provisioning contract `POST /employees/{id}/account` (`user:provision`): `email` + admin-supplied `temporary_password`, server-fixed Employee role, `201` with the Employee account and no plaintext password, `403` for other roles, cross-tenant `404`, duplicate-link `409`. Removed OQ-FE-15 as resolved. | FE |

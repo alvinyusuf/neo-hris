@@ -10,7 +10,7 @@ tags: [hris, security, privacy]
 
 # Security and Privacy Design
 
-> **Decision status:** Controls below marked **approved** come from founder decisions D-005, D-008, D-009, D-014, D-015, D-017, D-019, D-022, D-023, and D-024 ([[DECISION-REGISTER]]). Implementation parameters are configurable defaults in [[ADR-004-sys-security-parameters]]; they are not founder approvals. Details marked *(open)* are not decided and are not implementation contracts. This document summarizes and links; it does not duplicate the detailed designs in [[AUTHENTICATION-ARCHITECTURE]] and [[TENANT-ISOLATION-ARCHITECTURE]].
+> **Decision status:** Controls below marked **approved** come from founder decisions D-005, D-008, D-009, D-014, D-015, D-017, D-019, D-022, D-023, and D-024 ([[DECISION-REGISTER]]). Implementation parameters in [[ADR-004-sys-security-parameters]] are now the founder-approved **MVP baseline** (D-032); they remain configurable and are not a legal or regulatory guarantee. Argon2id must be benchmarked before production, and a production security review is mandatory. Details marked *(open)* are not decided and are not implementation contracts. This document summarizes and links; it does not duplicate the detailed designs in [[AUTHENTICATION-ARCHITECTURE]] and [[TENANT-ISOLATION-ARCHITECTURE]].
 
 ## 1. Data sensitivity
 
@@ -52,7 +52,7 @@ Summary of approved controls:
 - Password policy: minimum 12 characters, passphrases allowed, no mandatory composition, rate limiting, no forced periodic expiry (D-022).
 - Inactive account: the password is verified first; valid credentials + disabled user/tenant → `403 AUTH_ACCOUNT_DISABLED`, invalid credentials → generic `401`, lockout → `429` (AUTH-P-12).
 
-Parameters (configurable defaults, [[ADR-004-sys-security-parameters]]): access JWT 15 min, refresh 7 days sliding, 30-day absolute session, HS256 with `kid` rotation, Argon2id baseline, SHA-256 refresh hashing, `SameSite=Lax` cookie with Origin/Referer + double-submit CSRF, 30-second refresh grace, and rate-limit thresholds. These are technical defaults, not founder decisions.
+Parameters (configurable defaults, [[ADR-004-sys-security-parameters]]): access JWT 15 min, refresh 7 days sliding, 30-day absolute session, HS256 with `kid` rotation, Argon2id baseline, SHA-256 refresh hashing, `SameSite=Lax` cookie with Origin/Referer + double-submit CSRF, 30-second refresh grace, and rate-limit thresholds. These are the founder-approved MVP baseline (D-032): configurable, subject to an Argon2id benchmark before production, and not a legal guarantee.
 
 ## 4. Authorization
 
@@ -103,7 +103,9 @@ Raw SQL is parameterized, tenant-predicated, allowlisted, and reviewed; `$queryR
 
 Security-relevant events are recorded without secrets: login success/failure, token refresh, refresh reuse detection, session revocation, logout, password reset request/completion, password change, and authorization denials. The event table is in [[AUTHENTICATION-ARCHITECTURE]] §9. Audit log read access is permission-gated ([[PERMISSION-MATRIX]]); the MVP has no audit UI.
 
-Audit record fields (AUD-P-01): `id`, `tenant_id`, `actor_user_id` (nullable), `actor_type`, `action`, `entity_type`, `entity_id`, redacted `before`/`after`, `request_id`, `ip_hash`, `user_agent`, `created_at`. The actor model (AUD-P-02) is a nullable `actor_user_id` plus `actor_type` (`USER`, `SYSTEM`): system jobs set `actor_type=SYSTEM` with a descriptive action and never a synthetic UUID, and the actor is never taken from the client. Rows are append-only with no `UPDATE`/`DELETE` grant to the application role (AUD-P-03). The `ip_hash` is a one-way hash, not the raw address.
+Audit record fields (AUD-P-01): `id`, `tenant_id`, `actor_user_id` (nullable), `actor_type`, `action`, `entity_type`, `entity_id`, redacted `before`/`after`, `request_id`, `ip_hash`, `user_agent`, `created_at`. The actor model (AUD-P-02) is a nullable `actor_user_id` plus `actor_type` (`USER`, `SYSTEM`): system jobs set `actor_type=SYSTEM` with a descriptive action and never a synthetic UUID, and the actor is never taken from the client. Rows are append-only with no `UPDATE`/`DELETE` grant to the application role (AUD-P-03). The `ip_hash` is a keyed HMAC-SHA-256 of the client IP using a server-held secret, never the raw address.
+
+**IP address handling (D-033, KI-008 reconciled).** No raw IP address is persisted in audit events or sessions. Both `audit_logs.ip_hash` and `sessions.ip_hash` store the same keyed HMAC-SHA-256 representation (AUTH-P-13, AUD-P-01); `sessions.ip_address` (raw `inet`) is removed from the design. The HMAC secret comes from environment/secret storage, never the repository. Hashes are not reversible; rotating the secret makes older hashes non-correlatable, which is accepted for privacy. Session hashes are retained with the session row; audit hashes follow audit retention (AUD-P-04). No other raw-IP retention is planned; if one is ever introduced it must be justified, bounded, and documented here.
 
 **Audit retention (AUD-P-04, D-026, approved with conditions).** Audit rows are retained for 365 days by default, configurable per deployment. This is a founder-approved *demo* value with conditions: production retention requires legal/regulatory verification, and no universal-compliance claim is made. The value is configuration, never a hardcoded constant.
 
@@ -135,6 +137,7 @@ Open: alert thresholds, whether cross-tenant denials are audited beyond metrics,
 | RLS adoption | TEN-OQ-06 |
 | Audit retention (production value after legal review) and audit-log access | ADR-004 AUD-P-04 (demo value approved with conditions, D-026); [[PERMISSION-MATRIX]] §9 |
 | CSP adoption | This document §6 |
+| Production security review (mandatory before release) | D-032 |
 | Alerting thresholds | [[AUTHENTICATION-ARCHITECTURE]] §9 |
 
 Resolved or defaulted: password policy (D-022), login tenant resolution (D-019), temporary-password delivery (D-017), location data retention (D-023), cross-tenant error semantics (TEN-OQ-03), token lifetimes/signing/Argon2id baseline/CSRF/cookie/concurrent refresh/rate-limit thresholds (ADR-004 AUTH-P-01..11), inactive-account response (ADR-004 AUTH-P-12), raw SQL policy and background-job context (ADR-004 TEN-P-01/03).
@@ -169,3 +172,4 @@ Do not claim legal or regulatory compliance based only on these controls. Payrol
 | 2026-12-18 | Linked [[ADR-004-sys-security-parameters]]: concrete token/cookie/CSRF/refresh/rate-limit defaults, inactive-account response, audit fields (`request_id`, `ip_hash`) and 365-day configurable retention (legal verification pending), raw SQL policy, and background-job tenant context. Reduced the open list to genuinely open items. | SA |
 | 2026-12-18 | Review fix M-3: audit attribution is now nullable `actor_user_id` plus `actor_type` (`USER`, `SYSTEM`); system jobs use `actor_type=SYSTEM` with a descriptive action, never a synthetic UUID. | SA |
 | 2026-12-18 | Recorded D-026: 365-day configurable audit retention is approved with conditions (production requires legal/regulatory verification, no universal-compliance claim). Documented the tenant-scoped, idempotent, audited audit-purge strategy and kept it separate from location purging. | SA |
+| 2026-12-18 | Recorded D-032 (ADR-004 defaults are the approved MVP baseline; Argon2 benchmark before production; production security review mandatory) and D-033 (no raw IP persistence; keyed HMAC-SHA-256 `ip_hash` in audit and sessions; `sessions.ip_address` removed; KI-008 reconciled). | SA |

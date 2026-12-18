@@ -60,6 +60,11 @@ Requirements come from [[HRIS-MVP-demo]] (approved scope, Annex A), [[SRS-ATTEND
 | D-023 Location data retention | Configurable retention (demo 90 days) with a documented purge strategy; precise location separated from attendance business facts where feasible. |
 | D-024 Approved leave cancellation | HR Admin or authorized Company Admin cancels approved leave; only unused days returned exactly once with ledger and audit. |
 | D-026 Audit retention | 365-day configurable demo retention for audit logs; production retention requires legal/regulatory verification; no universal compliance claimed (§8.10). |
+| D-029 Employee account provisioning | A dedicated `user:provision` permission lets HR Admin provision an Employee login for an existing employee, assigning only the Employee role. Other roles are rejected (`403`). HR Admin does not get `user:manage`; Company Admin retains full user/role management. Tenant-scoped and audited (§4.2, §8.7). |
+| D-030 Employee lifecycle scope | Slice 1 implements basic employee creation and profile management only. Complex status-transition and rehire rules are deferred (OQ-EMP-04); the backend must not encode them (§5.6.3). |
+| D-031 Manager employee visibility | Manager access is detail-only under direct-report scope (`employee:read:team`); no manager employee list in Slice 1 (§5.6.8). |
+| D-032 SYS technical defaults | ADR-004 defaults are the approved MVP baseline and stay configurable; Argon2id must be benchmarked before production; a production security review is mandatory (§8.8). |
+| D-033 IP privacy | Raw IP addresses are never persisted. Audit and sessions store a keyed HMAC-SHA-256 `ip_hash`; the session IP column is reconciled to `ip_hash` (KI-008) (§8.10). |
 
 ### 2.2 Technical constraints
 
@@ -102,7 +107,7 @@ apps/api/
     main.ts
     app.module.ts
     modules/
-      sys/        # identity, users, roles, permissions, tenant/company settings, auth
+      sys/        # identity, users, roles, permissions, account provisioning (user:provision), tenant/company settings, auth
       org/        # departments, positions, work locations, schedules
       emp/        # employees, emergency contacts
       att/        # attendance events, daily summary
@@ -185,6 +190,15 @@ Password policy (D-022): minimum 12 characters, passphrases supported, no mandat
 - The administrator supplies the temporary password; the server validates it against the password policy (D-022), stores only its Argon2id hash, sets `must_change_password = true`, and revokes all sessions for that user.
 - Response is `204 No Content`: the temporary password is never echoed in the response and never written to logs, audit payloads, or error details. The administrator communicates it out-of-band; email delivery is deferred.
 - Next login only allows changing the password. Session revocation is effective immediately because the guard checks session validity on every request.
+
+**Employee account provisioning (D-029)**
+- Final endpoint: `POST /employees/{id}/account` ([[API-CONTRACT]]). It is **SYS-owned** and guarded by `user:provision`; the employee path only identifies the target record, and EMP does not write `users` (§3.3).
+- Request fields: `email`, `temporary_password`, and optional `role` (default `EMPLOYEE`). Only `EMPLOYEE` is accepted; any other role value is rejected with `403 AUTH_FORBIDDEN` rather than a schema error ([[API-CONTRACT]] `EmployeeAccountProvisionInput`).
+- Caller: **HR Admin only** through `user:provision`. The endpoint always creates an `EMPLOYEE` account for an existing employee in the same tenant. HR Admin never receives `user:manage`. **Company Admin does not call this endpoint**: Company Admin keeps full user/role management through `user:manage` on separate user-administration surfaces (not this endpoint; those surfaces are not necessarily in Slice 1).
+- Response: `201 Created` with the created account summary (id, email, role, employee id); the temporary password is never returned.
+- The service sets `users.employee_id` to the target employee, enforces the partial unique (one account per employee → `409 EMP_USER_ALREADY_LINKED`), validates the password against D-022, sets `must_change_password`, and never returns or logs the plaintext (D-017).
+- Tenant comes from the principal context; a target employee from another tenant resolves as `404` on the path resource.
+- Audited as `user.provisioned` with actor from the principal, target employee/user ids, assigned role, and outcome; no password or token is recorded (§8.7, §8.10).
 
 Token lifetimes, cookie attributes, CSRF defense, and rate-limit thresholds are specified in the SYS parameter baseline (§8.8); the pending [[SECURITY-DESIGN]] and [[AUTHENTICATION-ARCHITECTURE]] open items are listed in §12.5.
 
@@ -317,9 +331,9 @@ EMP owns the employee master record and its dependent personal data (`employees`
 
 #### 5.6.1 Module dependencies and public surface
 
-- NestJS dependency: `EmpModule` imports `SysModule` (tenant/principal context, user-account creation, session revocation, audit) and `OrgModule` (department, position, work-location reference validation). `EMP → SYS, ORG`; EMP must not be imported by SYS or ORG (acyclic, §2.3).
+- NestJS dependency: `EmpModule` imports `SysModule` (tenant/principal context, audit) and `OrgModule` (department, position, work-location reference validation). `EMP → SYS, ORG`; EMP must not be imported by SYS or ORG (acyclic, §2.3). SYS owns authentication, users/roles, and account provisioning (`user:provision`, D-029); EMP owns employee master data only.
 - Owned tables: `employees`, `emergency_contacts`.
-- Public contract exported to `ATT`, `LEV`, `RPT`, `ESS`: `EmployeePublicService` with read methods (`getById`, `getByUserId`, `listDirectReports`) and a narrow employee summary type. Prisma models, repositories, and DTOs are not exported.
+- Public contract exported to `ATT`, `LEV`, `RPT`, `ESS`: `EmployeePublicService` with read methods (`getById`, `getByUserId`, `getDirectReportDetail`) and a narrow employee summary type. Prisma models, repositories, and DTOs are not exported.
 - Controllers stay thin: route + permission metadata + DTO in, application-service call out. Lifecycle and scope rules live in `EmployeeService`.
 
 #### 5.6.2 Data contract
@@ -347,7 +361,7 @@ Canonical status enum: `ACTIVE`, `PROBATION`, `CONTRACT`, `RESIGNED`, `INACTIVE`
 
 - Creation defaults to `ACTIVE` and accepts only `ACTIVE`, `PROBATION`, or `CONTRACT`; `RESIGNED` and `INACTIVE` cannot be set on create.
 - `ACTIVE`, `PROBATION`, `CONTRACT` are working states and `RESIGNED`/`INACTIVE` are non-active states. [[DATABASE-DESIGN#4.8.1]] requires `deactivated_at` to be set in the same transaction when status becomes `RESIGNED`/`INACTIVE`, and cleared only on an explicitly authorized reactivation.
-- **TODO (OQ-EMP-04, BA/founder decision):** the mapping of status to login-account state, session revocation on terminal status, the full transition matrix, and rehire/reactivation semantics are **not decided**. The backend must not implement a business rule for these until [[SRS-EMPLOYEE]] is updated. Until then the service applies only the approved create rules and the documented matrix hook.
+- **DEFERRED (D-030; OQ-EMP-04):** the mapping of status to login-account state, session revocation on terminal status, the full transition matrix, and rehire/reactivation semantics are **not decided**. Slice 1 implements basic creation and profile management only; the backend must not encode transition or rehire rules until [[SRS-EMPLOYEE]] and the founder decide them.
 - When the transition matrix is approved, an invalid transition returns `409 EMP_INVALID_STATUS_TRANSITION` ([[API-CONTRACT#7. Error semantics]]); the code exists, but the matrix is open (OQ-EMP-04).
 - There is **no hard delete** and no `DELETE /employees/{id}` endpoint (BRULE-EMP-002); deactivation is `PATCH /employees/{id}` with a status change ([[DATABASE-DESIGN#7. Referential actions and retention]]).
 
@@ -357,18 +371,18 @@ Canonical status enum: `ACTIVE`, `PROBATION`, `CONTRACT`, `RESIGNED`, `INACTIVE`
 
 | Method | Behavior |
 |---|---|
-| `create(dto)` | Validate DTO; resolve tenant from context; normalize/trim `employee_no` and `full_name`; default `status` to `ACTIVE` and allow only `ACTIVE`/`PROBATION`/`CONTRACT`; check `employee_no` duplicate → `409 EMP_DUPLICATE_EMPLOYEE_NO`; resolve optional ORG/manager references tenant-scoped (invalid, inactive, or cross-tenant → `422 EMP_INVALID_REFERENCE`); nested account creation is **BLOCKED** on OQ-EMP-05 and is not part of the implemented contract (§5.6.7); write audit `employee.created`; return the employee. |
-| `list(query)` | Require `employee:manage` (admin) or `employee:read:team` (manager, forced to direct reports, §5.6.8); tenant-scoped cursor pagination with `status` and `department_id` filters (§5.6.9); maximum `limit` 100; never returns another tenant's rows. |
-| `getById(id)` | Allow `employee:manage`, `employee:read:team` (only when `target.manager_id == principal.employeeId`), or `employee:read:own` (only when `id == principal.employeeId`); tenant-scoped lookup; missing or cross-tenant **path** resource → `404`. |
+| `create(dto)` | Validate DTO; resolve tenant from context; normalize/trim `employee_no` and `full_name`; default `status` to `ACTIVE` and allow only `ACTIVE`/`PROBATION`/`CONTRACT`; check `employee_no` duplicate → `409 EMP_DUPLICATE_EMPLOYEE_NO`; resolve optional ORG/manager references tenant-scoped (invalid, inactive, or cross-tenant → `422 EMP_INVALID_REFERENCE`); account creation is a separate SYS operation under `user:provision` (D-029, §4.2/§5.6.7), not a nested field; write audit `employee.created`; return the employee. |
+| `list(query)` | Require `employee:manage` (admin); tenant-scoped cursor pagination with `status` and `department_id` filters (§5.6.9); maximum `limit` 100; never returns another tenant's rows. Managers have **no list** (D-031). |
+| `getById(id)` | Allow `employee:manage`, `employee:read:team` (detail-only, only when `target.manager_id == principal.employeeId`, D-031), or `employee:read:own` (only when `id == principal.employeeId`); tenant-scoped lookup; missing or cross-tenant **path** resource → `404`. |
 | `update(id, dto)` | Require `employee:manage` (self-service updates are not in MVP); partial update; validate same-tenant ORG/manager references (`422 EMP_INVALID_REFERENCE`); `manager_id == id` → `422 EMP_MANAGER_SELF`; manager cycle → `422 EMP_MANAGER_CYCLE`; `employee_no` not updatable here; write audit `employee.updated`. |
-| `changeStatus(id, status)` | Require `employee:manage`; validate against the approved matrix when available (invalid → `409 EMP_INVALID_STATUS_TRANSITION`); `deactivated_at` is set for `RESIGNED`/`INACTIVE` ([[DATABASE-DESIGN#4.8.1]]); account/session side effects are **TODO** pending OQ-EMP-04 (§5.6.3); write audit `employee.status.changed` with before/after status only. |
+| `changeStatus(id, status)` | **DEFERRED (D-030)**: not implemented in Slice 1 beyond the documented data rule. `deactivated_at` is set for `RESIGNED`/`INACTIVE` ([[DATABASE-DESIGN#4.8.1]]); the transition matrix, account/session side effects, and rehire are TODO pending OQ-EMP-04 (§5.6.3). When implemented, an invalid transition is `409 EMP_INVALID_STATUS_TRANSITION` and the audit is `employee.status.changed` with before/after status only. |
 
-Every method takes the principal from context; none accepts `tenant_id` as an argument. Any multi-write operation that is implemented runs inside one interactive transaction using the extended Prisma client (§8.9). Employee+account creation is BLOCKED on OQ-EMP-05 (§5.6.7), and status-driven account/session side effects are TODO pending OQ-EMP-04 (§5.6.3).
+Every method takes the principal from context; none accepts `tenant_id` as an argument. Any multi-write operation that is implemented runs inside one interactive transaction using the extended Prisma client (§8.9). Account provisioning is a separate SYS transaction under `user:provision` (D-029, §4.2), and status-driven side effects are deferred (D-030, §5.6.3).
 
 #### 5.6.5 DTO validation
 
 - Global `ValidationPipe` with `whitelist: true`, `forbidNonWhitelisted: true`, and primitive transformation.
-- `CreateEmployeeDto`: `employee_no` (string, required, trimmed, bounded length), `full_name` (string, required, non-empty), `join_date` (ISO date, required), `status` (optional enum; defaults to `ACTIVE`; only `ACTIVE`/`PROBATION`/`CONTRACT` accepted), `email` (email, optional), `phone` (optional), `birth_date` (ISO date, optional), `address` (optional, bounded), `department_id`/`position_id`/`work_location_id`/`manager_id` (UUID, optional). The nested `account` object is **TODO/BLOCKED** on OQ-EMP-05 (§5.6.7) and is not part of the implemented DTO contract.
+- `CreateEmployeeDto`: `employee_no` (string, required, trimmed, bounded length), `full_name` (string, required, non-empty), `join_date` (ISO date, required), `status` (optional enum; defaults to `ACTIVE`; only `ACTIVE`/`PROBATION`/`CONTRACT` accepted), `email` (email, optional), `phone` (optional), `birth_date` (ISO date, optional), `address` (optional, bounded), `department_id`/`position_id`/`work_location_id`/`manager_id` (UUID, optional). Account fields are **not** accepted here; account provisioning is the separate `user:provision` operation (D-029, §4.2).
 - `UpdateEmployeeDto`: all fields optional except that at least one field must be present; `status` is a valid enum member; `employee_no` is not accepted; unknown fields are rejected.
 - `ListEmployeesQueryDto`: `cursor` (opaque string), `limit` (integer 1–100, default 20), `status` (enum), `department_id` (UUID).
 - Error semantics follow [[API-CONTRACT#7. Error semantics]]: `400 BAD_REQUEST` for malformed input (unparseable body/query, unknown or forbidden fields, malformed cursor) and `400 TENANT_CONTEXT_FORBIDDEN` for client tenant context; `422 VALIDATION_FAILED` for semantic validation (out-of-range values, invalid create status) and the EMP registry codes `EMP_MANAGER_SELF`, `EMP_MANAGER_CYCLE`, `EMP_INVALID_REFERENCE`; `409` for duplicates (`EMP_DUPLICATE_EMPLOYEE_NO`, `EMP_DUPLICATE_EMAIL`, `EMP_USER_ALREADY_LINKED`) and state conflicts (`EMP_INVALID_STATUS_TRANSITION`); `404` only for path resources that are missing or cross-tenant. No new codes are invented locally.
@@ -381,18 +395,21 @@ Every method takes the principal from context; none accepts `tenant_id` as an ar
 - Listing filters and counts are tenant-filtered by the extension; raw SQL is not used for employee reads/writes.
 - A schema/registry test asserts `employees` and `emergency_contacts` are registered as tenant-owned.
 
-#### 5.6.7 User-account link handling and transaction (BLOCKED on OQ-EMP-05)
+#### 5.6.7 User-account link handling (D-029)
 
 - One login account per employee at most, enforced by the partial unique `(tenant_id, employee_id) WHERE employee_id IS NOT NULL` on `users` ([[DATABASE-DESIGN#6.1 Unique constraints]]). `users.employee_id` is the authoritative link; `employees` has no `user_id` column.
-- **BLOCKED (OQ-EMP-05):** whether `POST /employees` creates an account in the same call, and whether that authority is HR Admin or `user:manage`, is an open founder decision ([[SRS-EMPLOYEE#15. Open questions]]). The nested `account` DTO, the employee+account transaction, and the link behavior are **not** an implemented contract until that decision is recorded. Employee-only CRUD remains in scope.
-- When unblocked, the intended constraints are: `users.employee_id` is set by SYS (EMP never writes `users` directly, §3.3); the temporary password is supplied by the administrator, validated, hashed by SYS, and never returned or logged (D-017); a partially created state (employee without the requested account, or vice versa) must not survive a failed transaction.
-- Account/session side effects of status changes are separately TODO pending OQ-EMP-04 (§5.6.3).
+- Account provisioning is **decided by D-029** and owned by SYS (§4.2): **HR Admin only** calls `POST /employees/{id}/account` (`user:provision`) for an **existing** employee. It is not part of `POST /employees`, and Company Admin does not use it.
+- The endpoint always creates an `EMPLOYEE` account; any other role is `403`. HR Admin never receives `user:manage`. Company Admin retains full user/role management through `user:manage` on separate user-administration surfaces (not this endpoint, not necessarily in Slice 1).
+- Tenant comes from the principal context; a target employee outside the tenant is `404` on the path resource. The operation is audited as `user.provisioned`.
+- `users.employee_id` is set by SYS (EMP never writes `users` directly, §3.3); the temporary password is supplied by the administrator, validated, hashed by SYS, and never returned or logged (D-017); a partially created state must not survive a failed transaction.
+- Account/session side effects of status changes remain deferred (D-030, §5.6.3).
 
 #### 5.6.8 Manager scope checks (service layer)
 
 - Route permissions are coarse (`employee:manage`, `employee:read:team`, `employee:read:own`); object scope is enforced in `EmployeeService`.
-- `employee:read:team` (`listDirectReports(managerId)`) only returns employees with `manager_id == principal.employeeId`; a manager cannot read peers, superiors, or other managers' reports (D-015, [[PERMISSION-MATRIX#5. Object-level rules]]).
-- In the MVP matrix, `employee:manage` is granted only to Company Admin and HR Admin; Manager has no employee-list management access. The team read scope must still be enforced when called internally.
+- `employee:read:team` is **detail-only** (D-031): a manager may call `getById` only for employees with `manager_id == principal.employeeId`; a manager cannot read peers, superiors, or other managers' reports (D-015, [[PERMISSION-MATRIX#5. Object-level rules]]).
+- There is no manager employee-list endpoint in Slice 1 (D-031); `list` is admin-only under `employee:manage`.
+- In the MVP matrix, `employee:manage` is granted only to Company Admin and HR Admin. The team read scope must still be enforced when called internally.
 - `employee:read:own` (`getById` for the principal's own employee) is restricted to `id == principal.employeeId`.
 - No self-approval and no scope widening through query parameters; a `manager_id` filter never overrides the principal scope.
 
@@ -410,9 +427,10 @@ Audit writes use the contract in §8.10 and are written in the same transaction 
 
 | Action | When | Recorded (redacted) |
 |---|---|---|
-| `employee.created` | Employee (and optional account) created | actor from principal, tenant from context, `entity_type=employee`, `entity_id`, `after` limited to non-sensitive whitelist fields (`employee_no`, `status`, `department_id`, `position_id`, `work_location_id`, `manager_id`, `has_account`) |
+| `employee.created` | Employee record created (no account is created by this operation) | actor from principal, tenant from context, `entity_type=employee`, `entity_id`, `after` limited to non-sensitive whitelist fields (`employee_no`, `status`, `department_id`, `position_id`, `work_location_id`, `manager_id`) |
 | `employee.updated` | Mutable employee fields changed | `before`/`after` for the same whitelist; changed field names; no email/phone/address/birth_date values |
 | `employee.status.changed` | Status transition | `before`/`after` status and `deactivated_at` presence only |
+| `user.provisioned` | A separate SYS operation provisions an Employee account via `POST /employees/{id}/account` | actor from principal, tenant from context, `entity_type=user`, target `employee_id`/`user_id`, assigned role `EMPLOYEE`, outcome; never the temporary password or token |
 
 Never recorded: password or temporary password, tokens/hashes, full personal-data payloads, address, birth date, phone, or email. `actor_user_id`/`actor_type` come from the verified principal; system-triggered deactivation uses `actor_type=SYSTEM` with a descriptive action. Tenant comes from context, never from the request.
 
@@ -428,18 +446,18 @@ Testable at the API/integration layer with real PostgreSQL and two tenants (A, B
 | AC-EMP-BE-004 | Tenant A principal | Reads/updates an employee id belonging to B via `/employees/{id}` | `404 NOT_FOUND`; no B data returned or changed. |
 | AC-EMP-BE-005 | Tenant A principal | Sends `tenant_id = B` in body/query/header | `400 TENANT_CONTEXT_FORBIDDEN`; nothing written to B. |
 | AC-EMP-BE-006 | HR Admin | Creates an employee with `department_id` from another tenant or inactive | `422 EMP_INVALID_REFERENCE`; no row created. |
-| AC-EMP-BE-007 | HR Admin | Creates an employee with an account in one request | **BLOCKED** on OQ-EMP-05; not an implemented contract. Employee-only create succeeds atomically. |
-| AC-EMP-BE-008 | Two employees | A second account is linked to an already-linked employee | **BLOCKED** on OQ-EMP-05; the partial unique constraint and `409 EMP_USER_ALREADY_LINKED` apply once account creation is unblocked. |
+| AC-EMP-BE-007 | HR Admin | Provisions an Employee account for an existing employee via `user:provision` | Account created with `users.employee_id` set and only the `EMPLOYEE` role; `user.provisioned` audited; no plaintext password returned. |
+| AC-EMP-BE-008 | HR Admin | Requests a non-Employee role (Manager/HR Admin/Company Admin) through `user:provision` | `403`; no account or role change. Company Admin keeps full `user:manage`. |
 | AC-EMP-BE-009 | Employee principal | Reads their own employee record | `200` via `employee:read:own`; reads another employee's record → `404`/`403` per contract, never data. |
-| AC-EMP-BE-010 | Manager principal | Reads a direct report vs. a non-report | Direct report allowed via `employee:read:team`; non-report denied; list endpoint management requires `employee:manage`. |
+| AC-EMP-BE-010 | Manager principal | Requests a direct report detail vs. a non-report detail | Direct report allowed via `employee:read:team` (detail-only); non-report denied; no manager list endpoint (D-031). |
 | AC-EMP-BE-011 | HR Admin | Requests `limit = 101` | `422 VALIDATION_FAILED`; maximum is 100. |
 | AC-EMP-BE-012 | 25 employees in tenant A | Lists with `limit = 20` twice using the returned cursor | First page 20 rows with `has_more = true`; second page 5 rows with `has_more = false`; no duplicates or gaps. |
-| AC-EMP-BE-013 | Active employee | Status changes to `RESIGNED` | `200`; `deactivated_at` set ([[DATABASE-DESIGN#4.8.1]]); `employee.status.changed` audited with before/after status only. Account/session effects are TODO pending OQ-EMP-04. |
+| AC-EMP-BE-013 | Active employee | A status change is requested | **DEFERRED (D-030)**: the transition matrix/rehire are not implemented in Slice 1; `deactivated_at` follows [[DATABASE-DESIGN#4.8.1]] once implemented. |
 | AC-EMP-BE-014 | HR Admin | Attempts `DELETE /employees/{id}` | Route does not exist (`404`/`405`); no hard delete path. |
 | AC-EMP-BE-015 | Employee update | It succeeds | `employee.updated` audit has no email, phone, address, birth date, password, or token. |
 | AC-EMP-BE-016 | Manager `manager_id` set to self | Update is submitted | `422 EMP_MANAGER_SELF`; no self-management. |
 | AC-EMP-BE-017 | HR Admin | Creates an employee with `status = RESIGNED` or `INACTIVE` | `422 VALIDATION_FAILED`; no row. Creation accepts only `ACTIVE`, `PROBATION`, `CONTRACT` and defaults to `ACTIVE`. |
-| AC-EMP-BE-018 | Employee in a terminal status | A transition disallowed by the approved matrix is submitted | `409 EMP_INVALID_STATUS_TRANSITION`; status and `deactivated_at` unchanged. Account/session side effects are not asserted pending OQ-EMP-04. |
+| AC-EMP-BE-018 | Employee in a terminal status | A transition disallowed by the approved matrix is submitted | **DEFERRED (D-030)**: asserted only after the matrix is approved; expected `409 EMP_INVALID_STATUS_TRANSITION`. |
 | AC-EMP-BE-019 | Manager assignment | It would create a cycle (A→B→A) | `422 EMP_MANAGER_CYCLE`; no change. |
 | AC-EMP-BE-020 | List request | The cursor is malformed | `400 BAD_REQUEST`; no page returned. |
 
@@ -535,7 +553,7 @@ At minimum ([[PERMISSION-MATRIX#8. Verification]]): cross-tenant read/write retu
 
 ### 8.7 Audit logging
 
-**Recorded:** actor user id (nullable), actor type, tenant id, action, resource type/id, outcome, timestamp, request id, and redacted change summary. Security events include login failures, refresh reuse, password reset, role/permission changes, deactivation, and leave decisions/cancellations.
+**Recorded:** actor user id (nullable), actor type, tenant id, action, resource type/id, outcome, timestamp, request id, and redacted change summary. Security events include login failures, refresh reuse, password reset, role/permission changes, account provisioning (`user.provisioned`), deactivation, and leave decisions/cancellations.
 
 **Never logged:** passwords or temporary passwords, access/refresh tokens or their hashes, precise GPS coordinates, full personal data payloads, and leave reasons or other sensitive free text beyond what an audit requirement needs. Attendance coordinates are business data stored in `attendance_events` under access control, not application logs.
 
@@ -543,7 +561,7 @@ At minimum ([[PERMISSION-MATRIX#8. Verification]]): cross-tenant read/write retu
 
 ### 8.8 Authentication parameter baseline (SYS)
 
-This is the backend's configured baseline for authentication. It enforces D-008, D-017, D-019 and D-022 without changing them, and mirrors the technical defaults recorded in [[ADR-004-sys-security-parameters]] (AUTH-P-01…12). These are configurable defaults, not founder approvals. Secrets and keys come from configuration/secret storage, never from source code.
+This is the backend's configured baseline for authentication. It enforces D-008, D-017, D-019 and D-022 without changing them, and mirrors the technical defaults recorded in [[ADR-004-sys-security-parameters]] (AUTH-P-01…12). D-032 approves these ADR-004 defaults as the MVP implementation baseline; they remain configurable. Argon2id parameters must be benchmarked before production release, and a production security review is mandatory. Secrets and keys come from configuration/secret storage, never from source code.
 
 | Parameter | Baseline | Backend enforcement |
 |---|---|---|
@@ -553,7 +571,7 @@ This is the backend's configured baseline for authentication. It enforces D-008,
 | Rotation, hashing, reuse detection | Rotate on every refresh; SHA-256 hash at rest; constant-time compare; detect reuse | Rotate the row (`replaced_by_session_id`) and insert a successor in the same family; presenting a rotated token outside the grace window revokes the whole family and session and raises `token.reuse_detected`. |
 | Concurrent-refresh grace | 30 seconds, client single-flight | A rotated token re-presented within 30 s of its rotation returns the already-issued successor result instead of triggering reuse revocation; after 30 s it is treated as reuse. The grace is bounded by the stored rotation timestamp and is never extended by retries. |
 | Access-token signing | HS256, 256-bit secret, `kid` header, active + previous key, 90-day rotation | The active key signs; the previous key only verifies during rotation overlap. Unknown `kid`, `alg: none`, or a non-HS256 algorithm is rejected. Secrets come from environment/secret manager. |
-| Password hashing | Argon2id, `m=19456` KiB, `t=2`, `p=1`, salt 16 B, hash 32 B | Used for passwords and temporary passwords; verification uses the stored parameters and is tuned upward after benchmarking, never below the baseline. A dummy verification runs when the account is not found to equalize timing. |
+| Password hashing | Argon2id, `m=19456` KiB, `t=2`, `p=1`, salt 16 B, hash 32 B | Used for passwords and temporary passwords; verification uses the stored parameters and is tuned upward after benchmarking, never below the baseline. Benchmark before production release (D-032). A dummy verification runs when the account is not found to equalize timing. |
 | Refresh cookie (web) | `HttpOnly; Secure; SameSite=Lax; Path=/auth;` no `Domain`; `Max-Age` = refresh TTL | `Secure` may be relaxed only for localhost development. Set and cleared only by the server; the refresh token never appears in a JSON response body on web. Access token is `Authorization: Bearer`, not a cookie. |
 | CSRF defense | Origin/Referer validation **and** double-submit token | Applied to cookie-authenticated refresh/logout requests; a missing or mismatched origin or double-submit value is rejected. Bearer-authenticated API calls are not cookie-authenticated and need no CSRF token. |
 | Login rate limit | 5 failed attempts / 15 min per account | Exceeding it returns `429 AUTH_RATE_LIMITED`. A 15-minute temporary lockout applies after 10 failed attempts in the window; there is no permanent lock. |
@@ -600,7 +618,9 @@ This consolidates the enforcement of D-009 (§8.1–§8.5; [[TENANT-ISOLATION-AR
 
 ### 8.10 Audit event contract, append-only enforcement, and retention
 
-**Event fields** (aligned with `audit_logs` in [[DATABASE-DESIGN#4.4 audit_logs]] and [[ADR-004-sys-security-parameters]] AUD-P-01): `tenant_id`, `actor_user_id` (nullable), `actor_type` (`USER` | `SYSTEM`), `action` (stable verb such as `auth.login.failed`, `leave.request.approved`, `system.attendance.purge`), `entity_type`, `entity_id`, `before`/`after` (redacted), `metadata` (outcome, reason code, correlation), `request_id`, `ip_hash`, `user_agent`, `created_at`.
+**Event fields** (aligned with `audit_logs` in [[DATABASE-DESIGN#4.4 audit_logs]] and [[ADR-004-sys-security-parameters]] AUD-P-01): `tenant_id`, `actor_user_id` (nullable), `actor_type` (`USER` | `SYSTEM`), `action` (stable verb such as `auth.login.failed`, `user.provisioned`, `leave.request.approved`, `system.attendance.purge`), `entity_type`, `entity_id`, `before`/`after` (redacted), `metadata` (outcome, reason code, correlation), `request_id`, `ip_hash`, `user_agent`, `created_at`.
+
+**IP privacy (D-033).** Raw IP addresses are never persisted in audit events or sessions. `ip_hash` is a keyed HMAC-SHA-256 of the client IP; the key is a deployment secret and is never stored with the row. The same strategy applies to `audit_logs.ip_hash` and to session rows, replacing the former raw-IP column (KI-008 reconciliation; the DATABASE-DESIGN rename is tracked outside this document). The hash supports rate-limit and investigation correlation without retaining the raw address. No other raw network identifier is stored for this purpose.
 
 **Principal attribution (final).** The actor is taken only from the verified principal, never from a request body or header. User actions set `actor_type = USER` and `actor_user_id` to the principal's user id. System actions (purge jobs, migrations) set `actor_type = SYSTEM`, leave `actor_user_id` null, and use a descriptive action name such as `system.attendance.purge`; they never write a synthetic UUID as the actor. There is no impersonation in the MVP; a delegated action records both the actor and the target in `metadata`. Tenant comes from the context.
 
@@ -657,6 +677,7 @@ Each criterion is testable at the API/integration layer with real PostgreSQL unl
 | AC-SYS-AUD-04 | A login failure, password reset, or token reuse | It is audited | No password, token, token hash, or precise coordinate appears in the audit payload or application logs. |
 | AC-SYS-AUD-05 | Rows older and newer than the configured retention | The purge job runs | Only expired rows are deleted; counts are audited; attendance/leave data is untouched; a second run is a no-op. |
 | AC-SYS-AUD-06 | A request body claiming a different actor | It is audited | The recorded actor is the verified principal, not the claimed value. |
+| AC-SYS-AUD-08 | A session and an audit event are stored | Their rows are inspected | Both store a keyed HMAC-SHA-256 `ip_hash`; no raw IP address is persisted (D-033, KI-008). |
 
 ## 9. Observability
 
@@ -775,6 +796,16 @@ The backend contract was checked again on 2026-12-18 against [[DATABASE-DESIGN]]
 
 These items are outside this document's ownership and are recorded here for the orchestrator to route.
 
+**Closed by founder decisions D-029…D-033 (2026-12-18):**
+
+| Item | Decision | Status |
+|---|---|---|
+| Account-creation authority (OQ-EMP-05) | D-029: `user:provision`; HR Admin provisions an Employee account for an existing employee, Employee role only, tenant-scoped and audited; Company Admin keeps `user:manage`. | RESOLVED |
+| Status-transition matrix and rehire (OQ-EMP-04) | D-030: deferred outside Slice 1; basic creation and profile management only. | DEFERRED (documented) |
+| Manager employee list vs. detail (OQ-EMP-12) | D-031: detail-only under `employee:read:team`; no list. | RESOLVED |
+| SYS technical defaults | D-032: ADR-004 defaults approved as the MVP baseline, configurable; Argon2id benchmark before production; production security review mandatory. | RESOLVED |
+| Raw session IP vs. audit `ip_hash` (KI-008) | D-033: no raw IP; keyed HMAC-SHA-256 `ip_hash` in audit and sessions; the session column is reconciled to `ip_hash`. | RESOLVED (strategy); DATABASE column rename tracked outside this document |
+
 ## Related documents
 
 - [[DECISION-REGISTER]]
@@ -802,3 +833,6 @@ These items are outside this document's ownership and are recorded here for the 
 | 2026-12-18 | Added the EMP module backend contract (§5.6): module dependencies `EMP → SYS, ORG`, service methods, DTO validation, tenant-scoped repository, manager-scope checks, account-link transaction, duplicate/404 handling, soft deactivation, no delete, audit events, cursor pagination (max 100), known contract mismatches, and `AC-EMP-BE-001…016`. Updated audit retention to AUD-P-04 approved with conditions by D-026 and re-verified the §12.5 retention row. Status remains proposed. | BE |
 | 2026-12-18 | Aligned §5.6 with the final EMP contract: `employee_no` only (no `employee_number` recommendation), five-value status enum with `ACTIVE` default and `ACTIVE`/`PROBATION`/`CONTRACT` only on create, required `join_date`, §7 error semantics (`400` malformed/tenant, `422` semantic, `409` duplicate/state, `404` missing/cross-tenant), `employee:read:team`/`employee:read:own` scopes, and `users.employee_id` as the single authoritative account link. Added `AC-EMP-BE-017/018`. Status remains proposed. | BE |
 | 2026-12-18 | Final SYS/EMP review fixes: removed the outdated §5.6.11 mismatch table (M-5); marked status-lifecycle side effects as TODO pending OQ-EMP-04 (M-6); mapped `EMP_MANAGER_SELF`/`EMP_MANAGER_CYCLE`/`EMP_INVALID_REFERENCE` to `422`, kept `404` for path resources and `400` for malformed/tenant (H-1); marked nested account creation and its transaction as BLOCKED on OQ-EMP-05 (H-2); specified malformed cursor `400 BAD_REQUEST` and out-of-range limit `422` (M-4); added `AC-EMP-BE-019/020`. Status remains proposed. | BE |
+| 2026-12-18 | Applied founder decisions D-029…D-033: documented `user:provision` (HR Admin, Employee role only, `403` for other roles, tenant-scoped, audited `user.provisioned`) and the EMP/SYS boundary; marked status transition/rehire as deferred (D-030); made manager `employee:read:team` detail-only with no list (D-031); recorded ADR-004 defaults as the approved MVP baseline with an Argon2id pre-production benchmark and mandatory production security review (D-032); removed raw IP in favor of keyed HMAC-SHA-256 `ip_hash` for audit and sessions (D-033, KI-008). Updated §12.5 and EMP/SYS ACs. Status remains proposed. | BE |
+| 2026-12-18 | Final provisioning reconciliation: fixed the endpoint to `POST /employees/{id}/account` (SYS-owned, `user:provision`), aligned request fields (`email`, `temporary_password`), fixed Employee role, `201` response, `403` other roles, `404` cross-tenant, `409` duplicate link. Status remains proposed. | BE |
+| 2026-12-18 | H-1 fix: `POST /employees/{id}/account` is guarded only by `user:provision` (HR Admin) and always creates an EMPLOYEE account; Company Admin does not call it and keeps full user/role management via `user:manage` on separate surfaces; HR Admin never gets `user:manage`. Corrected §4.2, §5.6.7, and §5.6.10 (`employee.created` no longer implies account creation; added `user.provisioned`). Status remains proposed. | BE |

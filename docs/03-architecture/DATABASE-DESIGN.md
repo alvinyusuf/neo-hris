@@ -141,7 +141,7 @@ Note: policy values live in the database so they are configurable (BRULE-ATT-011
 | replaced_by_session_id | uuid | Yes | — | Self FK to the rotated successor. |
 | expires_at | timestamptz | No | — | |
 | revoked_at | timestamptz | Yes | — | Revocation timestamp. |
-| ip_address | inet | Yes | — | Avoid logging when not needed. |
+| ip_hash | text | Yes | — | Keyed HMAC-SHA-256 of the client IP using a server-held secret; the raw IP is never stored (D-033, AUTH-P-13). Same representation as `audit_logs.ip_hash`. Retained with the session row. |
 | user_agent | text | Yes | — | |
 | created_at | timestamptz | No | now() | No `updated_at`; rotation creates a new row. |
 
@@ -159,7 +159,7 @@ Note: policy values live in the database so they are configurable (BRULE-ATT-011
 | after | jsonb | Yes | — | Redacted snapshot. |
 | metadata | jsonb | Yes | — | Optional extension for reason codes and correlation; never secrets. |
 | request_id | uuid | Yes | — | Ties an API request to its log entries. |
-| ip_hash | text | Yes | — | One-way hash of the client IP; the raw address is not stored (AUD-P-01). |
+| ip_hash | text | Yes | — | Keyed HMAC-SHA-256 of the client IP using a server-held secret; the raw address is not stored (AUD-P-01, D-033). Same representation as `sessions.ip_hash`. |
 | user_agent | text | Yes | — | |
 | created_at | timestamptz | No | now() | Append-only. |
 
@@ -493,6 +493,7 @@ Available is `entitlement_days - used_days - pending_days` (D-007). The reservat
 
 ## 9. Audit/history strategy
 
+- **Client IP (D-033):** no raw IP is persisted. `audit_logs.ip_hash` and `sessions.ip_hash` both hold a keyed HMAC-SHA-256 using a server-held secret; `sessions.ip_address` is removed. KI-008 is reconciled by this shared representation.
 - **`audit_logs`**: append-only, written in the same transaction as the business change for security-relevant actions (auth, employee changes, leave decisions/cancellations, configuration changes). Payloads are redacted: no passwords, tokens, precise coordinates, or full personal data. Each row carries the fields in §4.4 (`actor_type`, `request_id`, `ip_hash`, `user_agent`), attributes the actor from the principal, and is protected by database privileges that deny `UPDATE`/`DELETE` to the application role ([[ADR-004-sys-security-parameters]] AUD-P-01..03). `actor_user_id` is nullable and pairs with `actor_type`: system jobs use `actor_type=SYSTEM` and a descriptive action, never a synthetic UUID, and the actor is never client-supplied.
 - **`attendance_events`**: append-only by design (D-006). No update/delete API and no `updated_at`. Enforce with database privileges (no UPDATE/DELETE grant to the app role) and optionally a trigger; a trigger is **proposed**.
 - **`leave_balance_transactions`**: append-only ledger. The balance row is a materialized total that must be reconcilable from the ledger.
@@ -557,3 +558,4 @@ Available is `entitlement_days - used_days - pending_days` (D-007). The reservat
 | 2026-12-18 | Review fixes: `audit_logs` adds `actor_type` (`USER`/`SYSTEM`) with nullable `actor_user_id` (M-3); work-location reads accept `work_location:manage`, `attendance_config:manage`, or `employee:manage`, and `is_active` is documented as identity under `work_location:manage` (M-1, M-5). | SA |
 | 2026-12-18 | Finalized the EMP identity contract: renamed `employee_number` → `employee_no`, added `birth_date`, `address`, `user_id`, and `deactivated_at`, removed `end_date`, fixed the five-value `employee_status` enum, and recorded the `(tenant_id, email)` partial unique plus employee indexes. Left the status transition matrix and the dual account link open (EMP-OQ-01/02). | SA |
 | 2026-12-18 | EMP-OQ-02 resolved: `users.employee_id` is the single authoritative account FK; removed `employees.user_id`, its partial unique, and its FK. The API exposes `user_id` as a derived read-only value. No circular FK remains. | SA |
+| 2026-12-18 | D-033: replaced `sessions.ip_address` (`inet`) with `sessions.ip_hash`, and documented `audit_logs.ip_hash` as keyed HMAC-SHA-256 with a server secret. No raw IP columns remain; KI-008 reconciled. | SA |

@@ -52,6 +52,8 @@ Define the architecture of the Neoprism HRIS mobile ESS app so the MVP demo jour
 | D-019 | Login uses company code + email + password; company code optional when email is unique, required when ambiguous | Login screen accepts an optional company code; no tenant id is sent or stored |
 | D-022 | Password policy: minimum 12 characters, passphrases allowed, no mandatory composition rules | Client-side validation mirrors the policy for UX only; no composition hints |
 | D-023 | Location retention 90 days demo default, configurable server-side | App does not persist precise coordinates beyond the in-flight request |
+| D-032 | ADR-004 SYS defaults approved as the MVP baseline: 15-minute access token, 7-day sliding refresh with a 30-second grace, 30-day absolute session cap, platform secure storage | Matches §8.1–8.2; the app reads `expires_in` and never hardcodes lifetimes |
+| D-033 | Raw IP addresses are not persisted; a privacy-preserving hash is used where needed | App keeps no IP-based state and never persists or logs raw IPs; only tokens are stored, in secure storage (§8.6, §9) |
 | D-013 | Engineering documentation in English | This document |
 
 Functional behavior references: [[SRS-ATTENDANCE]], [[SRS-LEAVE]], [[PERMISSION-MATRIX]].
@@ -274,11 +276,13 @@ The MVP endpoint index is in [[API-CONTRACT]] §3 (e.g. `/auth/login`, `/auth/re
 - No logging of coordinates, tokens, passwords, or personal data. A privacy-safe logging facade drops/redacts sensitive fields.
 - Location is requested only for the clock action, not continuously in the background.
 - Precise coordinates are not persisted locally beyond the in-flight request; location retention (90-day demo default, configurable) is enforced server-side (D-023).
+- No raw IP addresses are persisted or logged (D-033). The app keeps no IP-based state; any diagnostic metadata is redacted or privacy-preserving. Only tokens are stored, and only in platform secure storage.
 
 ## 9. Observability
 
 - Minimal, privacy-safe diagnostics: structured logs for app events (screen opened, request outcome category) without payloads containing location or tokens.
 - Crash/error reporting (if adopted) must scrub location, tokens, and personal data before sending; a vendor choice is TODO and requires no founder approval only if it has no recurring cost.
+- Do not capture raw IP addresses in logs or crash reports (D-033); redact or hash any network metadata and never include PII.
 - No analytics that capture precise location.
 
 ## 10. Alternatives and trade-offs
@@ -381,3 +385,4 @@ Status enum values shown to the user come from the server contract (TODO) and ar
 | 2026-12-17 | Initial Flutter ESS mobile architecture from approved decisions (D-006, D-008, D-009, D-010, D-011, D-013, D-014). API-dependent details marked TODO. | mobile-engineer |
 | 2026-12-17 | Reconciled D-017–D-024: company-code login (D-019), no tenant id, forced-change without temporary-password display (D-017), password-policy UX (D-022), location retention (D-023), pending leave reservation (D-018); aligned errors to the [[API-CONTRACT]] §7 registry; clarified server-owned radius/accuracy/grace/timezone. Status remains `draft`. | mobile-engineer |
 | 2026-12-18 | Closed M-03 on mobile: replaced `UNAUTHENTICATED`/`FORBIDDEN` with `AUTH_UNAUTHENTICATED`/`AUTH_FORBIDDEN`, kept `TENANT_CONTEXT_FORBIDDEN`, added generic unknown-code fallback. Confirmed `company_code` in the OpenAPI `LoginRequest` and removed its TODO. Recorded SYS session parameters (15-min access, 7-day sliding refresh, 30-day absolute cap), platform secure-storage accessibility, single-flight refresh with a 30-second server grace, inactive-account and rate-limit behavior, mobile CSRF scope, and forced-change shell blocking. Updated open items. | mobile-engineer |
+| 2026-12-18 | Reviewed founder decisions D-029–D-033. D-029 (Employee provisioning) and D-031 (Manager detail-only) are web/admin concerns with no mobile behavior change; the app remains Employee-only. D-032 confirmed the ADR-004 token/session defaults already reflected in §8. Added IP-privacy guidance (D-033) to §2.1, §8.6, and §9. | mobile-engineer |

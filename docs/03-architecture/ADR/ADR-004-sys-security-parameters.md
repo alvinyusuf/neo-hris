@@ -12,9 +12,9 @@ tags: [hris, architecture, adr, security, authentication, tenant-isolation, audi
 
 ## Status
 
-Proposed. This ADR records SA-adopted technical defaults for parameters left open by the approved decisions D-005, D-008, D-009, and D-022 ([[DECISION-REGISTER]]). A status of **Adopted default (configurable)** is a technical default, *not* founder approval. **Needs founder approval** marks a value that changes a security or privacy boundary, cost, or legal posture. Founder approval of the technical documentation set remains pending.
+Proposed document; parameter baseline **approved**. This ADR records the SYS parameters for the MVP. As of **D-032 (2026-12-18)**, the values marked **Adopted default (configurable)** are the founder-approved **MVP implementation baseline**. "Approved baseline" means approved for MVP implementation only: every value remains configurable, and none is a legal or regulatory guarantee. Argon2id must still be benchmarked on target hardware before production release, and a production security review remains mandatory.
 
-One audit parameter is now founder-approved with conditions: audit retention `AUD-P-04` was approved as **365 days, configurable (demo default)** by D-026 on 2026-12-18. That approval is limited: production retention still requires legal/regulatory verification and no universal-compliance claim is made. No other parameter in this ADR is founder-approved. The four-role MVP set used by the permission split was reconfirmed by D-025 (Company Admin, HR Admin, Manager, Employee).
+Two parameters carry additional founder decisions: audit retention `AUD-P-04` is **365 days, configurable (demo default)**, approved with conditions by D-026 (production retention requires legal/regulatory verification; no universal-compliance claim), and client IP representation (`AUTH-P-13`, `AUD-P-01`) uses a keyed hash with no raw IP persistence (D-033). The four-role MVP set used by the permission split was reconfirmed by D-025 (Company Admin, HR Admin, Manager, Employee).
 
 ## Context
 
@@ -41,7 +41,7 @@ This ADR also records the permission split for work locations and company settin
 - Cons: blocks BE/FE/mobile parallel work, invites divergent guesses, and leaves security behavior undefined.
 
 ### Option B — Adopt explicit, configurable defaults with status labels (chosen)
-- Pros: unblocks implementation, keeps values configurable, distinguishes technical defaults from founder-approved decisions, and gives tests concrete expectations.
+- Pros: unblocks implementation, keeps values configurable, separates an approved MVP baseline from legal guarantees, and gives tests concrete expectations.
 - Cons: defaults may still change after benchmark, legal review, or founder approval.
 
 ### Option C — Hardcode the demo values
@@ -68,6 +68,7 @@ Adopt **Option B**. Each parameter below is configuration with an explicit key a
 | AUTH-P-10 | Concurrent refresh | Client single-flight; server 30-second grace returns the successor token; reuse outside the grace window revokes the family | Adopted default (configurable) | AUTH-OQ-10 | Prevents false reuse detection on retries without weakening theft detection. |
 | AUTH-P-11 | Rate limiting / lockout | 5 failed attempts / 15 min / account and 20 / 15 min / IP → `429 AUTH_RATE_LIMITED`; 15-minute lockout after 10 failures; no permanent lock | Adopted default (configurable) | AUTH-OQ-04 thresholds | Values are configuration; the policy shape follows D-022. |
 | AUTH-P-12 | Inactive-account response | Valid credentials + disabled user/tenant → `403 AUTH_ACCOUNT_DISABLED`; invalid credentials → generic `401 AUTH_INVALID_CREDENTIALS`; rate-limit lockout → `429 AUTH_RATE_LIMITED` | Adopted default (configurable) | AUTH-OQ-11 | The password is verified **before** any account-status disclosure, so an attacker without the password learns nothing. `LOCKED` due to rate limiting is a 429, not a 403. |
+| AUTH-P-13 | Client IP at rest (sessions) | Keyed HMAC-SHA-256 `ip_hash` using a server-held secret; no raw IP column. Same representation as audit `ip_hash`. | **Approved baseline (D-033, 2026-12-18)** | KI-008 | Preserves correlation for security investigation without raw-IP retention. The secret comes from environment/secret storage; rotating it makes older hashes non-correlatable. Retention follows the session row. |
 
 AUTH-OQ-08 (web vs mobile refresh transport) is resolved by the contract: web uses the `Set-Cookie` refresh cookie; mobile sends the refresh token in the JSON body and stores it per AUTH-P-09.
 
@@ -87,7 +88,7 @@ Clock-skew leeway is a small implementation constant (seconds), not a security p
 
 | ID | Parameter | Adopted value | Status | Resolves | Notes |
 |---|---|---|---|---|---|
-| AUD-P-01 | Audit record fields | `id`, `tenant_id`, `actor_user_id` (nullable), `actor_type`, `action`, `entity_type`, `entity_id`, redacted `before`/`after`, `request_id`, `ip_hash`, `user_agent`, `created_at` | Adopted default (configurable) | Audit field gap | No passwords, tokens, hashes, or precise coordinates. `ip_hash` is a keyed/one-way hash, never the raw address. |
+| AUD-P-01 | Audit record fields | `id`, `tenant_id`, `actor_user_id` (nullable), `actor_type`, `action`, `entity_type`, `entity_id`, redacted `before`/`after`, `request_id`, `ip_hash`, `user_agent`, `created_at` | Adopted default (configurable) | Audit field gap | No passwords, tokens, hashes, or precise coordinates. `ip_hash` is a keyed HMAC-SHA-256 of the client IP using a server-held secret; the raw address is never persisted (D-033). Sessions use the same representation (AUTH-P-13). |
 | AUD-P-02 | Attribution | Nullable `actor_user_id` plus `actor_type` enum (`USER`, `SYSTEM`). System jobs set `actor_type=SYSTEM` with a descriptive action; they never use a synthetic UUID. | Adopted default (configurable) | — | The actor comes from the authenticated principal, never from the client. |
 | AUD-P-03 | Integrity | Append-only; the application role has no `UPDATE`/`DELETE` grant; ids are immutable and never reused; a hash chain is optional future hardening | Adopted default (configurable) | — | Tamper evidence is primarily via database privileges. |
 | AUD-P-04 | Retention | 365 days, configurable (demo default) | **Approved with conditions (D-026, 2026-12-18)** | D-023 adjacent | Founder-approved as the demo default only. Production retention requires legal/regulatory verification before it is treated as compliant, and no universal-compliance claim is made. Purge strategy is in [[SECURITY-DESIGN]] §8. |
@@ -131,7 +132,7 @@ The two work-location write permissions are **never merged**. Reads are always t
 
 ## Migration / rollout plan
 
-Greenfield; no data migration. Bind each value as validated configuration (environment or a config file) with safe non-production defaults. Apply the parameters when the SYS auth, tenant extension, and audit modules are implemented. Re-run the Argon2id benchmark on target hardware and record any upward tuning here. Production retention remains blocked on legal input.
+Greenfield; no data migration. Bind each value as validated configuration (environment or a config file) with safe non-production defaults. Apply the parameters when the SYS auth, tenant extension, and audit modules are implemented. Re-run the Argon2id benchmark on target hardware and record any upward tuning here. Production retention remains blocked on legal input. Per D-032, the Argon2id benchmark is required before production release and a production security review is mandatory; neither is satisfied by this documentation.
 
 ## Related documents
 

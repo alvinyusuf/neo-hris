@@ -48,6 +48,7 @@ Legend: permission names follow [[PERMISSION-MATRIX]] (proposed naming). "Self/T
 | POST | `/employees` | Create employee (and optionally an account) | `employee:manage` |
 | GET | `/employees/{id}` | Employee detail | `employee:manage` / `employee:read:team` (direct report) / `employee:read:own` (self, ESS) |
 | PATCH | `/employees/{id}` | Update employee / status (deactivate) | `employee:manage` |
+| POST | `/employees/{id}/account` | Provision an Employee login account for an existing employee | `user:provision` |
 | GET | `/employees/{id}/emergency-contacts` | List emergency contacts | `employee:manage` or self |
 | POST | `/employees/{id}/emergency-contacts` | Add emergency contact | `employee:manage` or self |
 | PATCH | `/employees/{id}/emergency-contacts/{contactId}` | Update emergency contact | `employee:manage` or self |
@@ -88,6 +89,8 @@ Legend: permission names follow [[PERMISSION-MATRIX]] (proposed naming). "Self/T
 
 Explicitly **not** in MVP: `DELETE /employees/{id}` (no hard delete), attendance correction/approval endpoints, multi-level leave approval, attachments, half-day leave (D-016), Super Admin endpoints (D-005).
 
+**Employee account provisioning (D-029).** `POST /employees/{id}/account` requires `user:provision` and is tenant-scoped. HR Admin may use it to create an Employee login account for an existing employee; the account is linked through `users.employee_id` (the authoritative link). The endpoint assigns the `EMPLOYEE` role only: a request for any other role returns `403 AUTH_FORBIDDEN`. The temporary password is admin-supplied, policy-validated, stored only as an Argon2id hash, never returned or logged, and `must_change_password` is set. The action is audited as `user.provisioned` (actor, tenant, target employee/user, role; never the password). HR Admin does **not** receive `user:manage`; Company Admin retains full user and role management. The path mirrors `/employees/{id}/emergency-contacts`, keeping the employee as the parent resource; it is singular because an employee has at most one account.
+
 Work-location permission split (M-07, final): identity writes (including `is_active`) use `work_location:manage`; attendance-policy writes use `attendance_config:manage`; reads accept `work_location:manage`, `attendance_config:manage`, or `employee:manage` (read-only reference), always tenant-scoped. Employee only sees their assigned location through ESS; Manager has no list access. `POST /work-locations` uses `work_location:manage`, with policy fields initialized from tenant defaults. The two write permissions are **never merged**. [[PERMISSION-MATRIX]] is BA-owned; BA will align it to this rule (SA does not edit it).
 
 Company settings (M-16): `GET`/`PATCH /company-settings` are the API behind the web Pengaturan screen and require `company_settings:manage` (Company Admin in the MVP matrix). They cover the tenant profile and policy defaults; per-work-location values override those defaults.
@@ -110,6 +113,7 @@ Detailed schemas are in `openapi.yaml`. Summary:
 - `AttendancePolicyInput` (M-07): `gps_radius_m`, `gps_accuracy_threshold_m`, `late_grace_minutes`, `work_start_time`, `work_end_time`, `working_days`. Used only by `PATCH /work-locations/{id}/attendance-policy`.
 - `EmployeeCreateInput`: `employee_no`, `full_name`, `join_date` (required); `status` (optional, schema `EmployeeCreateStatus`, defaults to `ACTIVE`; explicit creation only in `ACTIVE`/`PROBATION`/`CONTRACT`; the full `EmployeeStatus` is used for responses and updates); `email`, `phone`, `birth_date`, `address`, `department_id`, `position_id`, `work_location_id`, `manager_id` (optional). `user_id` is **not** accepted.
 - `EmployeeUpdateInput`: every field above except `employee_no` (immutable business identifier) and `user_id` (derived), all optional (`minProperties: 1`), including `status`; deactivation sets `RESIGNED` or `INACTIVE`.
+- `EmployeeAccountProvisionInput` (D-029): `email`, `temporary_password` (required; write-only, policy-validated, never returned/logged), `role` (optional, default `EMPLOYEE`; only `EMPLOYEE` is accepted from a `user:provision` holder, otherwise `403`).
 - `EmergencyContactInput`, `DepartmentInput`, `PositionInput`: **provisional** field sets pending an employee-management SRS; see the TODO list in §13.
 
 ## 5. Response schemas
@@ -123,6 +127,7 @@ Detailed schemas are in `openapi.yaml`. Summary:
 - `WorkLocation`: identity fields plus the effective attendance-policy fields (radius, accuracy threshold, grace, schedule start/end, working days, timezone). Policy fields are read-only here and change only through `PATCH /work-locations/{id}/attendance-policy`.
 - `CompanySettings`: tenant profile and policy defaults (single resource).
 - `Employee`: canonical EMP fields. `user_id` is **read-only and derived** from `users.employee_id`; `deactivated_at` is server-managed; `tenant_id` is never returned (it comes from the principal).
+- `EmployeeAccount` (D-029): `user_id`, `employee_id`, `email`, `role`, `status`, `must_change_password`, `created_at`. It never contains a password or password hash.
 
 ## 6. Validation rules
 
@@ -137,6 +142,7 @@ Detailed schemas are in `openapi.yaml`. Summary:
 - Radius: distance ≤ configured radius (boundary semantics **Open**, OQ-ATT-03). GPS accuracy is a separate quality gate and never expands the radius (D-006).
 - Enum values are explicit and versioned; unknown values are rejected.
 - Employee: `employee_no` non-empty and unique per tenant; `full_name` non-empty; `join_date` a valid date; `email` a valid address when present; `birth_date` a valid date not in the future; `status` one of `ACTIVE`, `PROBATION`, `CONTRACT`, `RESIGNED`, `INACTIVE`, defaulting to `ACTIVE` when omitted at create; explicit creation status limited to `ACTIVE`/`PROBATION`/`CONTRACT`; `manager_id ≠ id` and must not create a cycle; referenced department/position/work location/manager must exist in the same tenant. `employee_no` and `user_id` are not accepted by PATCH, and `user_id` is not accepted by create. Semantic validation failures return `422` (`VALIDATION_FAILED` or an EMP-specific code) with field errors; malformed input returns `400`.
+- Employee account provisioning (D-029): `email` must be a valid address unique per tenant in `users`; `temporary_password` must satisfy D-022; `role` must be `EMPLOYEE` for a `user:provision` holder (any other value is `403 AUTH_FORBIDDEN`, not a schema error); the target employee must exist in the principal's tenant and must not already have an account (`409 EMP_USER_ALREADY_LINKED`).
 
 ## 7. Error semantics
 
@@ -185,6 +191,7 @@ This table is the single source of error codes. Other documents (including [[AUT
 | `EMP_MANAGER_CYCLE` | 422 | Manager assignment would create a reporting cycle | EMP contract |
 | `EMP_USER_ALREADY_LINKED` | 409 | Account is already linked to another employee (account-provisioning path; not an employee input field) | EMP contract |
 | `EMP_INVALID_REFERENCE` | 422 | Referenced department/position/work location/manager is absent, cross-tenant, or inactive | EMP contract |
+| `USER_DUPLICATE_EMAIL` | 409 | Login email already exists in the tenant | D-029 |
 | `ATT_EMPLOYEE_INVALID` | 422 | Inactive employee / not principal | SRS-ATT |
 | `ATT_CONFIG_MISSING` | 422 | Missing location/schedule/threshold | SRS-ATT |
 | `ATT_PERMISSION_DENIED` | 422 | Device location permission denied | SRS-ATT |
@@ -255,13 +262,17 @@ Canonical EMP contract, 2026-12-18. These are design-level acceptance criteria; 
 | AC-EMP-API-005 | Missing required fields, an invalid email/date, an unknown status, or a cross-tenant/inactive reference returns `422` (`VALIDATION_FAILED` or `EMP_INVALID_REFERENCE` for references) with field-level `errors[]`; malformed input (bad UUID syntax, unknown property) returns `400`; no row is written. |
 | AC-EMP-API-006 | `GET /employees` returns `{ data, pagination: { next_cursor, has_more } }`, defaults to 20 items, caps at 100, and honors `search`, `department_id`, and `status`; cursors are opaque and stable under inserts. |
 | AC-EMP-API-007 | `GET /employees/{id}` returns `200` for a same-tenant employee and `404 NOT_FOUND` for a cross-tenant or unknown id (existence is not disclosed). |
-| AC-EMP-API-008 | `PATCH /employees/{id}` updates allowed fields; changing `status` to `RESIGNED`/`INACTIVE` sets `deactivated_at` in the same transaction and preserves history; a disallowed transition returns `409 EMP_INVALID_STATUS_TRANSITION`. |
+| AC-EMP-API-008 | `PATCH /employees/{id}` updates allowed fields; changing `status` to `RESIGNED`/`INACTIVE` sets `deactivated_at` in the same transaction and preserves history; a disallowed transition returns `409 EMP_INVALID_STATUS_TRANSITION`. Per D-030, the full transition/rehire matrix is deferred outside Slice 1 (EMP-OQ-01). |
 | AC-EMP-API-009 | `PATCH` with `manager_id = id` returns `422 EMP_MANAGER_SELF`; a manager assignment that would create a cycle returns `422 EMP_MANAGER_CYCLE`; a manager/department/position/work-location id from another tenant in the body returns `422 EMP_INVALID_REFERENCE`. |
 | AC-EMP-API-010 | No `DELETE /employees/{id}` route exists (no hard delete); the OpenAPI document contains no employee delete operation. |
 | AC-EMP-API-011 | An unauthenticated request returns `401 AUTH_UNAUTHENTICATED`; an authenticated principal without `employee:manage` or `employee:read:own` on the list, or without `employee:manage`, `employee:read:team`, or `employee:read:own` on detail, returns `403 AUTH_FORBIDDEN`. |
 | AC-EMP-API-012 | On detail, `employee:read:team` sees only direct reports (`target.manager_id = principal.employee_id`); `employee:read:own` reads only self through ESS; `employee:manage` reads/writes tenant-wide. Manager list access is not approved (OQ-EMP-12), so `GET /employees` does not accept `employee:read:team` for now. Tenant scope always comes from the principal. |
 | AC-EMP-API-013 | `Employee` responses expose `user_id` as read-only, derived from `users.employee_id`; `user_id` is rejected by create and update (unknown property, `400`). The `users (tenant_id, employee_id)` partial unique prevents a second account for one employee. |
 | AC-EMP-API-014 | `PATCH` does not accept `employee_no` (whitelisted properties); attempting to change it returns `400` (unknown/immutable property). |
+| AC-EMP-API-015 | `POST /employees/{id}/account` with `user:provision` creates an Employee login account linked via `users.employee_id`, returns `201` with `EmployeeAccount` (no password/hash), sets `must_change_password`, and audits `user.provisioned` without the password. |
+| AC-EMP-API-016 | A `user:provision` holder requesting `role` other than `EMPLOYEE` receives `403 AUTH_FORBIDDEN` and no account is created; HR Admin never gains `user:manage`. |
+| AC-EMP-API-017 | Provisioning for an unknown or cross-tenant employee id returns `404 NOT_FOUND`; provisioning when the employee already has an account returns `409 EMP_USER_ALREADY_LINKED`; a duplicate tenant login email returns `409 USER_DUPLICATE_EMAIL`. |
+| AC-EMP-API-018 | Only a keyed HMAC-SHA-256 `ip_hash` is persisted for the provisioning request (audit and session); no raw IP appears in the database, logs, or response. |
 
 ## 14. Open items / TODO
 
@@ -272,14 +283,16 @@ Canonical EMP contract, 2026-12-18. These are design-level acceptance criteria; 
 | Dual account link `employees.user_id` vs `users.employee_id` | Resolved 2026-12-18 (EMP-OQ-02): `users.employee_id` is authoritative; `user_id` is derived read-only in responses |
 | EMP validation HTTP status (`400` canonical vs global `422`) | Resolved 2026-12-18: semantic field validation `422`, malformed input/`TENANT_CONTEXT_FORBIDDEN` `400`, duplicates/state conflicts `409` |
 | Manager direct-report employee read vs [[PERMISSION-MATRIX]] | Detail read uses `employee:read:team` (direct reports); the BA-owned matrix must be aligned. List access for managers is **not approved** — see OQ-EMP-12. |
-| OQ-EMP-12 Manager list access | **Open** — whether a Manager may list direct reports via `GET /employees` is a business question for BA/founder. `employee:read:team` was removed from the list endpoint; approval is needed before it is added back. |
+| OQ-EMP-12 Manager list access | **Open/deferred (D-031)** — Manager employee visibility is detail-only (`GET /employees/{id}`); list access is not implemented and is revisited after business requirements are approved. `employee:read:team` stays off the list endpoint. |
 | EMP error-code names vs [[SRS-EMPLOYEE]] | Resolved 2026-12-18: SRS uses the registry names (`EMP_DUPLICATE_EMPLOYEE_NO`, `VALIDATION_FAILED`, `BAD_REQUEST`, `EMP_INVALID_STATUS_TRANSITION`). |
 | `status` requiredness at create | Flagged — [[SRS-EMPLOYEE]] marks `status` required; this contract makes it optional with a server default of `ACTIVE`. Reconcile with BA. |
 | Organization (department/position) field set | TODO |
 | Work-location field ownership | Resolved (M-07): identity (including `is_active`) via `PATCH /work-locations/{id}` (`work_location:manage`); policy via `PATCH /work-locations/{id}/attendance-policy` (`attendance_config:manage`); reads accept `work_location:manage`, `attendance_config:manage`, or `employee:manage`. See [[DATABASE-DESIGN]] §4.7. |
 | Company-settings editable field set | Partially resolved (M-16): endpoint and `company_settings:manage` published; fields mirror `CompanySettings`; permission naming remains proposed in [[PERMISSION-MATRIX]] |
 | Emergency-contact field validation | TODO |
-| Whether employee creation also creates a user account in one call | TODO |
+| Whether employee creation also creates a user account in one call | Resolved (D-029): account provisioning is a separate `POST /employees/{id}/account` under `user:provision`; `POST /employees` does not create an account. |
+| D-030 Slice 1 employee lifecycle | Deferred: status-transition and rehire endpoints/rules are outside Slice 1 (EMP-OQ-01). Only basic employee creation and profile management (including documented deactivation) are contracted. |
+| `user:provision` in [[PERMISSION-MATRIX]] | Flagged — D-029 grants HR Admin provisioning of Employee accounts only; the BA-owned matrix must add `user:provision` without granting `user:manage`. |
 | Exact permission-name format (`resource:action:scope`) | Open (permission matrix §9) |
 | Refresh-token transport contract details for mobile vs web | Resolved: web cookie vs mobile body; the rotated successor is returned in `Set-Cookie` or in the body respectively ([[AUTHENTICATION-ARCHITECTURE]] §4.4) |
 | Rate limiting and lockout policy | Defaulted in [[ADR-004-sys-security-parameters]] AUTH-P-11; thresholds configurable |
@@ -310,3 +323,4 @@ Canonical EMP contract, 2026-12-18. These are design-level acceptance criteria; 
 | 2026-12-18 | Finalized the EMP identity data/API contract: employee endpoint scoping (tenant/manager/self), `search`/`department_id`/`status` filters, `EmployeeCreateInput`/`EmployeeUpdateInput`, the `EMP_*` error codes, and AC-EMP-API-001..014. Flagged the canonical `400` validation status against the global `422` convention and left transition rules and the dual account link open. | SA |
 | 2026-12-18 | EMP follow-up: EMP-OQ-02 resolved to `users.employee_id` (API `user_id` read-only), validation status standardized (`422` semantic, `400` malformed/tenant, `409` duplicate/state), creation `status` defaulted to `ACTIVE` with the three allowed explicit values, and manager reads aligned to `employee:read:team`/`employee:read:own`. | SA |
 | 2026-12-18 | Final SYS/EMP review fixes: AC-EMP-API-009 now uses `422` for manager/self/cycle/reference errors and documents body-reference `422 EMP_INVALID_REFERENCE` vs path-resource `404`; added `403 AUTH_ACCOUNT_DISABLED` and schema-backed `429 AUTH_RATE_LIMITED` to login; introduced `EmployeeCreateStatus`; removed manager list access (`employee:read:team`) pending OQ-EMP-12. | SA |
+| 2026-12-18 | Recorded D-029 to D-033: added `POST /employees/{id}/account` under `user:provision` (Employee role only, HR Admin without `user:manage`, audited), documented `EmployeeAccountProvisionInput`/`EmployeeAccount` and AC-EMP-API-015..018; deferred lifecycle transitions (D-030); kept Manager visibility detail-only (D-031, OQ-EMP-12); noted the approved ADR-004 baseline (D-032); documented the keyed `ip_hash` with no raw IP persistence (D-033). | SA |

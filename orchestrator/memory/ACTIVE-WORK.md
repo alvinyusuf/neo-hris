@@ -3,7 +3,7 @@ id: ACTIVE-WORK
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-17
+updated: 2026-12-18
 tags: [active-work, memory]
 ---
 
@@ -12,9 +12,10 @@ tags: [active-work, memory]
 ## Active tasks
 | Task ID | Objective | Status | Owner | Blocker | Next action | Source |
 |---|---|---|---|---|---|---|
-| TASK-INIT-001 | Initialization documentation and decision reconciliation | REVIEW | orchestrator | Founder technical approval pending (SYS defaults recorded; no High findings) | Request founder approval; then scaffold SYS | [[DECISION-REGISTER]] |
+| TASK-INIT-001 | Initialization documentation and decision reconciliation | DONE | orchestrator | None | None | [[DECISION-REGISTER]] |
+| TASK-SLICE-001 | Slice 1 scaffold and SYS/EMP foundation | IN_PROGRESS | orchestrator | Docker daemon not running; Flutter SDK absent | Scaffold Node apps, verify builds, report blocked acceptance items | [[SLICE-001-SYS-EMP-WEB]] |
 
-Founder decisions FD-01–FD-08 registered 2026-12-17 (D-017–D-024) and D-025–D-028 on 2026-12-18. QA designed 278 MVP test scenarios, 0 traceability orphans, none executed. SYS/EMP contracts finalized in ADR-004 and [[SLICE-001-SYS-EMP-WEB]]; development is gated on founder authorization.
+Founder decisions D-025–D-033 registered 2026-12-18. QA designed 294 MVP test scenarios, 0 traceability orphans, none executed. H-1 and H-2 resolved; documentation checkpoint approved; Slice 1 scaffolding authorized.
 
 ## Notes
 - No development task is active. Application scaffolding requires explicit founder approval.

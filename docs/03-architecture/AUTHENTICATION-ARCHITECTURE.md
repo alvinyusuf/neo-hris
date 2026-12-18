@@ -10,7 +10,7 @@ tags: [hris, architecture, authentication, session, security]
 
 # Authentication and Session Architecture
 
-> **Decision status:** The core approach is **approved** by the founder as D-008 ([[DECISION-REGISTER]]). The admin-assisted reset is **approved** as D-014 and refined by D-017. Login tenant resolution is approved as D-019 and the password policy as D-022. Remaining implementation parameters (token lifetimes, signing, Argon2id cost, cookie/CSRF details, refresh concurrency, inactive-account response) are recorded as explicit configurable defaults in [[ADR-004-sys-security-parameters]]; they are technical defaults, not founder approvals, and remain subject to technical documentation approval.
+> **Decision status:** The core approach is **approved** by the founder as D-008 ([[DECISION-REGISTER]]). The admin-assisted reset is **approved** as D-014 and refined by D-017. Login tenant resolution is approved as D-019 and the password policy as D-022. Remaining implementation parameters (token lifetimes, signing, Argon2id cost, cookie/CSRF details, refresh concurrency, inactive-account response, client-IP hashing) are recorded in [[ADR-004-sys-security-parameters]], whose defaults are now the founder-approved **MVP implementation baseline** (D-032). They remain configurable and are not a legal guarantee; an Argon2id benchmark before production and a production security review remain required.
 
 ## 1. Context and scope
 
@@ -57,7 +57,7 @@ Multi-factor authentication and single sign-on are **not specified** in the appr
 
 ### 2.3 Parameters
 
-All AUTH-OQ items are resolved. Founder decisions are cited directly; remaining implementation parameters are explicit configurable defaults in [[ADR-004-sys-security-parameters]] (AUTH-P-01 … AUTH-P-12), **not** founder approvals.
+All AUTH-OQ items are resolved. Founder decisions are cited directly; the remaining implementation parameters in [[ADR-004-sys-security-parameters]] (AUTH-P-01 … AUTH-P-13) are the founder-approved **MVP implementation baseline** (D-032). They remain configurable and are not a legal guarantee; an Argon2id benchmark before production and a production security review remain required.
 
 | ID | Resolution | Source |
 |---|---|---|
@@ -289,7 +289,7 @@ The temporary password is supplied by the administrator in the request body. The
 
 ## 5. Data flow
 
-Session state is server-side in PostgreSQL. The canonical **proposed** schema is the `sessions` table in [[DATABASE-DESIGN]] §4.3 (not yet approved): one row per refresh token, with `tenant_id`, `user_id`, `refresh_token_hash`, `family_id`, `replaced_by_session_id`, `expires_at`, `revoked_at`, `ip_address`, `user_agent`, and `created_at`.
+Session state is server-side in PostgreSQL. The canonical **proposed** schema is the `sessions` table in [[DATABASE-DESIGN]] §4.3 (not yet approved): one row per refresh token, with `tenant_id`, `user_id`, `refresh_token_hash`, `family_id`, `replaced_by_session_id`, `expires_at`, `revoked_at`, `ip_hash`, `user_agent`, and `created_at`. `ip_hash` is a keyed HMAC-SHA-256 of the client IP using a server-held secret; the raw IP is never stored (D-033, AUTH-P-13).
 
 Semantics this architecture assumes:
 
@@ -459,3 +459,4 @@ No data migration is required for a greenfield database. Parameter values are re
 | 2026-12-17 | Reconciled with D-017 (admin-supplied temporary password, 204, no secret returned), D-019 (email + optional company_code tenant resolution), D-022 (password policy); aligned error codes to the API-CONTRACT registry. | SA |
 | 2026-12-18 | Applied [[ADR-004-sys-security-parameters]] (token TTLs, HS256/`kid` rotation, Argon2id baseline, refresh hashing, cookie/CSRF, mobile storage, 30-second refresh grace, rate limits) and resolved AUTH-OQ-11: valid credentials + disabled → `403 AUTH_ACCOUNT_DISABLED`, invalid credentials → generic `401`, lockout → `429`. Aligned §2.3, §4.1, §4.3, §4.4, §7, §8. | SA |
 | 2026-12-18 | Review fixes: documented web-cookie vs mobile-body refresh transport and the rotated successor returned to mobile (H-1), named the `X-CSRF-Token` double-submit header, and replaced `passwordChangeRequired` with `must_change_password` (L-5). | SA |
+| 2026-12-18 | Reconciled with D-032/D-033: ADR-004 defaults described as the founder-approved MVP baseline (configurable, not a legal guarantee; Argon2id benchmark and production security review required), and `sessions.ip_address` replaced by keyed HMAC-SHA-256 `ip_hash` with no raw IP storage. | SA |

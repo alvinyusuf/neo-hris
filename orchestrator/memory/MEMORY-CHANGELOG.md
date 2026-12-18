@@ -9,6 +9,12 @@ tags: [memory, changelog]
 
 # Memory Changelog
 
+## 2026-12-18 — D-029–D-033 and Slice 1 authorization
+- Registered D-029–D-033: `user:provision` (HR Admin, Employee only), Slice 1 lifecycle scope, Manager detail-only, ADR-004 baseline approval, and IP privacy (`ip_hash` only).
+- H-1 (provisioning authority) and H-2 (account creation) resolved; independent re-check found no High.
+- QA now has 294 designed scenarios, zero traceability orphans, none executed.
+- Slice 1 scaffolding authorized. Docker daemon is not running and the Flutter SDK is absent; those acceptance items are blocked, not passed.
+
 ## 2026-12-18 — Slice 1 SYS/EMP preparation
 - Registered D-025–D-028: four-role reconfirmation, 365-day configurable audit retention (AUD-P-04, approved with conditions), first vertical slice, and development architecture reconfirmation.
 - Authored `SRS-EMPLOYEE`; finalized the EMP contract across SRS, permission matrix, database, API/OpenAPI, backend, and frontend; created `SLICE-001-SYS-EMP-WEB`.

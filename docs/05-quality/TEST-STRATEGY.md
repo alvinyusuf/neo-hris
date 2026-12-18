@@ -37,7 +37,7 @@ Verify the MVP demo end-to-end and protect tenant isolation, authorization, data
 
 - Test case: `TC-<DOMAIN>-NNN` ([[DOCUMENTATION-STANDARDS]] §4). Domains: `AUTH`, `TEN`, `AUD`, `WL`, `SET`, `ATT`, `LEV`, `ROLE`, `WEB`, `MOB`, and the Slice 1 domains `SYS` (SYS contract, acceptance-level), `EMP` (employee identity API), and `WEB-EMP` (web employee pages). `TC-SYS-*` is a slice view: where it repeats a detailed case from §5.9–§5.12, the detailed case is cross-referenced and remains authoritative.
 - Traceability targets: `FR-*`, `AC-*`, `BRULE-*`, `NT-*`, `NT-TEN-*`, `D-*`, and the SYS architecture sections (`AUTH`, `TENANT`, `SECURITY`, `DATABASE`, `BACKEND`, `PERMISSION-MATRIX`).
-- The SYS scenarios in §5.9–§5.13 are designed against the SYS contract recorded in [[ADR-004-sys-security-parameters]] (`AUTH-P-01` … `AUTH-P-12`, `TEN-P-01` … `TEN-P-05`, `AUD-P-01` … `AUD-P-04`). ADR-004 values are **configurable technical defaults, not founder approvals**; `AUD-P-04` (365-day retention) explicitly needs founder approval and legal verification. Tests assert the configured value, never a hardcoded literal.
+- The SYS scenarios in §5.9–§5.13 are designed against the SYS contract recorded in [[ADR-004-sys-security-parameters]] (`AUTH-P-01` … `AUTH-P-12`, `TEN-P-01` … `TEN-P-05`, `AUD-P-01` … `AUD-P-04`). ADR-004 values are the **approved MVP implementation baseline** (D-032) and remain fully configurable; `AUD-P-04` (365-day retention, D-026) is approved as a demo value, but production retention still requires legal verification. Tests assert the configured value, never a hardcoded literal.
 - Every scenario table row is a **design**, not an execution record. Execution uses [[TEMPLATE-TEST-CASE]] and [[TEMPLATE-TEST-REPORT]] and must record environment, command, date, expected/actual, and evidence.
 - Synthetic data only (D-012): one fictional company (~50 employees), at least two tenants for isolation tests, no real employee data or real coordinates.
 
@@ -357,6 +357,18 @@ Acceptance-level scenarios for [[SLICE-001-SYS-EMP-WEB]] (AC-SLICE-01 … AC-SLI
 | TC-SYS-033 | Unauthenticated request to a protected endpoint | Security negative | `401 AUTH_UNAUTHENTICATED` | AC-EMP-API-011; NT-08; TC-AUTH-018 |
 | TC-SYS-034 | Audit and application logs after login, reset, reuse, and tenant denial | Security negative | No password, temporary password, token, hash, cookie, or precise location; actor is the verified principal | AC-SYS-AUD-04, AC-SYS-AUD-06; D-017, D-023 |
 | TC-SYS-035 | Access-token `tid`/`sub` disagree with the stored session | Security negative | Session revoked; `principal_mismatch` audited; `401` | AC-SYS-TEN-09; TC-AUTH-044, TC-TEN-011 |
+| TC-SYS-036 | HR Admin with `user:provision` provisions an Employee account for an existing employee | Integration | Account created and linked through `users.employee_id`; role is Employee; tenant from the principal; provisioning audited | D-029; AC-SLICE-05; FRONTEND §6.1 |
+| TC-SYS-037 | `user:provision` attempts to assign Company Admin, HR Admin, or Manager | Security negative | `403 AUTH_FORBIDDEN`; no account or role change | D-029; PERMISSION-MATRIX; AC-EMP-023 |
+| TC-SYS-038 | HR Admin with `user:provision` attempts unrestricted user administration (change a role, reset another user's password, manage arbitrary accounts) | Security negative | Denied; `user:provision` is narrower than `user:manage`; Company Admin keeps full `user:manage` | D-029 |
+| TC-SYS-039 | `user:provision` targets a tenant B employee, or the client sends `tenant_id` | Security negative | Foreign target `404`; client tenant `400 TENANT_CONTEXT_FORBIDDEN`; no cross-tenant link | D-029; D-009 |
+| TC-SYS-040 | Inspect the audit event after provisioning | Security negative | Row records actor, tenant, target employee, assigned Employee role, and outcome; no password, token, or hash | D-029; AC-SYS-AUD-04 |
+| TC-SYS-041 | Manager reads a direct report's detail | Integration | `200`, read-only, through `employee:read:team` | D-031; D-015; AC-EMP-010 |
+| TC-SYS-042 | Manager calls the employee list endpoint | Security negative | `403 AUTH_FORBIDDEN`; Manager list access is not implemented | D-031; OQ-FE-14 (closed for MVP) |
+| TC-SYS-043 | Manager reads a peer, superior, or another manager's direct report | Security negative | Denied/`404`; no data returned | D-031; AC-EMP-011; NT-18 |
+| TC-SYS-044 | Inspect audit rows after login, failure, and an employee change | Security negative | No raw IP address; only the documented `ip_hash`; no raw-IP field is persisted in audit | D-033; AUD-P-01; SECURITY §7 |
+| TC-SYS-045 | Inspect session rows and their schema after login/refresh | Integration (DB) | No raw IP persisted; `sessions.ip_hash` and `audit_logs.ip_hash` use the same keyed HMAC-SHA-256 representation, so investigation correlation remains possible | D-033; AUTH-P-13 |
+| TC-SYS-046 | Same client IP twice, then a different IP | Integration | Same keyed hash for the same IP; a different hash for a different IP; the hash is keyed and not reversible | D-033 |
+| TC-SYS-047 | Inspect application logs after login/refresh/failure | Security negative | No raw IP address in logs; at most the same non-reversible hash | D-033 |
 
 ### 5.15 Slice 1 EMP identity (`TC-EMP-001`+)
 
@@ -401,6 +413,8 @@ Employee identity API for [[SRS-EMPLOYEE]] (`FR-EMP-001` … `FR-EMP-016`, `AC-E
 | TC-EMP-035 | Unauthenticated employee request | Security negative | `401 AUTH_UNAUTHENTICATED` | V-EMP-01; AC-EMP-API-011 |
 | TC-EMP-036 | Authenticated principal without any employee permission | Security negative | `403 AUTH_FORBIDDEN` | V-EMP-02; AC-EMP-API-011 |
 | TC-EMP-037 | Concurrent update of the same employee | Integration (concurrency) | **Blocked:** optimistic-concurrency behavior is OQ-EMP-07 | Open |
+| TC-EMP-038 | Status transition or rehire (for example ACTIVE → PROBATION → RESIGNED → ACTIVE) | Integration | **Blocked / not tested:** complex transition and rehire behavior is deferred pending OQ-EMP-04 and D-030; no transition beyond approved basic create/profile management is asserted; the issue register owns it | D-030; OQ-EMP-04 |
+| TC-EMP-039 | Send `user_id` or an `account` object on employee create/update | Integration | `400` (unknown/immutable property); account linking is a separate `user:provision` (Employee role) or `user:manage` (Company Admin) path, not an employee field | FR-EMP-009; AC-EMP-API-013; D-029 |
 
 ### 5.16 Slice 1 web EMP identity (`TC-WEB-EMP-001`+)
 
@@ -425,6 +439,8 @@ Next.js pages from [[FRONTEND-ARCHITECTURE]] §6.1. Permission gating in the UI 
 | TC-WEB-EMP-015 | Cross-tenant or unknown employee id in the URL | Web E2E/security | Generic not-found state; the UI does not differentiate the two cases | D-009; AC-EMP-004 |
 | TC-WEB-EMP-016 | Token storage, cookie, CSRF, and expiry | Web E2E/security | No token in `localStorage`; refresh cookie `HttpOnly`; CSRF header on mutations; expired access token refreshes once | AC-SLICE-02; D-008; TC-WEB-006, TC-AUTH-028 |
 | TC-WEB-EMP-017 | Full slice journey | Web E2E | login → employee list → create → detail → edit → status change → logout, with audit rows and no cross-tenant data | AC-SLICE-01…07 |
+| TC-WEB-EMP-018 | Manager navigation | Web E2E | No Karyawan list entry (or the list is blocked); a direct report's detail is reachable read-only; no create/edit/status controls | D-031; PERMISSION-MATRIX |
+| TC-WEB-EMP-019 | HR Admin provisions an Employee account from employee detail | Web E2E | Provision action is shown with `user:provision`; the role is fixed to Employee with no role selector; the success state shows no password or token; the audit row exists | D-029 |
 
 ## 6. Mandatory negative coverage summary
 
@@ -584,7 +600,7 @@ Re-verified 2026-12-18 against the current SRS revisions. This revision adds the
 |---|---|---|
 | SRS-ATTENDANCE | 14 FR, 15 AC | None |
 | SRS-LEAVE | 16 FR, 19 AC | None |
-| SRS-EMPLOYEE | 16 FR, 21 AC | None (see §7.6) |
+| SRS-EMPLOYEE | 19 FR, 26 AC | None (see §7.6) |
 | BRD-ATTENDANCE | 12 BRULE | None |
 | BRD-LEAVE | 16 BRULE | None |
 | AUTHENTICATION-ARCHITECTURE | SYS auth contract | None (TC-AUTH-020 … TC-AUTH-046; Slice 1 view TC-SYS-001 … TC-SYS-020) |
@@ -627,19 +643,19 @@ Every SYS baseline item maps to at least one scenario. "Source" is the controlli
 
 ### 7.6 Employee SRS traceability
 
-Re-verified 2026-12-18 against [[SRS-EMPLOYEE]] (16 FR, 21 AC). Every FR and AC maps to at least one Slice 1 scenario; no orphan exists. This is a mapping result, not execution evidence.
+Re-verified 2026-12-18 against [[SRS-EMPLOYEE]] after the BA changes (**19 FR, 26 AC**): V-EMP statuses are aligned to the contract registry, `user_id` is a read projection, and the D-029 provisioning flow is added as FR-EMP-017 … FR-EMP-019 / AC-EMP-022 … AC-EMP-026. Every FR and AC maps to at least one scenario; no orphan exists. This is a mapping result, not execution evidence.
 
 | FR | AC | Test scenarios |
 |---|---|---|
 | FR-EMP-001 | AC-EMP-001, 002, 019, 020 | TC-EMP-001, TC-EMP-002, TC-EMP-003, TC-EMP-004, TC-EMP-005 |
 | FR-EMP-002 | AC-EMP-003 | TC-EMP-007, TC-EMP-008, TC-EMP-030 |
 | FR-EMP-003 | AC-EMP-015 | TC-EMP-017, TC-EMP-018, TC-EMP-019 |
-| FR-EMP-004 | AC-EMP-004, 009, 010, 011 | TC-EMP-021, TC-EMP-022, TC-EMP-023, TC-EMP-024, TC-EMP-025 |
+| FR-EMP-004 | AC-EMP-004, 009, 010, 011 | TC-EMP-021, TC-EMP-022, TC-EMP-023, TC-EMP-024, TC-EMP-025, TC-SYS-041 |
 | FR-EMP-005 | AC-EMP-006 | TC-EMP-026 |
-| FR-EMP-006 | AC-EMP-007, 008, 014 | TC-EMP-027, TC-EMP-028, TC-EMP-033 |
+| FR-EMP-006 | AC-EMP-007, 008, 014 | TC-EMP-027, TC-EMP-028, TC-EMP-033, TC-EMP-038 (blocked) |
 | FR-EMP-007 | AC-EMP-009 | TC-EMP-022 |
-| FR-EMP-008 | AC-EMP-010, 011 | TC-EMP-023, TC-EMP-024 |
-| FR-EMP-009 | AC-EMP-012 | TC-EMP-014, TC-EMP-015 |
+| FR-EMP-008 | AC-EMP-010, 011 | TC-EMP-023, TC-EMP-024, TC-SYS-041, TC-SYS-042, TC-SYS-043 |
+| FR-EMP-009 | AC-EMP-012 | TC-EMP-014, TC-EMP-015, TC-EMP-039, TC-SYS-036 |
 | FR-EMP-010 | AC-EMP-013 | TC-EMP-011, TC-EMP-012 |
 | FR-EMP-011 | AC-EMP-005 | TC-EMP-013 |
 | FR-EMP-012 | AC-EMP-002, 014, 019, 021 | TC-EMP-005, TC-EMP-006, TC-EMP-010, TC-EMP-028, TC-EMP-030, TC-EMP-031 |
@@ -647,6 +663,9 @@ Re-verified 2026-12-18 against [[SRS-EMPLOYEE]] (16 FR, 21 AC). Every FR and AC 
 | FR-EMP-014 | AC-EMP-016 | TC-EMP-032 |
 | FR-EMP-015 | AC-EMP-008 | TC-EMP-033 |
 | FR-EMP-016 | AC-EMP-009, 010, 011 | TC-EMP-022, TC-EMP-023, TC-EMP-024, TC-EMP-032 |
+| FR-EMP-017 | AC-EMP-022, 024 | TC-SYS-036, TC-SYS-039, TC-WEB-EMP-019 |
+| FR-EMP-018 | AC-EMP-023, 025 | TC-SYS-037, TC-SYS-038 |
+| FR-EMP-019 | AC-EMP-022, 024 | TC-SYS-039, TC-SYS-040 |
 
 | AC | Test scenario |
 |---|---|
@@ -659,9 +678,9 @@ Re-verified 2026-12-18 against [[SRS-EMPLOYEE]] (16 FR, 21 AC). Every FR and AC 
 | AC-EMP-007 | TC-EMP-027 |
 | AC-EMP-008 | TC-EMP-033, TC-SYS-031 |
 | AC-EMP-009 | TC-EMP-022 |
-| AC-EMP-010 | TC-EMP-023 |
-| AC-EMP-011 | TC-EMP-024 |
-| AC-EMP-012 | TC-EMP-014 |
+| AC-EMP-010 | TC-EMP-023, TC-SYS-041 |
+| AC-EMP-011 | TC-EMP-024, TC-SYS-043 |
+| AC-EMP-012 | TC-EMP-014, TC-EMP-039, TC-SYS-036 |
 | AC-EMP-013 | TC-EMP-011, TC-EMP-012 |
 | AC-EMP-014 | TC-EMP-006, TC-EMP-028 |
 | AC-EMP-015 | TC-EMP-018, TC-EMP-019, TC-EMP-020 |
@@ -671,6 +690,11 @@ Re-verified 2026-12-18 against [[SRS-EMPLOYEE]] (16 FR, 21 AC). Every FR and AC 
 | AC-EMP-019 | TC-EMP-003 |
 | AC-EMP-020 | TC-EMP-002 |
 | AC-EMP-021 | TC-EMP-009, TC-EMP-030 |
+| AC-EMP-022 | TC-SYS-036, TC-WEB-EMP-019 |
+| AC-EMP-023 | TC-SYS-037 |
+| AC-EMP-024 | TC-SYS-039 |
+| AC-EMP-025 | TC-SYS-038 |
+| AC-EMP-026 | TC-SYS-042, TC-WEB-EMP-018 |
 
 ### 7.7 Slice 1 SYS acceptance traceability
 
@@ -708,6 +732,18 @@ Maps the SYS acceptance criteria used by [[SLICE-001-SYS-EMP-WEB]] to scenarios.
 | AC-SYS-AUD-06 | TC-SYS-034, TC-AUD-002 |
 | AC-SYS-AUD-07 | TC-AUD-002 |
 
+### 7.8 Founder decision traceability (D-029 … D-033)
+
+| Decision | Requirement | Test scenario(s) |
+|---|---|---|
+| D-029 | `user:provision`; HR Admin provisions an Employee account only; Company Admin keeps `user:manage`; tenant-scoped and audited | TC-SYS-036, TC-SYS-037, TC-SYS-038, TC-SYS-039, TC-SYS-040, TC-EMP-039, TC-WEB-EMP-019 |
+| D-030 | Complex lifecycle/rehire deferred; basic create/profile only | TC-EMP-038 (blocked), TC-EMP-028 (terminal deactivation only) |
+| D-031 | Manager detail-only direct-report access; no list | TC-SYS-041, TC-SYS-042, TC-SYS-043, TC-WEB-EMP-018 |
+| D-032 | ADR-004 SYS defaults are the approved MVP baseline, still configurable | TC-SYS-001 … TC-SYS-035 and §5.9–§5.13 |
+| D-033 | No raw IP persisted; `sessions.ip_hash` and audit `ip_hash` share one keyed HMAC-SHA-256 representation | TC-SYS-044, TC-SYS-045, TC-SYS-046, TC-SYS-047 |
+
+D-029 … D-033 are recorded in [[DECISION-REGISTER]] and are now reflected in [[SRS-EMPLOYEE]], [[PERMISSION-MATRIX]], [[API-CONTRACT]], `openapi.yaml`, and the architecture documents. Remaining gaps are tracked in §8.
+
 ## 8. Untestable or blocked criteria
 
 | Item | Status | Reason |
@@ -726,24 +762,28 @@ Maps the SYS acceptance criteria used by [[SLICE-001-SYS-EMP-WEB]] to scenarios.
 | Mock-location detection | Out of MVP | OQ-ATT-006 open; not a requirement |
 | Team attendance view for Manager | Out of MVP | D-015 / PERMISSION-MATRIX |
 | Employee-management field validation | Partial | Employee SRS missing; API fields are TODO |
-| SYS parameter baseline (TTLs, grace, `kid`, cookie/CSRF, rate limits, lockout) | Configurable default | Recorded in [[ADR-004-sys-security-parameters]] as **proposed technical defaults, not founder approvals**; tests assert configured values |
+| SYS parameter baseline (TTLs, grace, `kid`, cookie/CSRF, rate limits, lockout) | Approved baseline | [[ADR-004-sys-security-parameters]] values are approved as the MVP implementation baseline (D-032) and remain configurable; tests assert configured values, not literals |
 | Signing-key rotation | Testable with config | Active + previous key accepted, 90-day rotation (AUTH-P-04); an older `kid` must be rejected |
 | Session scope of a self-service password change | Blocked | AUTH §4.5 leaves "all sessions except current" open; ADR-004 does not resolve it |
-| Audit-log retention legal sufficiency | Untestable now | `AUD-P-04` needs founder approval and legal verification (D-023) |
-| Audit-log retention value | Needs approval | 365 days is an adopted demo default (`AUD-P-04`), not an approved or compliant value |
-| Argon2id cost | Testable with benchmark | `AUTH-P-05` is a baseline to tune upward on target hardware; a pass requires recorded benchmark evidence |
+| Audit-log retention legal sufficiency | Untestable now | Production retention still requires legal/regulatory verification (D-026, D-032); the demo value is approved |
+| Audit-log retention value | Approved demo value | 365 days is approved for the MVP demo (D-026, D-032), not a claim of universal compliance |
+| Argon2id cost | Testable with benchmark | `AUTH-P-05` is the approved baseline; D-032 requires a benchmark before production release and a pass needs recorded evidence |
 | Work-location read permission | Conflict | ADR-004 says `work_location:manage` or `attendance_config:manage`; API §3 says `employee:manage` or `attendance_config:manage` (TC-WL-005) |
 | Audit actor for system actions | Conflict | ADR-004 `AUD-P-02` says an explicit system actor; DATABASE §4.4 says `actor_user_id` is null for system actions (TC-AUD-002) |
-| Employee status transition matrix | Blocked | OQ-EMP-04: transitions after create and rehire rules are undecided; only terminal deactivation is asserted (TC-EMP-027, TC-EMP-028) |
+| Employee status transition matrix | Blocked | D-030 defers complex transitions/rehire; OQ-EMP-04 remains in the issue register; only terminal deactivation is asserted (TC-EMP-027, TC-EMP-028, TC-EMP-038) |
 | Employee update concurrency | Blocked | OQ-EMP-07: no ETag/`updated_at` precondition (TC-EMP-037) |
-| Manager employee list vs detail | Blocked | OQ-EMP-12 / OQ-FE-14: whether `employee:read:team` includes the `GET /employees` list (TC-SYS-029, TC-WEB-EMP-013) |
-| Employee + account creation authority | Blocked | OQ-EMP-05: HR Admin demo flow vs `user:manage` Company Admin (TC-EMP-014, TC-EMP-015) |
+| Manager employee list | Out of Slice 1 | D-031 keeps Manager access detail-only; `GET /employees` is not implemented for Manager (TC-SYS-042, TC-WEB-EMP-018) |
+| Employee + account provisioning authority | Resolved | D-029; `user:provision` and `POST /employees/{id}/account` are published in [[PERMISSION-MATRIX]], [[API-CONTRACT]], and `openapi.yaml`. OQ-EMP-05 remains only for a possible single-call create+provision flow (TC-SYS-036 … TC-SYS-040, TC-WEB-EMP-019) |
 | Personal-field visibility under `employee:manage` | Open | PERMISSION-MATRIX §9: field-level restriction for birth date/address/contact is undecided (TC-EMP-021, TC-EMP-022) |
-| EMP error status conflicts | Conflict | `EMP_MANAGER_SELF`/`EMP_MANAGER_CYCLE`: SRS V-EMP-08 says `400`, API registry and OpenAPI say `422`; invalid cursor: SRS V-EMP-13 says `422`, BACKEND §5.6.9 says `400`; invalid reference: SRS/API `400`/`422` vs BACKEND §5.6.4 `404` (TC-EMP-011, TC-EMP-013, TC-EMP-020) |
+| EMP error status conflicts | Conflict | Cross-tenant reference in the body: SRS/API say `422 EMP_INVALID_REFERENCE`, BACKEND §5.6.4 says `404`; path ids remain `404`. Manager self/cycle (`422`), malformed cursor (`400`), and out-of-range limit (`422`) are now aligned (TC-EMP-013) |
 | `status` requiredness at create | Partial | SRS §10 makes it optional with default `ACTIVE`; API-CONTRACT §14 flags the SRS as marking it required (TC-EMP-002) |
 | Emergency contacts | Partial | Field validation and business behavior are TODO (OQ-EMP-06); only route existence and authorization are testable |
 | Web inactive-account message | Partial | UI copy is unspecified; assert non-disclosure, not exact text (TC-WEB-EMP-004) |
 | Password-change session scope | Blocked | AUTH §4.5 leaves the scope of revocation open (TC-SYS-013) |
+| `sessions.ip_hash` vs audit `ip_hash` | Resolved in contract | D-033 implemented: [[DATABASE-DESIGN]] uses `sessions.ip_hash` (no `ip_address`) and `audit_logs.ip_hash`, both keyed HMAC-SHA-256; the secret is deployment-held (TC-SYS-045) |
+| IP-hash specification | Specified | Keyed HMAC-SHA-256 with a server-held secret; same representation in sessions and audit; secret rotation makes older hashes non-correlatable by design (TC-SYS-044 … TC-SYS-047) |
+| `user:provision` contract | Resolved | D-029; `user:provision` and `POST /employees/{id}/account` are published in [[PERMISSION-MATRIX]], [[API-CONTRACT]], `openapi.yaml`, and [[SRS-EMPLOYEE]] (TC-SYS-036 … TC-SYS-040) |
+| Production security review and Argon2id benchmark | Untestable now | Required before production release by D-032; outside the automated suite |
 
 ## 9. Test data and environments
 
@@ -773,16 +813,18 @@ Every run records command, environment, date, expected/actual result, and output
 3. Five scenarios are blocked on open questions (OQ-ATT-03/04/05/07, OQ-LEV-02); OQ-LEV-05/06/07/08 affect assertions and data setup.
 4. 90-day retention is a demo configuration, not a compliance claim; legal verification is pending (D-023).
 5. Performance and availability have no targets, so they cannot be tested yet.
-6. Exact rate-limit thresholds, token TTLs, cookie/CSRF details, and lockout policy are recorded in [[ADR-004-sys-security-parameters]] as configurable defaults; some index documents ([[API-CONTRACT]] §13, [[HRIS-MVP-demo]] Annex A.5) may still describe them as open until reconciled. See item 10.
-7. Employee-management and organization field sets are provisional (no employee SRS), which limits TC-WEB-001/002 precision.
+6. Exact rate-limit thresholds, token TTLs, cookie/CSRF details, and lockout policy are recorded in [[ADR-004-sys-security-parameters]] and approved as the MVP baseline (D-032); they remain configurable, and some index documents ([[API-CONTRACT]] §13, [[HRIS-MVP-demo]] Annex A.5) may still describe them as open until reconciled. See item 10.
+7. Employee-management and organization field sets are provisional, which limits TC-WEB-001/002 precision; [[SRS-EMPLOYEE]] now exists but several fields remain open (OQ-EMP-01/06/09/11).
 8. AC-ATT-008 is a client UX assertion; unit tests cannot prove it, so it needs widget and physical-device evidence.
 9. Dashboard metric definitions are only at MVP-summary level; TC-WEB-005 may need refinement when counts are specified.
-10. The SYS parameter baseline (token TTLs, rotation grace, HS256/`kid`, cookie/CSRF, rate limits, lockout, audit retention) is recorded in [[ADR-004-sys-security-parameters]] as **proposed configurable defaults**, not founder approvals. `AUD-P-04` retention needs approval and legal verification. Tests may drift if the values change.
+10. The SYS parameter baseline (token TTLs, rotation grace, HS256/`kid`, cookie/CSRF, rate limits, lockout, audit retention) is approved as the MVP implementation baseline in [[ADR-004-sys-security-parameters]] (D-032) and stays configurable. `AUD-P-04` retention is approved for the demo (D-026) but production legal verification is still pending. Tests may drift if the values change.
 11. No SYS implementation, harness, or environment exists, so all new SYS scenarios are `not-run`; a designed negative test is not proof that the system rejects the request.
 12. Concurrency scenarios need real PostgreSQL row locks and a controllable clock; they cannot be validated on SQLite or with mocked time only.
 13. The Slice 1 scenarios (TC-SYS, TC-EMP, TC-WEB-EMP) are designs; none has been executed, and no SYS, EMP, or web implementation exists.
-14. SRS-EMPLOYEE traceability is complete, but several EMP assertions are blocked or in conflict (manager status codes, cursor status code, reference status code, transition matrix, concurrency, manager list scope). See §8; a pass cannot be claimed until the contract owner reconciles them.
+14. SRS-EMPLOYEE traceability is complete (19 FR, 26 AC), but some EMP assertions remain blocked: lifecycle transitions/rehire per D-030, update concurrency OQ-EMP-07, and the cross-tenant reference status conflict. See §8.
 15. Web EMP E2E (TC-WEB-EMP) needs a running Next.js app and API against PostgreSQL; no harness or environment exists.
+16. IP privacy (D-033) is implemented in the contract: sessions and audit both store keyed HMAC-SHA-256 `ip_hash`, with no raw IP column. The deployment secret and rotation policy are operational responsibilities; tests assert non-reversibility and correlation behavior only.
+17. OQ-EMP-05 remains partially open only for whether employee creation and account provisioning can happen in one call; `user:provision` itself is published as `POST /employees/{id}/account`.
 
 ## 13. Related documents
 
@@ -820,3 +862,5 @@ Every run records command, environment, date, expected/actual result, and output
 | 2026-12-17 | QA revision: added the MVP scenario catalogue (AUTH/TEN/ATT/LEV/ROLE/WEB/MOB), mapped every FR/AC/BRULE of both SRS documents, reported zero orphans, recorded blocked/untestable items, and stated that no test has been executed. | QA |
 | 2026-12-18 | Extended for the SYS contract baseline: added TC-AUTH-020 … TC-AUTH-046, TC-TEN-010 … TC-TEN-030, TC-AUD-001 … TC-AUD-013, TC-WL-001 … TC-WL-010, TC-SET-001 … TC-SET-009, and the concurrency/idempotency cases (TC-AUTH-024/025/026, TC-LEV-034/035/036); re-verified SRS traceability (no orphans); added SYS traceability §7.5; aligned parameter references to [[ADR-004-sys-security-parameters]]; recorded that no test has been executed. | QA |
 | 2026-12-18 | Slice 1 (SYS + EMP identity on web): added TC-SYS-001 … TC-SYS-035, TC-EMP-001 … TC-EMP-037, and TC-WEB-EMP-001 … TC-WEB-EMP-017; added SRS-EMPLOYEE traceability §7.6 and Slice 1 SYS acceptance traceability §7.7; reported zero SRS-EMPLOYEE orphans; recorded EMP contract conflicts and blocked cases in §8; re-confirmed 278 unique test IDs (189 before this revision). No test has been executed. | QA |
+| 2026-12-18 | Founder decisions D-029 … D-033: added TC-SYS-036 … TC-SYS-047 (`user:provision`, Manager detail-only, IP privacy), TC-EMP-038 (lifecycle blocked per D-030), TC-EMP-039 (`user_id` not accepted), and TC-WEB-EMP-018/019; added decision traceability §7.8; re-verified SRS-EMPLOYEE after the BA changes (16 FR, 21 AC, zero orphans); aligned SYS-default references to D-032; re-confirmed 294 unique test IDs. No test has been executed. | QA |
+| 2026-12-18 | Reconciliation with the finished SA/BA revisions (no scenario ID or count change): SRS-EMPLOYEE re-verified at **19 FR / 26 AC** with zero orphans (added FR-EMP-017..019 and AC-EMP-022..026 mappings); D-033 marked implemented (`sessions.ip_hash`, keyed HMAC-SHA-256, no raw IP); `user:provision` and `POST /employees/{id}/account` marked published, removing the contract-pending notes; lifecycle/rehire (D-030) and Manager list (D-031) remain blocked/deferred; 294 unique test IDs re-confirmed. No test has been executed. | QA |

@@ -363,6 +363,62 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
 
+  /employees/{id}/account:
+    parameters:
+      - $ref: '#/components/parameters/EmployeeIdParam'
+    post:
+      tags: [Employees]
+      operationId: provisionEmployeeAccount
+      summary: Provision an Employee login account
+      description: >-
+        Requires user:provision (HR Admin). Creates an Employee login account
+        for an existing employee, linked via users.employee_id. Only the
+        EMPLOYEE role may be assigned; any other role returns 403. The
+        admin-supplied temporary password is policy-validated, stored only as an
+        Argon2id hash, never returned or logged, and must_change_password is
+        set. Tenant-scoped and audited as user.provisioned; the audit and
+        session rows store only a keyed HMAC-SHA-256 ip_hash, never a raw IP
+        (D-033). HR Admin does not receive user:manage.
+      x-permissions:
+        - user:provision
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmployeeAccountProvisionInput'
+      responses:
+        '201':
+          description: Account provisioned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeeAccount'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: AUTH_FORBIDDEN (missing user:provision, or requested role is not EMPLOYEE).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: EMP_USER_ALREADY_LINKED or USER_DUPLICATE_EMAIL.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: VALIDATION_FAILED or AUTH_PASSWORD_POLICY.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
   /employees/{id}/emergency-contacts:
     parameters:
       - $ref: '#/components/parameters/EmployeeIdParam'
@@ -2146,6 +2202,53 @@ components:
           format: uuid
         status:
           $ref: '#/components/schemas/EmployeeStatus'
+
+    EmployeeAccountProvisionInput:
+      type: object
+      description: >-
+        Requires user:provision. role defaults to EMPLOYEE; a user:provision
+        holder may not assign any other role (403).
+      additionalProperties: false
+      required: [email, temporary_password]
+      properties:
+        email:
+          type: string
+          format: email
+          description: Login identity; unique per tenant in users.
+        temporary_password:
+          type: string
+          minLength: 12
+          writeOnly: true
+          description: Admin-supplied temporary password; validated against policy and never returned or logged.
+        role:
+          $ref: '#/components/schemas/UserRole'
+          default: EMPLOYEE
+          description: HR Admin (user:provision) may request only EMPLOYEE; other values return 403 AUTH_FORBIDDEN.
+
+    EmployeeAccount:
+      type: object
+      description: Safe account representation; never contains a password or hash.
+      required: [user_id, employee_id, email, role, status, must_change_password]
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        employee_id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/UserRole'
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE, LOCKED]
+        must_change_password:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
 
     EmployeeList:
       type: object

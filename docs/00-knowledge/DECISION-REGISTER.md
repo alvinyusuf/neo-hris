@@ -48,12 +48,17 @@ Approved during project initialization after review of the Initialization Decisi
 | D-026 | FC-02 | Audit retention (AUD-P-04) | Demo audit retention is 365 days and configurable. Production retention requires legal/regulatory verification. No universal compliance is claimed. | Security/Privacy |
 | D-027 | FC-03 | First vertical slice | SYS authentication, tenant context, permission enforcement, audit service, employee identity CRUD, Next.js web integration, and PostgreSQL integration with negative security tests. | Delivery |
 | D-028 | FC-04 | Development architecture | Modular monolith using NestJS, Next.js, Flutter, PostgreSQL, and Prisma. This reconfirms D-002/D-003. | Architecture |
+| D-029 | Founder 2026-12-18 | Employee account provisioning | A dedicated `user:provision` permission. HR Admin may provision an Employee login account linked to an existing employee record and may only provision the Employee role. HR Admin cannot create/assign Company Admin, HR Admin, or Manager roles. Company Admin retains full user/role management. Provisioning is tenant-scoped and audited. HR Admin does not receive unrestricted `user:manage`. | Security/Authorization |
+| D-030 | Founder 2026-12-18 | Employee lifecycle scope | Complex status-transition and rehire rules are deferred outside Slice 1. Only approved basic employee creation and profile management are implemented. Unresolved lifecycle requirements remain in the issue register. | Product/Business |
+| D-031 | Founder 2026-12-18 | Manager employee visibility | Manager access remains detail-only under an explicitly authorized direct-report scope. Manager employee list access is not implemented yet and is revisited after business requirements are approved. | Product/Security |
+| D-032 | Founder 2026-12-18 | SYS technical defaults | ADR-004 adopted defaults are approved as the MVP implementation baseline, preserving all configurable parameters and security requirements. Argon2id must be benchmarked before production release; a production security review remains mandatory. | Security/Technical |
+| D-033 | Founder 2026-12-18 | IP privacy | Raw IP addresses are not persisted in audit events. Use a documented privacy-preserving hash strategy and reconcile `sessions.ip_address` with the audit schema consistently, preserving security-investigation needs without unnecessary raw-IP retention. | Privacy/Security |
 
 Detailed business rules live in [[BRD-ATTENDANCE]], [[BRD-LEAVE]], and the SRS documents once authored. Canonical technical design lives in `docs/03-architecture/`.
 
 ## Decision status summary
 
-- **Approved:** D-001 (project brief), D-004 through D-028 (founder; D-017 to D-024 approved 2026-12-17; D-025 to D-028 approved 2026-12-18).
+- **Approved:** D-001 (project brief), D-004 through D-033 (founder; D-017 to D-024 approved 2026-12-17; D-025 to D-028 and D-029 to D-033 approved 2026-12-18).
 - **Confirmed 2026-12-17:** D-002 (see D-020), D-003 (see D-021); reconfirmed 2026-12-18 by D-028.
 - **Deferred:** see below.
 
@@ -88,8 +93,8 @@ Status 2026-12-17: attendance and leave business rules are addressed by D-006 an
 - [ ] Define payroll scope and detailed rules (outside MVP). (Deferred)
 - [ ] Select first fingerprint hardware integration (outside MVP). (Deferred)
 - [x] Confirm detailed attendance and leave business rules before implementation. → D-006, D-007
-- [ ] Decide account-creation authority (OQ-EMP-05): HR Admin demo flow vs `user:manage` Company Admin.
-- [ ] Decide EMP status-transition matrix and Manager list-vs-detail scope (OQ-EMP-04, OQ-EMP-12).
+- [x] Decide account-creation authority (OQ-EMP-05): HR Admin demo flow vs `user:manage` Company Admin. → D-029 (`user:provision`, Employee role only).
+- [x] Decide EMP status-transition matrix and Manager list-vs-detail scope (OQ-EMP-04, OQ-EMP-12). → D-030 (deferred), D-031 (detail-only).
 
 Use [[TEMPLATE-ADR]] for technical decisions and update this register with links.
 
@@ -100,3 +105,4 @@ Use [[TEMPLATE-ADR]] for technical decisions and update this register with links
 | 2026-12-17 | Recorded founder-approved initialization decisions D-004 to D-016; marked attendance/leave rules addressed; documented deferred items, demo assumptions, and limitations. | orchestrator |
 | 2026-12-17 | Registered founder approvals FD-01 to FD-08 as D-017 to D-024; confirmed D-002/D-003 via D-020/D-021. | orchestrator |
 | 2026-12-18 | Registered founder approvals D-025 to D-028: four-role reconfirmation, 365-day configurable audit retention (AUD-P-04), first vertical slice, and development architecture reconfirmation. | orchestrator |
+| 2026-12-18 | Registered founder approvals D-029 to D-033: `user:provision` account provisioning, Slice 1 lifecycle scope, Manager detail-only visibility, SYS technical defaults baseline, and IP-privacy reconciliation. | orchestrator |

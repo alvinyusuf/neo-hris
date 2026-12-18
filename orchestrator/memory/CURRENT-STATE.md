@@ -3,13 +3,13 @@ id: CURRENT-STATE
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-17
+updated: 2026-12-18
 tags: [project-state, memory]
 ---
 
 # Current Project State
 
-> Verified by direct repository inspection on 2026-12-17 (initialization session). The initial independent review is complete and its findings were reconciled; the final re-review found no Critical/High but several Medium/Low documentation items remain. Treat non-reviewed documents as draft/proposed rather than contracts.
+> Verified by direct repository inspection on 2026-12-18. The latest independent review was reconciled: no Critical/High remains after D-029 and the H-1 fix; residual Medium/Low items are tracked in [[KNOWN-ISSUES]]. Non-approved documents remain draft/proposed.
 
 ## Repository baseline (verified)
 - Git branch `main`, commit `0f52ebd initial commit`; working tree clean at session start.
@@ -27,9 +27,10 @@ tags: [project-state, memory]
 - [x] Decision register records D-004 to D-016 as founder-approved.
 - [x] Initial independent review completed; findings reconciled through the decision-closure phase.
 - [x] Founder decisions FD-01 to FD-08 registered as D-017 to D-024; D-002/D-003 confirmed.
-- [x] QA designed 278 MVP test scenarios with zero traceability orphans (none executed).
+- [x] Founder decisions D-025–D-033 registered (roles, audit retention, Slice 1, architecture, provisioning, lifecycle scope, Manager detail-only, SYS baseline, IP privacy).
+- [x] QA designed 294 MVP test scenarios with zero traceability orphans (none executed).
 - [x] Final independent re-review completed (0 Critical/High; 6 Medium/10 Low documentation items remain).
-- [ ] Founder approval of technical contracts.
+- [x] Founder approved SYS defaults and authorized Slice 1 scaffolding (D-032, 2026-12-18).
 
 ## Implementation snapshot
 No application implementation exists. Attendance, leave, authentication, tenant isolation, and mobile capabilities are documented only. Do not infer completion from documentation.
