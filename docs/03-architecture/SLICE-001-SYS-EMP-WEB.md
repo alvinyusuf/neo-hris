@@ -54,6 +54,7 @@ docker-compose.yml   PostgreSQL for local/dev/test
 | TASK-SLICE-000 (milestone gate; no task record) | orchestrator/founder | — | This plan | Explicit development authorization | Founder approves the slice and SYS defaults | None (gate) |
 | TASK-SCAF-001 | SA | TASK-SLICE-000 (gate); record: None | [[SYSTEM-ARCHITECTURE]], [[HRIS-MVP-demo]] §9 | Monorepo skeleton, lint/typecheck/build, `.env.example`, CI | Empty apps build; no secrets committed | CI lint/typecheck/build |
 | TASK-DB-001 | BE | SCAF-001 | [[DATABASE-DESIGN]], [[ADR-004-sys-security-parameters]] | Compose PostgreSQL, Prisma schema/migration baseline (tenants, users, sessions, audit_logs, org, employees), seed demo tenant | Migration applies from empty DB; `prisma validate` passes | Forward migration on a disposable DB; verify the documented rollback procedure; seed idempotent |
+| [[TASK-DB-002]] | orchestrator (BE implements) | DB-001 | [[DATABASE-DESIGN]] §7/§4.4 (narrow baseline), [[DECISION-REGISTER]] D-009/D-033 | Eight `tenant_id → tenants(id)` FKs, Prisma tenant relations and back-relations, two-stage `NOT VALID`/`VALIDATE` migration | AC-TEN-01…11 | Disposable-DB migration, FK-negative, and rollback-convergence tests |
 | TASK-SYS-001 | BE | DB-001 | [[AUTHENTICATION-ARCHITECTURE]], [[ADR-004-sys-security-parameters]], [[API-CONTRACT]] §7 | Auth module: login (company_code optional), refresh rotation/grace/reuse, logout, admin reset (204), forced change, self-service change (D-034), Argon2id, rate limit, CSRF | AC-SYS-AUTH-01…18; no plaintext password/token returned or logged | Unit + integration AUTH cases; cookie/body transport; reuse detection |
 | TASK-SYS-002 | BE | SYS-001 | [[TENANT-ISOLATION-ARCHITECTURE]], [[ADR-002-tenant-isolation]] | Tenant context (ALS), Prisma extension registry, composite-FK usage, raw-SQL guard | AC-SYS-TEN-01…09; cross-tenant 404; client tenant 400 | Two-tenant negative suite per endpoint |
 | TASK-SYS-003 | BE | SYS-002 | [[PERMISSION-MATRIX]], [[SRS-EMPLOYEE]] | Permission catalog, guard, service-level scope checks for 4 roles | Role/scope matrix enforced; no self-approval; manager direct reports only | Role-negative matrix; IDOR tests |
@@ -63,6 +64,8 @@ docker-compose.yml   PostgreSQL for local/dev/test
 | TASK-WEB-002 | FE | EMP-001, WEB-001 | [[FRONTEND-ARCHITECTURE]] §6.1, [[SRS-EMPLOYEE]] | Employee list/detail/create/edit/status pages + provisioning UI | Pages match contract; permission-gated; 400/403/404/409 mapped | Component tests; E2E employee journey |
 | TASK-QA-001 | QA | EMP-001, WEB-002 | [[TEST-STRATEGY]], SRS AC | Executed integration/security/E2E evidence for the slice | All slice tests pass or are justified; no unexecuted claim | Real PostgreSQL; cross-tenant; role; audit; web E2E |
 | [[TASK-REV-001]] | reviewer | QA-001 | All slice artifacts | Independent review with severity findings | 0 Critical/High before DONE | Read-only review |
+
+**DB-002/SYS-001 sequencing:** both may edit `schema.prisma`, so only one may edit it at a time. TASK-DB-002 is not a hard dependency of TASK-SYS-001 and does not block it. If both proceed, TASK-DB-002 migrates first and TASK-SYS-001 regenerates its migration against the updated schema.
 
 ## 7. Acceptance criteria
 - [ ] AC-SLICE-01: Company Admin/HR Admin can sign in on web and reach the employee pages.

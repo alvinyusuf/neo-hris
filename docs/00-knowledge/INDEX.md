@@ -45,6 +45,16 @@ Entry point for project knowledge. Read this first, then follow only relevant li
 - [[ADR-002-tenant-isolation]] — tenant isolation decision.
 - [[ADR-003-api-contract-conventions]] — API contract conventions.
 - [[ADR-004-sys-security-parameters]] — SYS auth/tenant/audit parameter defaults.
+- [[SYS001-OPTION-B-CONTRACT-CLOSURE]] — Option B identity contract analysis, contradiction register, security acceptance matrix.
+- [[SYS001-D019-AMENDMENT-PROPOSAL-V2]] — proposed D-019 amendment (NOT YET FOUNDER-APPROVED).
+- [[SYS001-D019-AMENDMENT-PROPOSAL-V3]] — revised D-019 amendment text with error mapping, transition policy, ledger contract, and retention (NOT YET FOUNDER-APPROVED).
+- [[SYS001-D019-AMENDMENT-PROPOSAL-V4]] — V4 incorporating conditional approval: error codes, T0/T2 ownership, lock order, platform security tables (CONDITIONAL APPROVAL, NOT YET OFFICIAL).
+- [[SYS001-FOUNDER-DECISION-MATRIX]] — consolidated SYS-001 founder decision preparation.
+- [[SYS001-OPTION-B-INDEPENDENT-REVIEW]] — independent contract/security review of the Option B documents.
+- [[SYS001-SECURITY-GAP-CLOSURE]] — H-1/H-2/H-3 security contract addendum (lockout identity, timing, IP throttling).
+- [[SYS001-FOUNDER-DECISION-MATRIX-V2]] — revised SYS-001 founder decision preparation.
+- [[SYS001-FOUNDER-REVIEW-PACKAGE]] — consolidated Option B founder review with decisions FF-01…FF-14.
+- [[SYS001-FOUNDER-DECISION-RECONCILIATION]] — explicit FF dispositions; only founder-explicit options recorded as approved.
 - [[DECISION-CLOSURE-PLAN]] — founder decisions, review triage, and reconciliation plan.
 - [[SLICE-001-SYS-EMP-WEB]] — first vertical slice (SYS + EMP identity on web) specification and task plan.
 - [[DOCUMENTATION-STANDARDS]] — metadata, templates, linking, lifecycle.

@@ -39,6 +39,15 @@ model Tenant {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  users             User[]
+  sessions          Session[]
+  auditLogs         AuditLog[]
+  departments       Department[]
+  positions         Position[]
+  workLocations     WorkLocation[]
+  employees         Employee[]
+  emergencyContacts EmergencyContact[]
+
   @@map("tenants")
 }
 
@@ -59,6 +68,7 @@ model User {
 
   employee Employee? @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction)
   sessions Session[]
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@unique([tenantId, email])
   @@unique([tenantId, id])
@@ -80,7 +90,8 @@ model Session {
   userAgent           String?   @map("user_agent")
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  user User @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade, onUpdate: NoAction)
+  user   User   @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade, onUpdate: NoAction)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@unique([tenantId, id])
   @@index([tenantId, userId])
@@ -90,20 +101,21 @@ model Session {
 
 /// Append-only audit log. actor_user_id is a value without an FK so history survives.
 model AuditLog {
-  id           String         @id @default(uuid()) @db.Uuid
-  tenantId     String?        @map("tenant_id") @db.Uuid
-  actorUserId  String?        @map("actor_user_id") @db.Uuid
-  actorType    AuditActorType @default(USER) @map("actor_type")
-  action       String
-  entityType   String         @map("entity_type")
-  entityId     String?        @map("entity_id") @db.Uuid
-  before       Json?
-  after        Json?
-  metadata     Json?
-  requestId    String?        @map("request_id") @db.Uuid
-  ipHash       String?        @map("ip_hash")
-  userAgent    String?        @map("user_agent")
-  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  id          String         @id @default(uuid()) @db.Uuid
+  tenantId    String?        @map("tenant_id") @db.Uuid
+  actorUserId String?        @map("actor_user_id") @db.Uuid
+  actorType   AuditActorType @default(USER) @map("actor_type")
+  action      String
+  entityType  String         @map("entity_type")
+  entityId    String?        @map("entity_id") @db.Uuid
+  before      Json?
+  after       Json?
+  metadata    Json?
+  requestId   String?        @map("request_id") @db.Uuid
+  ipHash      String?        @map("ip_hash")
+  userAgent   String?        @map("user_agent")
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenant      Tenant?        @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([tenantId, createdAt])
   @@index([actorUserId])
@@ -119,6 +131,7 @@ model Department {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   employees Employee[]
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@unique([tenantId, name])
   @@unique([tenantId, id])
@@ -134,6 +147,7 @@ model Position {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   employees Employee[]
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@unique([tenantId, name])
   @@unique([tenantId, id])
@@ -141,19 +155,20 @@ model Position {
 }
 
 model WorkLocation {
-  id                      String   @id @default(uuid()) @db.Uuid
-  tenantId                String   @map("tenant_id") @db.Uuid
-  name                    String
-  latitude                Decimal  @db.Decimal(9, 6)
-  longitude               Decimal  @db.Decimal(9, 6)
-  gpsRadiusM              Int      @map("gps_radius_m")
-  gpsAccuracyThresholdM   Decimal? @map("gps_accuracy_threshold_m") @db.Decimal(6, 2)
-  timezone                String
-  isActive                Boolean  @default(true) @map("is_active")
-  createdAt               DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt               DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                    String   @id @default(uuid()) @db.Uuid
+  tenantId              String   @map("tenant_id") @db.Uuid
+  name                  String
+  latitude              Decimal  @db.Decimal(9, 6)
+  longitude             Decimal  @db.Decimal(9, 6)
+  gpsRadiusM            Int      @map("gps_radius_m")
+  gpsAccuracyThresholdM Decimal? @map("gps_accuracy_threshold_m") @db.Decimal(6, 2)
+  timezone              String
+  isActive              Boolean  @default(true) @map("is_active")
+  createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   employees Employee[]
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@unique([tenantId, name])
   @@unique([tenantId, id])
@@ -162,31 +177,32 @@ model WorkLocation {
 
 /// Employee master data. No hard delete: RESIGNED/INACTIVE + deactivated_at.
 model Employee {
-  id              String         @id @default(uuid()) @db.Uuid
-  tenantId        String         @map("tenant_id") @db.Uuid
-  employeeNo      String         @map("employee_no")
-  fullName        String         @map("full_name")
-  email           String?
-  phone           String?
-  birthDate       DateTime?      @map("birth_date") @db.Date
-  address         String?
-  departmentId    String?        @map("department_id") @db.Uuid
-  positionId      String?        @map("position_id") @db.Uuid
-  workLocationId  String?        @map("work_location_id") @db.Uuid
-  managerId       String?        @map("manager_id") @db.Uuid
-  joinDate        DateTime       @map("join_date") @db.Date
-  status          EmployeeStatus @default(ACTIVE)
-  deactivatedAt   DateTime?      @map("deactivated_at") @db.Timestamptz(6)
-  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id             String         @id @default(uuid()) @db.Uuid
+  tenantId       String         @map("tenant_id") @db.Uuid
+  employeeNo     String         @map("employee_no")
+  fullName       String         @map("full_name")
+  email          String?
+  phone          String?
+  birthDate      DateTime?      @map("birth_date") @db.Date
+  address        String?
+  departmentId   String?        @map("department_id") @db.Uuid
+  positionId     String?        @map("position_id") @db.Uuid
+  workLocationId String?        @map("work_location_id") @db.Uuid
+  managerId      String?        @map("manager_id") @db.Uuid
+  joinDate       DateTime       @map("join_date") @db.Date
+  status         EmployeeStatus @default(ACTIVE)
+  deactivatedAt  DateTime?      @map("deactivated_at") @db.Timestamptz(6)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  department      Department?      @relation(fields: [tenantId, departmentId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction, map: "employees_department_id_fkey")
-  position        Position?        @relation(fields: [tenantId, positionId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction, map: "employees_position_id_fkey")
-  workLocation    WorkLocation?    @relation(fields: [tenantId, workLocationId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction, map: "employees_work_location_id_fkey")
-  manager         Employee?        @relation("EmployeeManager", fields: [tenantId, managerId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction, map: "employees_manager_id_fkey")
-  directReports   Employee[]       @relation("EmployeeManager")
-  user            User?
+  department        Department?        @relation(fields: [tenantId, departmentId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction, map: "employees_department_id_fkey")
+  position          Position?          @relation(fields: [tenantId, positionId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction, map: "employees_position_id_fkey")
+  workLocation      WorkLocation?      @relation(fields: [tenantId, workLocationId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction, map: "employees_work_location_id_fkey")
+  manager           Employee?          @relation("EmployeeManager", fields: [tenantId, managerId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction, map: "employees_manager_id_fkey")
+  directReports     Employee[]         @relation("EmployeeManager")
+  user              User?
   emergencyContacts EmergencyContact[]
+  tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@unique([tenantId, employeeNo])
   @@unique([tenantId, email])
@@ -210,6 +226,7 @@ model EmergencyContact {
   updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Cascade, onUpdate: NoAction)
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@index([tenantId, employeeId])
   @@map("emergency_contacts")

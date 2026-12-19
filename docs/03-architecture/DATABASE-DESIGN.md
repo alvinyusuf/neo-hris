@@ -4,13 +4,13 @@ type: database-design
 status: proposed
 owner: SA
 created: 2026-12-15
-updated: 2026-12-18
+updated: 2026-12-19
 tags: [hris, database, prisma, postgresql]
 ---
 
 # Database Design
 
-> **Status: proposed.** This document translates founder-approved decisions (D-004 … D-024) and the proposed BRD/SRS into a technical data design. It is not an approved implementation contract and no Prisma schema exists yet. Items marked **Open** are not decided and must not be invented by implementers.
+> **Status: proposed.** This document translates founder-approved decisions (D-004 … D-024) and the proposed BRD/SRS into a technical data design. It is not an approved implementation contract. A Slice 1 baseline Prisma schema exists, but the full design is not implemented. Items marked **Open** are not decided and must not be invented by implementers.
 
 ## 1. Scope and source requirements
 
@@ -104,7 +104,7 @@ Cardinality/optionality notes:
 |---|---|---|---|---|
 | id | uuid | No | gen_random_uuid() | Tenant PK (no tenant_id column). |
 | name | text | No | — | Company display name. |
-| slug | text | No | — | URL/console-safe identifier; global unique. |
+| company_code | text | No | — | Authentication login identifier; global unique. A URL/display `slug`, if the product needs one, is a separate identifier and is not implemented in Slice 1. |
 | default_timezone | text | No | 'Asia/Jakarta' | IANA zone used when a location has none (**Open** fallback rule, OQ-ATT-05). |
 | default_work_start_time | time | No | '08:00' | Tenant default schedule start (D-006). Demo value, configurable. |
 | default_work_end_time | time | No | '17:00' | Tenant default schedule end. |
@@ -123,7 +123,7 @@ Note: policy values live in the database so they are configurable (BRULE-ATT-011
 | Column | Type | Nullable | Default | Notes |
 |---|---|---|---|---|
 | employee_id | uuid | Yes | — | Optional link to an employee (composite FK). At most one account per employee via partial unique `(tenant_id, employee_id) WHERE employee_id IS NOT NULL` (§6.1). |
-| email | citext | No | — | Login identity. Unique per tenant: `(tenant_id, email)`. Login resolves the tenant from the email plus an optional `company_code` (D-019); global uniqueness is not required. |
+| email | text | No | — | Login identity. Unique per tenant: `(tenant_id, email)`, with a functional unique index `(tenant_id, lower(email))` (founder-approved 2026-12-19; not yet implemented). Login resolves the tenant from `company_code` (founder decision 2026-12-19; D-019 amendment pending, so official D-019 still says optional). Global email uniqueness is not required. |
 | password_hash | text | No | — | Argon2id (D-008). Never logged. |
 | must_change_password | boolean | No | false | Set true after admin reset (D-014). |
 | role | user_role | No | 'EMPLOYEE' | MVP fixed role: `COMPANY_ADMIN`, `HR_ADMIN`, `MANAGER`, `EMPLOYEE`. Permission checks map role → permissions in application code (D-005); normalization to role/permission tables is **Open** (owned by auth design). |
@@ -216,7 +216,7 @@ Canonical EMP identity contract (2026-12-18). `employees` is tenant-owned.
 | full_name | text | No | — | |
 | join_date | date | No | — | Employment start date. |
 | status | employee_status | No | 'ACTIVE' | `ACTIVE`, `PROBATION`, `CONTRACT`, `RESIGNED`, `INACTIVE`. See §4.8.1. |
-| email | citext | Yes | — | Work email. Unique per tenant when present: `(tenant_id, email) WHERE email IS NOT NULL`. |
+| email | text | Yes | — | Work email. Unique per tenant when present. The active schema uses a plain `UNIQUE (tenant_id, email)`; PostgreSQL already allows multiple NULLs, so it is functionally equivalent to a partial unique for NULLs. Case-insensitive enforcement and a functional index remain Open (D-041 covers `users.email` only). |
 | phone | text | Yes | — | |
 | birth_date | date | Yes | — | Personal data; minimize exposure. |
 | address | text | Yes | — | Personal data; minimize exposure. |
@@ -366,9 +366,10 @@ The enum is `ACTIVE`, `PROBATION`, `CONTRACT`, `RESIGNED`, `INACTIVE`.
 
 | Table | Constraint | Rationale |
 |---|---|---|
-| `tenants` | `UNIQUE (slug)` | Global tenant identifier. |
+| `tenants` | `UNIQUE (company_code)` | Global tenant login identifier (canonical; case-insensitive matching by application normalization). |
 | all tenant-owned tables | `UNIQUE (tenant_id, id)` | Composite-FK target for tenant consistency. |
-| `users` | `UNIQUE (tenant_id, email)` | Login identity within tenant; tenant resolved with optional `company_code` (D-019). |
+| `users` | `UNIQUE (tenant_id, email)` | Login identity within tenant; tenant resolved by `company_code` (D-019 amendment pending). |
+| `users` | `UNIQUE (tenant_id, lower(email))` | Case-insensitive login uniqueness (founder-approved 2026-12-19; requires a functional index migration and duplicate scan). |
 | `users` | `UNIQUE (tenant_id, employee_id) WHERE employee_id IS NOT NULL` | At most one account per employee (partial unique). |
 | `sessions` | `UNIQUE (refresh_token_hash)` | Prevent duplicate token material. |
 | `employees` | `UNIQUE (tenant_id, employee_no)` | Employee number unique per tenant; also serves as the `(tenant_id, employee_no)` lookup index. |
@@ -566,3 +567,4 @@ Available is `entitlement_days - used_days - pending_days` (D-007). The reservat
 | 2026-12-18 | EMP-OQ-02 resolved: `users.employee_id` is the single authoritative account FK; removed `employees.user_id`, its partial unique, and its FK. The API exposes `user_id` as a derived read-only value. No circular FK remains. | SA |
 | 2026-12-18 | D-033: replaced `sessions.ip_address` (`inet`) with `sessions.ip_hash`, and documented `audit_logs.ip_hash` as keyed HMAC-SHA-256 with a server secret. No raw IP columns remain; KI-008 reconciled. | SA |
 | 2026-12-18 | H-1 contract fix: added `sessions.absolute_expires_at` (immutable family anchor for the 30-day cap) and `sessions.rotated_at` (30-second grace bound), with cleanup/index rules that preserve the anchor. Session-row retention stays open. The Prisma change is TASK-SYS-001 implementation, not this task. | SA |
+| 2026-12-19 | Founder-approved identity alignment (documentation only): `tenants.company_code` is the login identifier (a display/URL slug is separate and not implemented); `users.email` is `text` with a planned functional unique index `(tenant_id, lower(email))` instead of `citext`. D-019 remains unmodified; its amendment is pending. No schema or migration was changed. | orchestrator |

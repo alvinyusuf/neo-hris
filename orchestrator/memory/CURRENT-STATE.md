@@ -12,7 +12,7 @@ tags: [project-state, memory]
 > Verified by direct repository inspection on 2026-12-18. The latest independent review was reconciled: no Critical/High remains after D-029 and the H-1 fix; residual Medium/Low items are tracked in [[KNOWN-ISSUES]]. Non-approved documents remain draft/proposed.
 
 ## Repository baseline (verified)
-- Git branch `feat/sys-foundation`, HEAD `8584693` (remote branch points to the same commit); working tree contained the documented cleanup edits (9 modified + 1 untracked) at task start, with no unrelated changes overwritten.
+- Git branch `feat/sys-foundation`, HEAD `5b40a8d` (remote branch points to the same commit; `origin/main` is `4a42c36`). The tree was clean at task start; the Gate 1 TASK-DB-002 documentation edits are uncommitted (no commit authorized). (Corrects the stale `8584693` recorded earlier.)
 - Slice 1 scaffold exists: `apps/api`, `apps/web`, `apps/mobile`, `packages/shared`, Prisma schema, package manifests, Docker Compose, and CI. No feature implementation exists.
 - Stack is scaffolded (NestJS, Next.js, Flutter skeleton, PostgreSQL Compose, Prisma, modular monolith).
 - Agent definitions: orchestrator, pm, ba, sa, fe, be, qa, reviewer, and mobile-engineer.
@@ -24,14 +24,16 @@ tags: [project-state, memory]
 - [x] Architecture: system, authentication, tenant isolation, database/ERD, API contract, OpenAPI 3.1, security, frontend, backend, mobile.
 - [x] ADR-001, ADR-002, ADR-003, ADR-004.
 - [x] Test strategy updated.
-- [x] Decision register records D-004 to D-034 as founder-approved.
+- [x] Decision register records D-004 to D-037 as founder-approved.
 - [x] Initial independent review completed; findings reconciled through the decision-closure phase.
 - [x] Founder decisions FD-01 to FD-08 registered as D-017 to D-024; D-002/D-003 confirmed.
-- [x] Founder decisions D-025–D-034 registered (roles, audit retention, Slice 1, architecture, provisioning, lifecycle scope, Manager detail-only, SYS baseline, IP privacy, password-change scope).
+- [x] Founder decisions D-025–D-037 registered (roles, audit retention, Slice 1, architecture, provisioning, lifecycle scope, Manager detail-only, SYS baseline, IP privacy, password-change scope, narrow TASK-DB-002 tenant baseline, Gate 2 validation authorization, Gate 3 implementation authorization).
 - [x] QA designed 303 MVP test scenarios, 0 duplicate definitions, 0 orphan IDs (none executed).
 - [x] Final independent governance review completed: 0 Critical/High; residual Medium/Low documentation items are tracked in [[KNOWN-ISSUES]].
 - [x] Founder approved SYS defaults and authorized Slice 1 scaffolding (D-032, 2026-12-18).
 - [x] PostgreSQL 16 via Docker Compose started; initial migration applied; tables, FKs, and unique indexes verified (2026-12-18).
+- [x] TASK-DB-002 documentation persisted, Gate 2 technical validation completed on disposable databases, and Gate 3 implemented (2026-12-18): eight tenant FKs validated against D-035 (DATABASE-DESIGN §7/§4.4 narrow baseline; document remains `proposed` globally), with D-036 recording the validation authorization. Active schema has the eight tenant relations; two repository migrations applied to the development database (8/8 validated). AC-TEN-01…11 PASS. Pre-application QA and Reviewer both APPROVED with zero Critical/High.
+- [x] TASK-SYS-001 Phase 0 identity contract (2026-12-19): founder approved **Option B** (distinct per-tenant credentials) as the architectural direction only. D-019 remains unchanged; the D-019 amendment is proposed but not approved; strict account-wide lockout remains mandatory; C5/SYS1-FD-19/20/21 remain not approved. Durable docs [[SYS001-OPTION-B-CONTRACT-CLOSURE]], [[SYS001-D019-AMENDMENT-PROPOSAL-V2]], [[SYS001-FOUNDER-DECISION-MATRIX]]. Implementation unauthorized; TASK-SYS-001 BLOCKED.
 
 ## Implementation snapshot
 No feature implementation exists. The Slice 1 scaffold is present: `apps/api` (NestJS), `apps/web` (Next.js), `apps/mobile` (Flutter skeleton), `packages/shared`, Prisma schema, Docker Compose, and CI. Node typecheck/lint/build pass; PostgreSQL 16 is running with the initial migration applied; Flutter analysis remains blocked (Flutter SDK absent). Do not infer feature completion from a scaffold.

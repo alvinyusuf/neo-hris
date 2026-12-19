@@ -4,7 +4,7 @@ type: architecture-decision
 status: proposed
 owner: SA
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-19
 tags: [hris, architecture, adr, security, authentication, tenant-isolation, audit]
 ---
 
@@ -66,7 +66,7 @@ Adopt **Option B**. Each parameter below is configuration with an explicit key a
 | AUTH-P-08 | CSRF defense (refresh/logout) | Origin/Referer validation **plus** a double-submit `X-CSRF-Token` header | Adopted default (configurable) | AUTH-OQ-07 | Applies to the cookie-driven endpoints; Bearer API calls are not CSRF-susceptible. |
 | AUTH-P-09 | Mobile refresh storage | Keychain `afterFirstUnlockThisDeviceOnly` (iOS) / Keystore-backed encrypted storage (Android); rotated successor returned in the JSON body | Adopted default (configurable) | AUTH-OQ-08 | Access token stays in memory; no cookies on mobile; the refresh token is never logged. |
 | AUTH-P-10 | Concurrent refresh | Client single-flight; server 30-second grace returns the successor token; reuse outside the grace window revokes the family | Adopted default (configurable) | AUTH-OQ-10 | Prevents false reuse detection on retries without weakening theft detection. `sessions.rotated_at` on the predecessor records the rotation instant that bounds the grace; no row needed for the anchor may be purged before `absolute_expires_at`. |
-| AUTH-P-11 | Rate limiting / lockout | 5 failed attempts / 15 min / account and 20 / 15 min / IP → `429 AUTH_RATE_LIMITED`; 15-minute lockout after 10 failures; no permanent lock | Adopted default (configurable) | AUTH-OQ-04 thresholds | Values are configuration; the policy shape follows D-022. |
+| AUTH-P-11 | Rate limiting / lockout | 5 failed attempts / 15 min / account and 20 / 15 min / IP → `429 AUTH_RATE_LIMITED`; 15-minute lockout after 10 failures; no permanent lock | Adopted default (configurable); interpretation clarified by founder 2026-12-19 (FF-05 Option A) | AUTH-OQ-04 thresholds | Values are configuration; the policy shape follows D-022. FF-05 interpretation: attempts 1–5 are password-evaluated; attempts 6–10 are counted and rejected with 429; the 10th sets the 15-minute lockout. Numeric thresholds are unchanged; "10 failures" is read as the 10th counted attempt. |
 | AUTH-P-12 | Inactive-account response | Valid credentials + disabled user/tenant → `403 AUTH_ACCOUNT_DISABLED`; invalid credentials → generic `401 AUTH_INVALID_CREDENTIALS`; rate-limit lockout → `429 AUTH_RATE_LIMITED` | Adopted default (configurable) | AUTH-OQ-11 | The password is verified **before** any account-status disclosure, so an attacker without the password learns nothing. `LOCKED` due to rate limiting is a 429, not a 403. |
 | AUTH-P-13 | Client IP at rest (sessions) | Keyed HMAC-SHA-256 `ip_hash` using a server-held secret; no raw IP column. Same representation as audit `ip_hash`. | **Approved baseline (D-033, 2026-12-18)** | KI-008 | Preserves correlation for security investigation without raw-IP retention. The secret comes from environment/secret storage; rotating it makes older hashes non-correlatable. Retention follows the session row. |
 | AUTH-P-14 | Password-change session scope | Self-service password change revokes all other active session families; the current authenticated family is preserved. Admin reset revokes all sessions. | **Approved (D-034, 2026-12-18)** | Password-change revocation scope | Other devices receive `401 AUTH_SESSION_REVOKED`. Audit `auth.password.changed` and revocations with counts/reason codes only, never passwords, tokens, or secrets. |
@@ -148,3 +148,8 @@ Greenfield; no data migration. Bind each value as validated configuration (envir
 - [[DECISION-REGISTER]]
 - [[HRIS-MVP-demo]]
 - [[TEMPLATE-ADR]]
+
+## Change history
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-19 | AUTH-P-11 interpretation clarified per the founder's FF-05 Option A approval: attempts 1–5 are password-evaluated, 6–10 are counted and rejected 429, and the 10th sets the 15-minute lockout. Numeric thresholds are unchanged. | orchestrator |

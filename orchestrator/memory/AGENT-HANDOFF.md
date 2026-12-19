@@ -11,15 +11,16 @@ tags: [handoff, memory]
 
 ## Session summary
 - **Date:** 2026-12-18
-- **Task:** Database foundation readiness and bootstrap.
-- **Status:** PostgreSQL **READY**. Docker daemon is available, PostgreSQL 16.16 is running, the initial Prisma migration is applied, and the database is verified. **TASK-DB-001 is DONE.** **TASK-SYS-001 remains BLOCKED pending explicit founder authorization** to implement.
+- **Task:** TASK-SYS-001 Authentication — Phase 0 identity contract (Option B direction). TASK-SYS-001 remains BLOCKED.
+- **Status:** Option B (distinct per-tenant credentials) is the founder-approved architectural **direction**. The founder explicitly approved FF-05 Option A, `company_code` as canonical login identity, application email normalization with functional unique index `(tenant_id, lower(email))`, SYS-001 ownership of `tenants.status`/`auth_attempts`, and the auth dependencies. FF-02/03/06/07/10/11/12 were also explicitly approved on 2026-12-19 (mandatory code with transition, immutable stored code with input-only aliases, 30-day retention + CLI/scheduler, admin unlock for lockout DoS, 100/15-min coarse IP cap, IPv6 `/64`, TOST with provisional ±5 ms). D-019 is unchanged; its amendment and register entries still require verification. Strict account-wide lockout remains mandatory; C5 and SYS1-FD-19/20/21 are not approved. No implementation has started. TASK-DB-002 remains DONE.
 
 ## Repository state
-- Branch `feat/sys-foundation`, HEAD `8584693` (remote identical); working tree had documentation edits at task start.
+- Branch `feat/sys-foundation`, HEAD `5b40a8d` (no upstream configured; `origin/feat/sys-foundation` is the same commit; `origin/main` `4a42c36`). Tree was clean at task start; Gate 1–3 edits are uncommitted (no commit authorized).
 - No feature implementation exists; Slice 1 scaffold present.
 - Local `.env` created (gitignored, never committed; values not displayed).
 
 ## Changes
+- Gate 1: created the durable TASK-DB-002 specification and added it to the Slice 1 work breakdown; corrected the stale HEAD. Gate 2: registered D-035/D-036; validated the Prisma relations, two-stage migration, referential behavior, validation-failure path, and rollback convergence on disposable databases. Gate 3: registered D-037; added the eight tenant relations and eight back-relations to `schema.prisma`, created the two migrations and the integration suite, and applied the migrations to the development database (8/8 validated).
 - PostgreSQL 16.16 started via Docker Compose (only the `postgres` service; unrelated `redis-local` untouched).
 - Migration `20261218081733_init` generated, reviewed (no destructive SQL), and applied.
 - Prisma Client generated.
@@ -31,19 +32,24 @@ tags: [handoff, memory]
 - 7 foreign keys, all composite with `tenant_id`; 33 indexes; `tenant_id` NOT NULL on all tenant tables except nullable `audit_logs` (platform actions).
 - Unique indexes include employees `(tenant_id, employee_no)`, `(tenant_id, email)`, users `(tenant_id, email)`, `(tenant_id, employee_id)`.
 - No destructive SQL (`DROP/TRUNCATE/DELETE`) in the migration.
-- **No test has been executed.** Auth is not implemented.
+- TASK-DB-002 Prisma Client integration suite: 6/6 passed; API typecheck and build exit 0. No authentication tests exist; auth is not implemented.
 
 ## Blockers / open
+- TASK-DB-002: DONE (D-037). Residual follow-ups (not blockers): automated migration-stage regression tests and test-DB provisioning automation.
+- TASK-SYS-001: BLOCKED. Option B direction and the FF option choices are approved (2026-12-19), but the D-019 amendment text, register entries, final contract consistency, and implementation authorization remain pending. See [[SYS001-FOUNDER-DECISION-RECONCILIATION]].
 - Founder authorization for TASK-SYS-001 implementation.
 - Schema gaps for TASK-SYS-001: `sessions.refresh_token_hash` unique index; `absolute_expires_at` and `rotated_at` columns.
 - Flutter SDK absent (KI-012).
 - Production audit/location retention requires legal verification.
 
 ## Exact next actions
-1. Founder authorizes authentication implementation.
-2. Add the session schema gaps inside TASK-SYS-001 (unique refresh hash, absolute anchor, rotated_at).
-3. Implement AC-SYS-AUTH-01…18 and run integration/negative tests against PostgreSQL.
-4. Independent QA and reviewer evidence before DONE.
+1. Founder decides whether to authorize the next slice work.
+2. Founder authorizes authentication implementation (separate track).
+3. Add the session schema gaps inside TASK-SYS-001 (unique refresh hash, absolute anchor, rotated_at).
+4. Implement AC-SYS-AUTH-01…18 and run integration/negative tests against PostgreSQL.
+5. Independent QA and reviewer evidence before DONE.
+
+Follow-ups (not blockers): automated migration-stage regression tests, test-DB provisioning automation, a test-inclusive typecheck, and excluding `.obsidian/workspace.json` from future commits.
 
 ## Proposed memory updates from specialists
 - All proposals were verified and consolidated. No recommendation is recorded as an approved decision.

@@ -13,17 +13,20 @@ tags: [active-work, memory]
 | Task ID | Objective | Status | Owner | Blocker | Next action | Source |
 |---|---|---|---|---|---|---|
 | TASK-DB-001 | PostgreSQL and Prisma baseline | DONE | be | None | Migration applied and verified 2026-12-18 | [[TASK-DB-001]] |
-| TASK-SYS-001 | Authentication implementation | BLOCKED | be | Founder authorization for implementation pending (PostgreSQL dependency satisfied) | Wait for explicit authorization; then implement AC-SYS-AUTH-01…18 | [[TASK-SYS-001]] |
+| TASK-DB-002 | Tenant integrity foundation (8 tenant FKs) | DONE | orchestrator | None | Gate 3 complete: schema + two migrations, 8/8 tenant FKs validated on dev DB, AC-TEN-01…11 PASS, QA/Reviewer APPROVED (0 Critical/High) | [[TASK-DB-002]] |
+| TASK-SYS-001 | Authentication implementation | BLOCKED | be | Founder authorization for implementation pending; Option B contract decisions pending | Wait for founder decisions and explicit authorization; then implement AC-SYS-AUTH-01…18 | [[TASK-SYS-001]] |
 | TASK-REV-001 | Independent Slice 1 review | BLOCKED | reviewer | TASK-QA-001 not complete | Read-only review of QA evidence when available | [[TASK-REV-001]] |
 
 ## Milestones and gates
 - **TASK-SLICE-000** — Slice 1 authorization gate (founder approval of the slice and SYS defaults). Satisfied by D-027 and D-032. This is a milestone, not an executable task; no task record exists or is needed.
 
-Founder decisions D-025–D-034 registered 2026-12-18. QA designed 303 MVP test scenarios, 0 duplicate definitions, 0 orphan IDs, none executed. Final auth review: 0 Critical/High; residual Low documentation items.
+Founder decisions D-025–D-037 registered 2026-12-18. QA designed 303 MVP test scenarios, 0 duplicate definitions, 0 orphan IDs, none executed. Final auth review: 0 Critical/High; residual Low documentation items.
 
 ## Notes
-- TASK-SLICE-001 was an umbrella grouping for the Slice 1 scaffold and SYS/EMP foundation; retired 2026-12-18. Work is now carried by TASK-SCAF-001, TASK-DB-001, TASK-SYS-001…004, TASK-EMP-001, TASK-WEB-001/002, TASK-QA-001, and TASK-REV-001.
-- Slice 1 scaffolding is authorized (D-027) and the Node scaffold exists. PostgreSQL 16 is running via Docker Compose with the initial migration applied; SYS-001 remains blocked only on explicit founder authorization to implement.
+- TASK-SLICE-001 was an umbrella grouping for the Slice 1 scaffold and SYS/EMP foundation; retired 2026-12-18. Work is now carried by TASK-SCAF-001, TASK-DB-001, TASK-DB-002, TASK-SYS-001…004, TASK-EMP-001, TASK-WEB-001/002, TASK-QA-001, and TASK-REV-001.
+- TASK-DB-002 is DONE (2026-12-18): Gate 1 documentation, Gate 2 validation, and Gate 3 implementation. D-035 registered the narrow baseline and D-036 the validation authorization. Gate 3 added the eight tenant relations, two migrations, and an integration suite; the development database has 8/8 validated tenant FKs. Pre-application QA and Reviewer both APPROVED with zero Critical/High. Gate 3 authorization is registered as D-037. It does not block TASK-SYS-001.
+- Slice 1 scaffolding is authorized (D-027) and the Node scaffold exists. PostgreSQL 16 is running via Docker Compose with the initial migration applied; SYS-001 remains blocked on founder contract decisions and explicit implementation authorization.
+- TASK-SYS-001 (2026-12-19): Option B (distinct per-tenant credentials) is the founder-approved architectural direction. Founder explicitly approved FF-05 Option A, `company_code` as canonical login identity, application email normalization with functional unique index `(tenant_id, lower(email))`, SYS-001 ownership of `tenants.status`/`auth_attempts`, and the auth dependencies. All FF-02 through FF-12 option choices are now explicitly approved by the founder (2026-12-19): mandatory code with transition, immutable stored code with input-only aliases, 30-day retention + CLI/scheduler, admin unlock for lockout DoS, 100/15-min coarse IP cap, IPv6 /64, and TOST with a provisional ±5 ms margin. D-019 is unchanged; its amendment is a final draft pending separate approval. D-038–D-048 are now registered after founder verification (2026-12-19). TASK-SYS-001 remains BLOCKED pending final contract consistency and Prisma self-relation verification. Strict account-wide lockout remains mandatory; C5 and SYS1-FD-19/20/21 are not approved. See [[SYS001-FOUNDER-DECISION-RECONCILIATION]]. Implementation has NOT started; TASK-SYS-001 remains BLOCKED.
 - Technical documents are `draft`/`proposed` until reviewed and approved.
 
 ## Rules
