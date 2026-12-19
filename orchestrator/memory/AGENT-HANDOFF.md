@@ -3,19 +3,19 @@ id: AGENT-HANDOFF
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-18
+updated: 2026-12-19
 tags: [handoff, memory]
 ---
 
 # Latest Agent Handoff
 
 ## Session summary
-- **Date:** 2026-12-18
+- **Date:** 2026-12-19
 - **Task:** TASK-SYS-001 Authentication — Phase 0 identity contract (Option B direction). TASK-SYS-001 remains BLOCKED.
 - **Status:** Option B (distinct per-tenant credentials) is the founder-approved architectural **direction**. The founder explicitly approved FF-05 Option A, `company_code` as canonical login identity, application email normalization with functional unique index `(tenant_id, lower(email))`, SYS-001 ownership of `tenants.status`/`auth_attempts`, and the auth dependencies. FF-02/03/06/07/10/11/12 were also explicitly approved on 2026-12-19 (mandatory code with transition, immutable stored code with input-only aliases, 30-day retention + CLI/scheduler, admin unlock for lockout DoS, 100/15-min coarse IP cap, IPv6 `/64`, TOST with provisional ±5 ms). D-019 is unchanged; its amendment and register entries still require verification. Strict account-wide lockout remains mandatory; C5 and SYS1-FD-19/20/21 are not approved. No implementation has started. TASK-DB-002 remains DONE.
 
 ## Repository state
-- Branch `feat/sys-foundation`, HEAD `5b40a8d` (no upstream configured; `origin/feat/sys-foundation` is the same commit; `origin/main` `4a42c36`). Tree was clean at task start; Gate 1–3 edits are uncommitted (no commit authorized).
+- Branch `feat/sys-foundation`, HEAD `4b172a0` (identical to `origin/feat/sys-foundation`; `origin/main` `4a42c36`). Working tree clean except the unrelated `.obsidian/workspace.json`.
 - No feature implementation exists; Slice 1 scaffold present.
 - Local `.env` created (gitignored, never committed; values not displayed).
 

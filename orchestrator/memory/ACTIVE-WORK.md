@@ -3,7 +3,7 @@ id: ACTIVE-WORK
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-18
+updated: 2026-12-19
 tags: [active-work, memory]
 ---
 

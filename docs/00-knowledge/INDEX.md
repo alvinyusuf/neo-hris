@@ -3,7 +3,7 @@ id: KNOWLEDGE-INDEX
 type: knowledge-index
 status: approved
 owner: orchestrator
-updated: 2026-12-17
+updated: 2026-12-19
 tags: [hris, knowledge-base, obsidian]
 ---
 
@@ -49,6 +49,9 @@ Entry point for project knowledge. Read this first, then follow only relevant li
 - [[SYS001-D019-AMENDMENT-PROPOSAL-V2]] — proposed D-019 amendment (NOT YET FOUNDER-APPROVED).
 - [[SYS001-D019-AMENDMENT-PROPOSAL-V3]] — revised D-019 amendment text with error mapping, transition policy, ledger contract, and retention (NOT YET FOUNDER-APPROVED).
 - [[SYS001-D019-AMENDMENT-PROPOSAL-V4]] — V4 incorporating conditional approval: error codes, T0/T2 ownership, lock order, platform security tables (CONDITIONAL APPROVAL, NOT YET OFFICIAL).
+- [[SYS001-D019-AMENDMENT-V4-AUDIT]] — independent audit of V4 (PASS WITH FINDINGS; 0 High, 5 Medium, 5 Low).
+- [[SYS001-SESSION-SELFREL-VERIFICATION]] — runtime evidence for the session composite self-FK and SET NULL behavior on a disposable database.
+- [[SYS001-C5-ALTERNATIVE-DISPOSITION]] — C5 analysis summary and founder rejection (superseded by Option B).
 - [[SYS001-FOUNDER-DECISION-MATRIX]] — consolidated SYS-001 founder decision preparation.
 - [[SYS001-OPTION-B-INDEPENDENT-REVIEW]] — independent contract/security review of the Option B documents.
 - [[SYS001-SECURITY-GAP-CLOSURE]] — H-1/H-2/H-3 security contract addendum (lockout identity, timing, IP throttling).

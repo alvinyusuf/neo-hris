@@ -183,6 +183,12 @@
   },
   "active": "3724677db88803e8",
   "lastOpenFiles": [
+    "_tmp_104912_3098e90c",
+    "docs/03-architecture/SYS001-C5-ALTERNATIVE-DISPOSITION.md",
+    "_tmp_107312_2dfd4c74",
+    "docs/03-architecture/SYS001-SESSION-SELFREL-VERIFICATION.md",
+    "docs/03-architecture/SYS001-D019-AMENDMENT-V4-AUDIT.md",
+    "_tmp_104600_1a686d24",
     "_tmp_104076_1dba7d28",
     "_tmp_95012_15824e10",
     "_tmp_101540_0ce2d0e0",
@@ -194,10 +200,7 @@
     "_tmp_64300_18495e7c",
     "_tmp_87884_1c0a4db4",
     "_tmp_55044_2f56442c",
-    "orchestrator/tasks/TASK-DB-002-GATE2-EVIDENCE.txt",
     "orchestrator/tasks/TASK-DB-002.md",
-    "apps/api/prisma/migrations/migration_lock.toml",
-    "apps/api/prisma/migrations/20261218081733_init/migration.sql",
     "orchestrator/tasks/TASK-REV-001.md",
     "orchestrator/tasks/TASK-DB-001.md",
     "orchestrator/tasks/TASK-SCAF-001.md",
@@ -215,9 +218,6 @@
     "DEVELOPMENT.md",
     "apps/mobile/README.md",
     "docs/03-architecture/AUTHENTICATION-ARCHITECTURE.md",
-    "docs/03-architecture/MOBILE-ARCHITECTURE.md",
-    "docs/99-templates/TEMPLATE-USER-STORY.md",
-    "docs/03-architecture/BACKEND-ARCHITECTURE.md",
-    "docs/03-architecture/DECISION-CLOSURE-PLAN.md"
+    "docs/03-architecture/MOBILE-ARCHITECTURE.md"
   ]
 }

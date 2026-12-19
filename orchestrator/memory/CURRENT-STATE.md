@@ -3,7 +3,7 @@ id: CURRENT-STATE
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-18
+updated: 2026-12-19
 tags: [project-state, memory]
 ---
 
@@ -12,7 +12,7 @@ tags: [project-state, memory]
 > Verified by direct repository inspection on 2026-12-18. The latest independent review was reconciled: no Critical/High remains after D-029 and the H-1 fix; residual Medium/Low items are tracked in [[KNOWN-ISSUES]]. Non-approved documents remain draft/proposed.
 
 ## Repository baseline (verified)
-- Git branch `feat/sys-foundation`, HEAD `5b40a8d` (remote branch points to the same commit; `origin/main` is `4a42c36`). The tree was clean at task start; the Gate 1 TASK-DB-002 documentation edits are uncommitted (no commit authorized). (Corrects the stale `8584693` recorded earlier.)
+- Git branch `feat/sys-foundation`, HEAD `4b172a0` (identical to `origin/feat/sys-foundation`; `origin/main` is `4a42c36`). Working tree clean except the unrelated `.obsidian/workspace.json`. Commit `4b172a0` contains the TASK-DB-002 implementation and the SYS-001 Phase 0 documentation through D-048.
 - Slice 1 scaffold exists: `apps/api`, `apps/web`, `apps/mobile`, `packages/shared`, Prisma schema, package manifests, Docker Compose, and CI. No feature implementation exists.
 - Stack is scaffolded (NestJS, Next.js, Flutter skeleton, PostgreSQL Compose, Prisma, modular monolith).
 - Agent definitions: orchestrator, pm, ba, sa, fe, be, qa, reviewer, and mobile-engineer.
@@ -33,7 +33,7 @@ tags: [project-state, memory]
 - [x] Founder approved SYS defaults and authorized Slice 1 scaffolding (D-032, 2026-12-18).
 - [x] PostgreSQL 16 via Docker Compose started; initial migration applied; tables, FKs, and unique indexes verified (2026-12-18).
 - [x] TASK-DB-002 documentation persisted, Gate 2 technical validation completed on disposable databases, and Gate 3 implemented (2026-12-18): eight tenant FKs validated against D-035 (DATABASE-DESIGN §7/§4.4 narrow baseline; document remains `proposed` globally), with D-036 recording the validation authorization. Active schema has the eight tenant relations; two repository migrations applied to the development database (8/8 validated). AC-TEN-01…11 PASS. Pre-application QA and Reviewer both APPROVED with zero Critical/High.
-- [x] TASK-SYS-001 Phase 0 identity contract (2026-12-19): founder approved **Option B** (distinct per-tenant credentials) as the architectural direction only. D-019 remains unchanged; the D-019 amendment is proposed but not approved; strict account-wide lockout remains mandatory; C5/SYS1-FD-19/20/21 remain not approved. Durable docs [[SYS001-OPTION-B-CONTRACT-CLOSURE]], [[SYS001-D019-AMENDMENT-PROPOSAL-V2]], [[SYS001-FOUNDER-DECISION-MATRIX]]. Implementation unauthorized; TASK-SYS-001 BLOCKED.
+- [x] TASK-SYS-001 Phase 0 identity contract (2026-12-19): founder approved **Option B** (distinct per-tenant credentials) as the architectural direction only. D-019 remains unchanged; the D-019 amendment is proposed but not approved; strict account-wide lockout remains mandatory; C5/SYS1-FD-19/20/21 remain not approved. Durable docs [[SYS001-OPTION-B-CONTRACT-CLOSURE]], [[SYS001-D019-AMENDMENT-PROPOSAL-V2]], [[SYS001-FOUNDER-DECISION-MATRIX]]. D-019 Amendment V4 has **conditional approval only**; the independent audit returned PASS WITH FINDINGS (0 High, 5 Medium, 5 Low, all open). D-019 official is unchanged. Implementation unauthorized; TASK-SYS-001 BLOCKED.
 
 ## Implementation snapshot
 No feature implementation exists. The Slice 1 scaffold is present: `apps/api` (NestJS), `apps/web` (Next.js), `apps/mobile` (Flutter skeleton), `packages/shared`, Prisma schema, Docker Compose, and CI. Node typecheck/lint/build pass; PostgreSQL 16 is running with the initial migration applied; Flutter analysis remains blocked (Flutter SDK absent). Do not infer feature completion from a scaffold.

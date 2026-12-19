@@ -3,13 +3,19 @@ id: MEMORY-CHANGELOG
 type: persistent-memory-log
 status: approved
 owner: orchestrator
-updated: 2026-12-18
+updated: 2026-12-19
 tags: [memory, changelog]
 ---
 
 # Memory Changelog
 
-## 2026-12-19 — SYS-001 decision register entries D-038–D-048
+## 2026-12-19 - Knowledge synchronization after commit 4b172a0
+- Reconciled Memory to the verified Git state: branch `feat/sys-foundation`, HEAD `4b172a0` (identical to origin); `.obsidian/workspace.json` is the only local modification.
+- Persisted the independent V4 audit, the session self-relation runtime verification, and the C5 alternative disposition into Knowledge; updated [[INDEX]].
+- D-019 Amendment V4 remains **conditional approval only**. The audit returned PASS WITH FINDINGS: 0 High, 5 Medium, 5 Low, all open. D-019 official is unchanged.
+- TASK-SYS-001 remains BLOCKED; Increment A has not started; implementation is not authorized.
+
+## 2026-12-19 - SYS-001 decision register entries D-038-D-048
 - Founder verified the reconciliation ("ya setuju"). Registered D-038–D-048 in [[DECISION-REGISTER]]: identity baseline, lockout Option A, company-code lifecycle, email normalization/enforcement, SYS-001 schema scope, auth dependencies, session retention, lockout DoS handling, IP throttling policy, timing-equivalence protocol, and MVP implementation authorization.
 - `DATABASE-DESIGN` aligned for `company_code` and `text` email with a planned functional unique index; `ADR-004` AUTH-P-11 interpretation documented (numbers unchanged).
 - D-019 remains **unmodified**; its amendment is a final draft pending separate approval. TASK-SYS-001 remains **BLOCKED** pending contract consistency and Prisma self-relation verification. Increment A has NOT started.

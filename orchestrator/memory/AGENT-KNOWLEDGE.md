@@ -3,7 +3,7 @@ id: AGENT-KNOWLEDGE
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-17
+updated: 2026-12-19
 tags: [agent-knowledge, memory]
 ---
 
@@ -17,6 +17,8 @@ No validated project-specific notes yet.
 No validated project-specific notes yet.
 ## SA
 - ADR-004 is the canonical SYS parameter register; "adopted default" is not founder approval. Evidence: [[ADR-004-sys-security-parameters]].
+- SYS-001 identity uses Option B (`(tenant_id, normalized_email)`, mandatory canonical `company_code`). D-019 Amendment V4 is conditional approval only; its audit has 0 High and 5 open Mediums. Evidence: [[SYS001-D019-AMENDMENT-PROPOSAL-V4]], [[SYS001-D019-AMENDMENT-V4-AUDIT]], D-038–D-048.
+- The Prisma composite self-relation was validated on a temporary schema copy; `ON DELETE SET NULL (column list)` was runtime-verified on a disposable PostgreSQL 16 database. Prisma drift against migrations remains NOT VERIFIED. Evidence: [[SYS001-SESSION-SELFREL-VERIFICATION]].
 - EMP canonical contract uses `employee_no`, a five-value status, and `users.employee_id` as the single account link. Evidence: [[DATABASE-DESIGN]] §4.8, [[API-CONTRACT]].
 ## FE
 No validated project-specific notes yet.
@@ -32,6 +34,8 @@ No validated project-specific notes yet.
 - Single-flight refresh, forced-change blocks the shell, and the app never displays a temporary password. Evidence: [[MOBILE-ARCHITECTURE]], D-017/D-018.
 ## Orchestrator
 - Child agents may have fresh context. Pass exact paths and required context in every delegation prompt. Evidence: [[ORCHESTRATOR]].
+- Repository state changes between sessions: always re-run `git rev-parse HEAD` and `git status` before reporting a baseline. On 2026-12-19 HEAD advanced from `5b40a8d` to `4b172a0` while earlier memory still said `5b40a8d`. Evidence: this synchronization audit.
+- C5 origin-scoped lockout was rejected by the founder; do not revive it without a requirement change. Evidence: [[SYS001-C5-ALTERNATIVE-DISPOSITION]].
 - Adding an agent requires both its definition file and an allow entry in the orchestrator's subagent permissions; otherwise invocation is rejected. Evidence: initialization session 2026-12-17 (permission.rejected, then success after the permission edit).
 
 ## Entry format
