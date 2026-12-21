@@ -4,7 +4,7 @@ type: api-contract-index
 status: proposed
 owner: SA
 created: 2026-12-15
-updated: 2026-12-18
+updated: 2026-12-20
 tags: [hris, api, openapi, rest]
 ---
 
@@ -21,7 +21,7 @@ tags: [hris, api, openapi, rest]
 
 ## 2. Authentication and authorization
 
-- **Login:** `POST /auth/login` with `{ email, password, company_code? }`. The tenant is resolved server-side (D-019): `company_code` is optional when the email maps to exactly one tenant and is sent by hosted clients when it maps to several. Ambiguous resolution returns the generic `AUTH_INVALID_CREDENTIALS`.
+- **Login:** `POST /auth/login` with `{ company_code, email, password }`. The tenant is resolved server-side from the canonical `company_code` (D-019 as amended by V4, D-049): the code is mandatory for Web, Mobile, and API, and email-only login or cross-tenant email search is prohibited. Missing code returns `400 COMPANY_CODE_REQUIRED`; malformed company code returns `400 BAD_REQUEST`; malformed email returns `422 VALIDATION_FAILED`. Unknown tenant/email or wrong password returns the generic `AUTH_INVALID_CREDENTIALS`.
 - **Access token:** short-lived JWT `Bearer` in the `Authorization` header. The tenant and user identity are claims of the authenticated principal.
 - **Refresh token:** rotating refresh token, hashed at rest, with reuse detection (D-008). Transport is web cookie **or** mobile body: web receives the token only as a secure `httpOnly` cookie; Flutter stores it in secure storage and sends it in the refresh request body. The rotated successor is returned in `Set-Cookie` for web and as `refresh_token` in the JSON body for mobile. Refresh tokens are never logged.
 - **CSRF (web refresh/logout):** the cookie-driven endpoints require Origin/Referer validation plus a double-submit `X-CSRF-Token` header; failure is `403 AUTH_FORBIDDEN` (ADR-004 AUTH-P-08). Mobile body-token clients do not use the cookie and therefore do not send the CSRF header.
@@ -99,7 +99,7 @@ Company settings (M-16): `GET`/`PATCH /company-settings` are the API behind the 
 
 Detailed schemas are in `openapi.yaml`. Summary:
 
-- `LoginRequest`: `email`, `password`, `company_code` (optional; required only to disambiguate a multi-tenant email).
+- `LoginRequest`: `company_code`, `email`, `password` (all required; `company_code` is the canonical tenant identifier).
 - `RefreshRequest`: `refresh_token` (mobile; web uses the cookie). The `X-CSRF-Token` header is required when the refresh cookie is used (web refresh/logout).
 - `ChangePasswordRequest`: `current_password`, `new_password`.
 - `PasswordResetRequest` (admin): `temporary_password`, `reason` (optional). The password is never echoed back.
@@ -169,7 +169,7 @@ This table is the single source of error codes. Other documents (including [[AUT
 
 | Code | HTTP | Meaning | Source |
 |---|---|---|---|
-| `AUTH_INVALID_CREDENTIALS` | 401 | Wrong credentials, unknown account, or ambiguous tenant without `company_code` | Auth, D-019 |
+| `AUTH_INVALID_CREDENTIALS` | 401 | Wrong credentials, unknown account, or unknown `company_code` | Auth, D-019 |
 | `AUTH_UNAUTHENTICATED` | 401 | Missing or invalid access token | Auth |
 | `AUTH_TOKEN_EXPIRED` | 401 | Access token expired | Auth |
 | `AUTH_TOKEN_REUSED` | 401 | Refresh reuse detected; family and session revoked | D-008 |
@@ -178,6 +178,7 @@ This table is the single source of error codes. Other documents (including [[AUT
 | `AUTH_PASSWORD_CHANGE_REQUIRED` | 403 | Forced change after admin reset | D-014 |
 | `AUTH_RATE_LIMITED` | 429 | Too many authentication attempts | D-022 |
 | `AUTH_PASSWORD_POLICY` | 400 | Password fails the approved policy | D-022 |
+| `COMPANY_CODE_REQUIRED` | 400 | Missing `company_code` on login or forgot-password | D-049 |
 | `AUTH_FORBIDDEN` | 403 | Authenticated but lacks permission | D-005 |
 | `TENANT_CONTEXT_FORBIDDEN` | 400 | Client supplied tenant context | D-009 |
 | `VALIDATION_FAILED` | 422 | Schema or semantic validation | Generic |
@@ -329,3 +330,4 @@ Canonical EMP contract, 2026-12-18. These are design-level acceptance criteria; 
 | 2026-12-18 | Recorded D-029 to D-033: added `POST /employees/{id}/account` under `user:provision` (Employee role only, HR Admin without `user:manage`, audited), documented `EmployeeAccountProvisionInput`/`EmployeeAccount` and AC-EMP-API-015..018; deferred lifecycle transitions (D-030); kept Manager visibility detail-only (D-031, OQ-EMP-12); noted the approved ADR-004 baseline (D-032); documented the keyed `ip_hash` with no raw IP persistence (D-033). | SA |
 | 2026-12-18 | D-034 finalized: self-service password change revokes other session families but preserves the current one; admin reset remains all-sessions. Confirmed `AUTH_SESSION_REVOKED` as the canonical code for absolute expiry (no `AUTH_SESSION_EXPIRED`). | SA |
 | 2026-12-18 | Contract reconciliation: AMB-02 finalized (`AUTH_PASSWORD_POLICY` = `400`; `422 VALIDATION_FAILED` only for non-policy validation) and AMB-04 finalized (`sid` = refresh-token family id, chained by `replaced_by_session_id`). | SA |
+| 2026-12-20 | D-049: login contract aligned to mandatory canonical `company_code` for Web/Mobile/API (`LoginRequest` required), registered `COMPANY_CODE_REQUIRED` (400), and removed the ambiguity-without-code meaning from `AUTH_INVALID_CREDENTIALS`. OpenAPI aligned; `AUTH_ATTEMPT_IN_PROGRESS` remains unregistered (M5). | orchestrator |

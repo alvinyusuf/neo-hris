@@ -4,7 +4,7 @@ type: system-design
 status: proposed
 owner: SA
 created: 2026-12-17
-updated: 2026-12-18
+updated: 2026-12-20
 tags: [hris, architecture, authentication, session, security]
 ---
 
@@ -41,7 +41,7 @@ Multi-factor authentication and single sign-on are **not specified** in the appr
 | D-008 | Hybrid short-lived JWT access token plus rotating refresh token; refresh rotation with hashing and reuse detection; session revocation; secure `httpOnly` cookie for web; secure storage for Flutter; Argon2id password hashing. |
 | D-014 | Admin-assisted password reset issues a temporary password and forces a password change at next login. |
 | D-017 | The administrator supplies the temporary password. The server validates policy, stores only an Argon2id hash, revokes all sessions, sets `must_change_password = true`, returns HTTP `204`, and never returns or logs the plaintext. Email delivery is deferred. |
-| D-019 | Login is `email` + `password` with an optional `company_code`. The company code is optional when the email maps to exactly one tenant and required by hosted clients when it maps to several; ambiguous resolution returns the generic credential error without disclosing tenant existence or membership. |
+| D-019 | Login is `company_code` + `email` + `password`. The canonical company code is mandatory for Web, Mobile, and API (D-019 Amendment V4 approved 2026-12-20, D-049); the tenant is resolved from it and the email is never searched across tenants. Errors do not disclose tenant existence or membership. |
 | D-022 | Password policy: minimum 12 characters, passphrases allowed, no mandatory composition rules, rate limiting, no forced periodic expiry. |
 | D-005 | Authorization is permission-based; roles are collections of permissions. |
 | D-009 | Tenant identity comes only from the authenticated principal, never from client input. |
@@ -61,7 +61,7 @@ All AUTH-OQ items are resolved. Founder decisions are cited directly; the remain
 
 | ID | Resolution | Source |
 |---|---|---|
-| AUTH-OQ-01 | Login resolves the tenant server-side from `email` plus an optional `company_code`; ambiguous matches return the generic credential error. | D-019 |
+| AUTH-OQ-01 | RESOLVED 2026-12-20 (D-049): login resolves the tenant from the canonical `company_code`; email-only resolution and cross-tenant search are prohibited. Unknown code/email returns the generic credential error. | D-019 |
 | AUTH-OQ-02 | Access token 15 min; refresh token 7 days sliding; absolute session 30 days. | ADR-004 AUTH-P-01..03 |
 | AUTH-OQ-03 | HS256 with a 256-bit secret, `kid`, active + previous key, 90-day rotation, secret from environment/secret manager. | ADR-004 AUTH-P-04 |
 | AUTH-OQ-04 | Minimum 12 characters, passphrases allowed, no mandatory composition, rate limiting, no periodic expiry. | D-022 (thresholds: ADR-004 AUTH-P-11) |
@@ -150,9 +150,9 @@ sequenceDiagram
     participant S as Session/Token service
     participant D as PostgreSQL
 
-    C->>A: POST /auth/login {email, password, company_code?}
-    A->>D: Resolve user by email (+ company_code when supplied) → tenant
-    alt No match, or email matches multiple tenants without company_code
+    C->>A: POST /auth/login {company_code, email, password}
+    A->>D: Resolve tenant by company_code, then user by normalized email within it
+    alt Unknown company_code, unknown email, or wrong password
         A->>P: Verify against dummy hash (timing equalization)
         A-->>C: 401 AUTH_INVALID_CREDENTIALS (generic; no tenant disclosure)
         A->>D: Audit login.failed
@@ -183,7 +183,7 @@ sequenceDiagram
 Notes:
 
 - Credential errors are deliberately generic to reduce account enumeration. The password is verified **before** any account-status check, so a disabled account is only distinguishable with valid credentials (`403 AUTH_ACCOUNT_DISABLED`, AUTH-P-12). A rate-limited/locked attempt returns `429 AUTH_RATE_LIMITED`.
-- Tenant resolution is server-side (D-019): the user is looked up by `email`. When `company_code` is supplied it narrows the lookup to that tenant. When it is omitted and the email matches exactly one tenant, that tenant is used. When it is omitted and the email matches several tenants, the API returns the same generic `AUTH_INVALID_CREDENTIALS` as a wrong password and never reveals that the email exists in multiple tenants.
+- Tenant resolution is server-side from the canonical `company_code` (D-019 as amended by V4, D-049): the tenant is resolved first, then the user by normalized email within that tenant only. Email-only resolution and cross-tenant email search are prohibited. Unknown code, unknown email, or wrong password all return the same generic `AUTH_INVALID_CREDENTIALS` and never reveal tenant existence or membership. Missing code returns `400 COMPANY_CODE_REQUIRED`; malformed company code returns `400 BAD_REQUEST`; malformed email returns `422 VALIDATION_FAILED`.
 - Login creates a **new** session (no fixation of pre-login state).
 - When `must_change_password` is set, the client may only call change-password and logout; the restricted token has the shortest feasible lifetime *(open)*.
 
@@ -281,7 +281,7 @@ sequenceDiagram
         A->>D: Revoke all target sessions; audit password.reset.requested
         A-->>Admin: 204 No Content (no body, never the password)
         Admin->>U: Deliver temporary password out-of-band (email deferred)
-        U->>A: POST /auth/login {email, password, company_code?}
+        U->>A: POST /auth/login {company_code, email, password}
         A->>D: Credentials valid; must_change_password = true
         A-->>U: 200 { must_change_password: true, restricted access }
         U->>A: POST /auth/change-password {current_password, new_password}
@@ -322,7 +322,7 @@ Endpoint names, payloads, and error codes below are **proposed**; the final cont
 
 | Method | Path | Purpose | Success | Proposed errors |
 |---|---|---|---|---|
-| POST | `/auth/login` | Authenticate, create session. | 200 access token (+ cookie/refresh body) | `AUTH_INVALID_CREDENTIALS`, `AUTH_ACCOUNT_DISABLED`, `AUTH_RATE_LIMITED` |
+| POST | `/auth/login` | Authenticate, create session. | 200 access token (+ cookie/refresh body) | `COMPANY_CODE_REQUIRED`, `BAD_REQUEST`, `VALIDATION_FAILED`, `AUTH_INVALID_CREDENTIALS`, `AUTH_ACCOUNT_DISABLED`, `AUTH_PASSWORD_CHANGE_REQUIRED`, `AUTH_RATE_LIMITED` |
 | POST | `/auth/refresh` | Rotate refresh token, issue access token. | 200 access token (+ rotated refresh) | `AUTH_UNAUTHENTICATED`, `AUTH_TOKEN_REUSED`, `AUTH_SESSION_REVOKED` |
 | POST | `/auth/logout` | Revoke current session. | 204 | `AUTH_UNAUTHENTICATED` |
 | POST | `/auth/change-password` | Change own password (including forced change); other families revoked, current family preserved (D-034). | 204 | `AUTH_INVALID_CREDENTIALS`; `400 AUTH_PASSWORD_POLICY`; `422 VALIDATION_FAILED` (non-policy only) |
@@ -356,6 +356,9 @@ Contract rules:
 | Clock skew | Small configured leeway (implementation constant); do not disable expiry checks. |
 | Token `tid`/`sub` mismatch with session | Revoke session; audit `principal_mismatch`; 401. |
 | Password fails the approved policy (change, reset, provisioning) | `400 AUTH_PASSWORD_POLICY`; never `422`; the password is not echoed. |
+| Missing `company_code` on login/forgot-password | `400 COMPANY_CODE_REQUIRED`; no tenant lookup. |
+| Malformed `company_code` | `400 BAD_REQUEST`; no tenant lookup. |
+| Malformed `email` on login | `422 VALIDATION_FAILED`; no tenant or account disclosure. |
 | Non-policy request validation (missing/unknown field, wrong type, confirmation mismatch) | `422 VALIDATION_FAILED` with field detail. |
 | Change-password attempted while not in forced state | Treated as a normal self-service change if allowed; otherwise 409 *(open)*. |
 | Protected endpoint while `must_change_password` | 403 `AUTH_PASSWORD_CHANGE_REQUIRED`; only change-password and logout are allowed. |
@@ -481,3 +484,4 @@ No data migration is required for a greenfield database. Parameter values are re
 | 2026-12-18 | H-1 contract fix: the 30-day cap is persisted as the immutable family anchor `sessions.absolute_expires_at` (copied to every successor, enforced regardless of sliding expiry) with `sessions.rotated_at` bounding the 30-second grace. Row retention stays open but must preserve an anchor-bearing row. The Prisma change is TASK-SYS-001 implementation. | SA |
 | 2026-12-18 | D-034 finalized: self-service password change revokes all other active session families and preserves the current one (admin reset stays all-sessions); other devices receive `401 AUTH_SESSION_REVOKED`. Audited with counts/reasons only. Confirmed `AUTH_SESSION_REVOKED` as the absolute-expiry code; `AUTH_SESSION_EXPIRED` is not registered. | SA |
 | 2026-12-18 | Governance cleanup L-2/L-6/L-7/L-8: parameter range extended to `AUTH-P-14`; forced-change completion clarified as `204`, restriction cleared, current session usable (refresh in family, no re-login); audit records `revokedFamilyCount`/reason plus one `auth.session.revoked` per family; bulk-revocation predicate documented as tenant-scoped, excluding the current family, only `revoked_at IS NULL`. | SA |
+| 2026-12-20 | D-049: login documented as `company_code` + `email` + `password` with the canonical code mandatory for Web/Mobile/API; tenant resolution never searches across tenants; added `400 COMPANY_CODE_REQUIRED`/`400 BAD_REQUEST` and `422 VALIDATION_FAILED` login mappings. | orchestrator |

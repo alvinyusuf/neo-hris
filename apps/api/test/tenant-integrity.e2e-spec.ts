@@ -96,7 +96,7 @@ describe('TASK-DB-002 tenant integrity (integration)', () => {
     });
     ids.user = user.id;
     const session = await prisma.session.create({
-      data: { tenantId: TENANT_A, userId: user.id, refreshTokenHash: 'hash', familyId: '34343434-3434-3434-3434-343434343434', expiresAt: new Date() },
+      data: { tenantId: TENANT_A, userId: user.id, refreshTokenHash: 'hash', familyId: '34343434-3434-3434-3434-343434343434', expiresAt: new Date(), absoluteExpiresAt: new Date() },
     });
     ids.session = session.id;
     const audit = await prisma.auditLog.create({ data: { tenantId: TENANT_A, action: 'test', entityType: 'x' } });
@@ -114,7 +114,7 @@ describe('TASK-DB-002 tenant integrity (integration)', () => {
       prisma.user.create({ data: { tenantId: BOGUS_TENANT, email: 'n1@x.y', passwordHash: 'h' } }),
     );
     await expectForeignKeyRejection(
-      prisma.session.create({ data: { tenantId: BOGUS_TENANT, userId: ids.user!, refreshTokenHash: 'h2', familyId: '34343434-3434-3434-3434-343434343434', expiresAt: new Date() } }),
+      prisma.session.create({ data: { tenantId: BOGUS_TENANT, userId: ids.user!, refreshTokenHash: 'h2', familyId: '34343434-3434-3434-3434-343434343434', expiresAt: new Date(), absoluteExpiresAt: new Date() } }),
     );
     await expectForeignKeyRejection(
       prisma.auditLog.create({ data: { tenantId: BOGUS_TENANT, action: 'a', entityType: 'x' } }),

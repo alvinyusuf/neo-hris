@@ -4,7 +4,7 @@ type: database-design
 status: proposed
 owner: SA
 created: 2026-12-15
-updated: 2026-12-19
+updated: 2026-12-20
 tags: [hris, database, prisma, postgresql]
 ---
 
@@ -123,7 +123,7 @@ Note: policy values live in the database so they are configurable (BRULE-ATT-011
 | Column | Type | Nullable | Default | Notes |
 |---|---|---|---|---|
 | employee_id | uuid | Yes | — | Optional link to an employee (composite FK). At most one account per employee via partial unique `(tenant_id, employee_id) WHERE employee_id IS NOT NULL` (§6.1). |
-| email | text | No | — | Login identity. Unique per tenant: `(tenant_id, email)`, with a functional unique index `(tenant_id, lower(email))` (founder-approved 2026-12-19; not yet implemented). Login resolves the tenant from `company_code` (founder decision 2026-12-19; D-019 amendment pending, so official D-019 still says optional). Global email uniqueness is not required. |
+| email | text | No | — | Login identity. Unique per tenant: `(tenant_id, email)`, with a functional unique index `(tenant_id, lower(email))` (founder-approved 2026-12-19; not yet implemented). Login resolves the tenant from the canonical `company_code` (D-038; D-019 Amendment V4 approved 2026-12-20, D-049). Global email uniqueness is not required. |
 | password_hash | text | No | — | Argon2id (D-008). Never logged. |
 | must_change_password | boolean | No | false | Set true after admin reset (D-014). |
 | role | user_role | No | 'EMPLOYEE' | MVP fixed role: `COMPANY_ADMIN`, `HR_ADMIN`, `MANAGER`, `EMPLOYEE`. Permission checks map role → permissions in application code (D-005); normalization to role/permission tables is **Open** (owned by auth design). |
@@ -368,7 +368,7 @@ The enum is `ACTIVE`, `PROBATION`, `CONTRACT`, `RESIGNED`, `INACTIVE`.
 |---|---|---|
 | `tenants` | `UNIQUE (company_code)` | Global tenant login identifier (canonical; case-insensitive matching by application normalization). |
 | all tenant-owned tables | `UNIQUE (tenant_id, id)` | Composite-FK target for tenant consistency. |
-| `users` | `UNIQUE (tenant_id, email)` | Login identity within tenant; tenant resolved by `company_code` (D-019 amendment pending). |
+| `users` | `UNIQUE (tenant_id, email)` | Login identity within tenant; tenant resolved by `company_code` (D-019 Amendment V4 approved 2026-12-20, D-049). |
 | `users` | `UNIQUE (tenant_id, lower(email))` | Case-insensitive login uniqueness (founder-approved 2026-12-19; requires a functional index migration and duplicate scan). |
 | `users` | `UNIQUE (tenant_id, employee_id) WHERE employee_id IS NOT NULL` | At most one account per employee (partial unique). |
 | `sessions` | `UNIQUE (refresh_token_hash)` | Prevent duplicate token material. |
@@ -532,7 +532,7 @@ Available is `entitlement_days - used_days - pending_days` (D-007). The reservat
 | OQ-LEV-06 | Proration for employees joining mid-year | Open |
 | OQ-LEV-08 | National vs company holidays | Open |
 | DB-OQ-01 | UUID version (v4 vs v7) | Open |
-| DB-OQ-02 | Whether login email is globally unique | Resolved: no; unique per tenant, login uses optional `company_code` (D-019) |
+| DB-OQ-02 | Whether login email is globally unique | Resolved: no; unique per tenant, login requires the canonical `company_code` (D-038, D-049) |
 | DB-OQ-03 | Employee status catalog beyond ACTIVE/INACTIVE | Resolved: `employee_status` = ACTIVE, PROBATION, CONTRACT, RESIGNED, INACTIVE (canonical EMP contract, 2026-12-18) |
 | EMP-OQ-01 | Allowed employee status transitions (e.g. reactivation from RESIGNED) | Open — BA-owned business rule |
 | EMP-OQ-02 | Dual account link (`employees.user_id` vs `users.employee_id`) | Resolved 2026-12-18: `users.employee_id` is authoritative; `employees.user_id` removed; API `user_id` is derived read-only |
@@ -568,3 +568,4 @@ Available is `entitlement_days - used_days - pending_days` (D-007). The reservat
 | 2026-12-18 | D-033: replaced `sessions.ip_address` (`inet`) with `sessions.ip_hash`, and documented `audit_logs.ip_hash` as keyed HMAC-SHA-256 with a server secret. No raw IP columns remain; KI-008 reconciled. | SA |
 | 2026-12-18 | H-1 contract fix: added `sessions.absolute_expires_at` (immutable family anchor for the 30-day cap) and `sessions.rotated_at` (30-second grace bound), with cleanup/index rules that preserve the anchor. Session-row retention stays open. The Prisma change is TASK-SYS-001 implementation, not this task. | SA |
 | 2026-12-19 | Founder-approved identity alignment (documentation only): `tenants.company_code` is the login identifier (a display/URL slug is separate and not implemented); `users.email` is `text` with a planned functional unique index `(tenant_id, lower(email))` instead of `citext`. D-019 remains unmodified; its amendment is pending. No schema or migration was changed. | orchestrator |
+| 2026-12-20 | D-049: D-019 Amendment V4 approved; login uses the mandatory canonical `company_code`; DB-OQ-02 updated accordingly. No schema or migration change. | orchestrator |

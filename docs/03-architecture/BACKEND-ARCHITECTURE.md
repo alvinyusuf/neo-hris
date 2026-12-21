@@ -4,7 +4,7 @@ type: system-design
 status: proposed
 owner: BE
 created: 2026-12-17
-updated: 2026-12-18
+updated: 2026-12-20
 tags: [hris, backend, nestjs, prisma, architecture]
 ---
 
@@ -55,7 +55,7 @@ Requirements come from [[HRIS-MVP-demo]] (approved scope, Annex A), [[SRS-ATTEND
 | D-016 Half-day leave | Deferred; the backend rejects half-day requests in the MVP. |
 | D-017 Temporary password delivery | Admin supplies the temporary password; server validates policy, stores only an Argon2id hash, revokes all sessions, sets `must_change_password`, returns 204, and never returns or logs the plaintext. |
 | D-018 Pending leave reservation | PENDING reserves available balance; rejection and pending cancellation release the reservation exactly once via an idempotent ledger without changing used balance. |
-| D-019 Tenant login resolution | Login uses company code + email + password; company code optional when the email is unique, required when ambiguous; no tenant disclosure in errors. |
+| D-019 Tenant login resolution | Login uses company code + email + password. Canonical company code is mandatory for Web, Mobile, and API (D-019 Amendment V4 approved 2026-12-20, D-049); the tenant is resolved from it and the email is never searched across tenants. No tenant disclosure in errors. |
 | D-022 Password policy | Minimum 12 characters, passphrases allowed, no composition rules, Argon2id, rate limiting, no forced periodic expiry. |
 | D-023 Location data retention | Configurable retention (demo 90 days) with a documented purge strategy; precise location separated from attendance business facts where feasible. |
 | D-024 Approved leave cancellation | HR Admin or authorized Company Admin cancels approved leave; only unused days returned exactly once with ledger and audit. |
@@ -164,9 +164,9 @@ The shared kernel must not import a feature module. Feature modules may import t
 ### 4.2 Authentication flows
 
 **Login (D-019)**
-Request fields: `email`, `password`, and optional `company_code`. There is no client-supplied `tenant_id`; tenant context is resolved server-side during login, before authentication succeeds.
+Request fields: mandatory `company_code`, `email`, and `password`. There is no client-supplied `tenant_id`; tenant context is resolved server-side from the canonical company code during login, before authentication succeeds. Missing `company_code` returns `400 COMPANY_CODE_REQUIRED`; a malformed company code returns `400 BAD_REQUEST`; a malformed email returns `422 VALIDATION_FAILED` (D-049).
 
-1. Resolve the tenant: if `company_code` is supplied, it selects the tenant and the email is matched within it; if omitted, the email is matched across tenants and is accepted only when it identifies exactly one tenant. If the email exists in multiple tenants and no `company_code` was supplied, fail with the generic credential error (do not list or hint at tenants).
+1. Resolve the tenant from the canonical `company_code` (D-040: immutable stored value; aliases mapped before lookup). Then match the normalized email within that tenant only. Email-only resolution and cross-tenant email search are prohibited; an unknown code or email returns the generic credential error (do not list or hint at tenants).
 2. Validate credentials with Argon2id verification against the stored hash; perform dummy-hash timing equalization when the user is not found.
 3. Reject inactive/deactivated users or tenants.
 4. Authentication errors are generic and identical whether the tenant, user, or password is wrong: the response never discloses tenant existence, tenant membership, or which factor failed.
@@ -673,6 +673,13 @@ Each criterion is testable at the API/integration layer with real PostgreSQL unl
 | AC-SYS-AUTH-16 | A change-password request whose confirmation does not match | It is submitted | `422 VALIDATION_FAILED` (non-policy validation), not `400 AUTH_PASSWORD_POLICY`. |
 | AC-SYS-AUTH-17 | A session family whose `absolute_expires_at` has passed | Refresh is attempted with an otherwise valid sliding token | Refresh is refused (`401 AUTH_SESSION_REVOKED`), the family is revoked, and re-login is required; no successor can extend the cap. Cleanup has not deleted the anchor before that time. |
 | AC-SYS-AUTH-18 | A user authenticated in family A with other active families B/C | A self-service password change succeeds in A | A stays usable; B/C are revoked; their refresh fails with `401 AUTH_SESSION_REVOKED`; `auth.password.changed` and revocation counts/reason are audited without passwords, tokens, or secrets. |
+| AC-SYS-AUTH-19 | A Web, Mobile, or API login request | `company_code` is omitted | `400 COMPANY_CODE_REQUIRED`; no session is created; effective only after D-019 Amendment V4 approval. |
+| AC-SYS-AUTH-20 | A login request | `company_code` is present but malformed (not canonical ASCII `[a-z0-9-]`, or outside 3–63 characters) | `400 BAD_REQUEST`; the request is rejected before tenant/account resolution; effective only after V4 approval. |
+| AC-SYS-AUTH-21 | A login request with a well-formed `company_code` | `email` is malformed | `422 VALIDATION_FAILED`; the response does not disclose tenant or account existence; effective only after V4 approval. |
+| AC-SYS-AUTH-22 | Two tenants each have an account with the same normalized email | Login supplies tenant A's `company_code` and that email with A's correct password | Only tenant A's account is resolved and authenticated; tenant B's password, lockout counters, and sessions are unchanged; no cross-tenant email search occurs; effective only after V4 approval. |
+| AC-SYS-AUTH-23 | No tenant matches the supplied `company_code`, or the email is unknown within it | A login is attempted | `401 AUTH_INVALID_CREDENTIALS` with dummy Argon2 verification and the same response shape as a wrong password; tenant existence is never disclosed; effective only after V4 approval. |
+
+AC-SYS-AUTH-19…23 express the proposed D-019 Amendment V4 contract. They become binding only after final V4 approval and do not authorize SYS-001 implementation.
 
 **Tenant isolation.**
 
@@ -801,7 +808,7 @@ The backend contract was checked again on 2026-12-18 against [[DATABASE-DESIGN]]
 
 | Former item | Current evidence | Status |
 |---|---|---|
-| Login DTO lacked `company_code` | [[API-CONTRACT#2. Authentication and authorization]] and `LoginRequest` include optional `company_code`; `openapi.yaml` `LoginRequest` has it; [[AUTHENTICATION-ARCHITECTURE#4.3 Login]] documents server-side resolution. | RESOLVED |
+| Login DTO lacked `company_code` | [[API-CONTRACT#2. Authentication and authorization]] and `LoginRequest` now require the canonical `company_code`; `openapi.yaml` `LoginRequest` requires it; [[AUTHENTICATION-ARCHITECTURE#4.3 Login]] documents company_code-first resolution (D-049). | RESOLVED |
 | Password-reset path/status conflicted (`/reset-password`, `202`, server-generated) | [[API-CONTRACT#4. Endpoint index]] and [[AUTHENTICATION-ARCHITECTURE]] §4.6/§7 use `POST /users/{userId}/password-reset`, admin-supplied password, `204`; `openapi.yaml` declares the path. | RESOLVED |
 | [[DATABASE-DESIGN#8.4 Leave balance transaction and row locking]] left approved-cancellation restoration open | §8.4 now implements D-024: `used_days -= returned`, `cancel-approved:{request_id}` ledger key, audit; OQ-LEV-02 marked resolved. | RESOLVED |
 | Overlap status set not stated | [[DATABASE-DESIGN#8.3 Leave overlap prevention]] excludes only `PENDING`/`APPROVED`; [[SRS-LEAVE#9.3 Semantik saldo (D-018, D-024)]] states `PENDING`/`APPROVED` reserve and `REJECTED`/`CANCELLED` do not. | RESOLVED |
@@ -861,3 +868,4 @@ These items are outside this document's ownership and are recorded here for the 
 | 2026-12-18 | TASK-SYS-001 contract reconciliation: password-policy violations now map to `400 AUTH_PASSWORD_POLICY`, while `422 VALIDATION_FAILED` is limited to non-policy request validation (missing/unknown field, wrong type, confirmation mismatch); `sid` documented as the stable refresh-token family id (`sessions.family_id`) with `replaced_by_session_id` chaining rows across rotation. Updated §4.2, §8.8, and added `AC-SYS-AUTH-14…16`. Status remains proposed. | BE |
 | 2026-12-18 | TASK-SYS-001 H-1 fix: documented `absolute_expires_at` as the immutable family anchor copied to successors and `rotated_at` on the predecessor; refresh is refused after the absolute cap regardless of sliding expiry; the 30-second grace is bounded by `rotated_at`; cleanup never deletes the anchor before `absolute_expires_at`. Updated §4.2/§8.8, added `AC-SYS-AUTH-17`, and noted the schema/migration change belongs to implementation. Status remains proposed. | BE |
 | 2026-12-18 | Finalized the error-code residual and D-034: replaced the non-canonical session-expired code with the canonical `AUTH_SESSION_REVOKED` (401); documented self-service password change revoking all other active session families while preserving the current family, with other families' refresh failing as revoked and `auth.password.changed` plus revocation counts/reason audited without secrets. Updated §4.2/§8.8 and added `AC-SYS-AUTH-18`. Status remains proposed. | BE |
+| 2026-12-20 | D-049: login contract updated to mandatory canonical `company_code` (no cross-tenant email search), 400/422 mappings documented, and `AC-SYS-AUTH-19…23` added for the approved target. Status remains proposed pending implementation. | orchestrator |

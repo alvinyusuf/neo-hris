@@ -55,10 +55,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LoginResponse'
+        '400':
+          description: COMPANY_CODE_REQUIRED (missing company_code) or BAD_REQUEST (malformed company_code).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          description: AUTH_ACCOUNT_DISABLED (credentials valid but user or tenant disabled).
+          description: AUTH_ACCOUNT_DISABLED (credentials valid but user or tenant disabled) or AUTH_PASSWORD_CHANGE_REQUIRED (authenticated, forced change pending).
           content:
             application/problem+json:
               schema:
@@ -1617,7 +1623,7 @@ components:
     LoginRequest:
       type: object
       additionalProperties: false
-      required: [email, password]
+      required: [company_code, email, password]
       properties:
         email:
           type: string
@@ -1631,10 +1637,11 @@ components:
         company_code:
           type: string
           description: >-
-            Optional tenant code. Required only to disambiguate when the email
-            exists in more than one tenant; hosted clients send it. Resolution is
-            server-side and an ambiguous or unknown match returns the generic
-            AUTH_INVALID_CREDENTIALS.
+            Canonical tenant code (ASCII [a-z0-9-], 3–63 characters,
+            case-insensitive). Required for Web, Mobile, and API login. The tenant
+            is resolved from this code; client-supplied tenant IDs are never
+            trusted and the email is never searched across tenants. An unknown
+            code returns the generic AUTH_INVALID_CREDENTIALS.
 
     LoginResponse:
       type: object

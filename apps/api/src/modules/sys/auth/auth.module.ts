@@ -1,0 +1,46 @@
+import { Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
+import { ACCESS_TOKEN_TTL_SECONDS } from './auth.constants';
+import { AuthAttemptGate } from './auth-attempt.gate';
+import { AuthController } from './auth.controller';
+import { AuthGuard } from './auth.guard';
+import { AuthRepository } from './auth.repository';
+import { AuthService } from './auth.service';
+import { IpThrottleGuard } from './ip-throttle.guard';
+import { IpThrottleService } from './ip-throttle.service';
+import { PasswordChangeRequiredGuard } from './password-change-required.guard';
+import { PermissionsGuard } from './permissions.guard';
+
+@Module({
+  imports: [
+    JwtModule.registerAsync({
+      useFactory: () => {
+        const secret = process.env.JWT_SECRET;
+        if (!secret) {
+          throw new Error('JWT_SECRET is required');
+        }
+        return { secret, signOptions: { expiresIn: ACCESS_TOKEN_TTL_SECONDS } };
+      },
+    }),
+  ],
+  controllers: [AuthController],
+  providers: [
+    AuthService,
+    AuthRepository,
+    AuthAttemptGate,
+    AuthGuard,
+    IpThrottleService,
+    IpThrottleGuard,
+    PermissionsGuard,
+    PasswordChangeRequiredGuard,
+  ],
+  exports: [
+    JwtModule,
+    AuthGuard,
+    IpThrottleService,
+    IpThrottleGuard,
+    PermissionsGuard,
+    PasswordChangeRequiredGuard,
+  ],
+})
+export class AuthModule {}

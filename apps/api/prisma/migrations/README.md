@@ -34,9 +34,19 @@ because Prisma requires the defining side of a 1:1 relation to be unique. The
 raw partial index above is the design-preferred form.
 
 `users(tenant_id, email)` is a plain unique constraint in the Prisma schema.
-Email comparison should be case-insensitive; if the `citext` extension is
-available, the migration should alter the column to `citext` (the Prisma schema
-uses `text` so it validates without the extension).
+D-041 requires case-insensitive, tenant-scoped uniqueness instead of `citext`:
+
+```sql
+CREATE UNIQUE INDEX "users_tenant_id_lower_email_key"
+  ON "users" ("tenant_id", lower("email"));
+```
+
+Prisma cannot express this expression index, so it lives in the
+`20261221090000_users_email_functional_unique` migration as raw SQL. Prisma
+ignores expression indexes when comparing the database with the datamodel
+(verified 2026-12-21: `migrate diff` reported no difference after the index was
+applied), so it does not appear as drift. `prisma migrate status` and
+`migrate deploy` track it normally.
 
 ## Notes
 

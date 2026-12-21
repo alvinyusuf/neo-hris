@@ -9,6 +9,13 @@ async function bootstrap(): Promise<void> {
 
   app.setGlobalPrefix('api/v1');
 
+  // Secure default: X-Forwarded-For is ignored unless the deployment explicitly
+  // configures TRUST_PROXY (e.g. a CIDR list behind the reverse proxy).
+  const trustProxy = process.env.TRUST_PROXY;
+  if (trustProxy) {
+    app.getHttpAdapter().getInstance().set('trust proxy', trustProxy === 'true' ? true : trustProxy);
+  }
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

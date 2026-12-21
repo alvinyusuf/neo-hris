@@ -24,6 +24,13 @@ enum EmployeeStatus {
   @@map("employee_status")
 }
 
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+
+  @@map("tenant_status")
+}
+
 enum AuditActorType {
   USER
   SYSTEM
@@ -33,11 +40,12 @@ enum AuditActorType {
 
 /// Company/tenant. All company-owned data carries tenant_id.
 model Tenant {
-  id          String   @id @default(uuid()) @db.Uuid
+  id          String       @id @default(uuid()) @db.Uuid
   name        String
-  companyCode String   @unique @map("company_code")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  companyCode String       @unique @map("company_code")
+  status      TenantStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   users             User[]
   sessions          Session[]
@@ -81,10 +89,12 @@ model Session {
   id                  String    @id @default(uuid()) @db.Uuid
   tenantId            String    @map("tenant_id") @db.Uuid
   userId              String    @map("user_id") @db.Uuid
-  refreshTokenHash    String    @map("refresh_token_hash")
+  refreshTokenHash    String    @unique @map("refresh_token_hash")
   familyId            String    @map("family_id") @db.Uuid
   replacedBySessionId String?   @map("replaced_by_session_id") @db.Uuid
   expiresAt           DateTime  @map("expires_at") @db.Timestamptz(6)
+  absoluteExpiresAt   DateTime  @map("absolute_expires_at") @db.Timestamptz(6)
+  rotatedAt           DateTime? @map("rotated_at") @db.Timestamptz(6)
   revokedAt           DateTime? @map("revoked_at") @db.Timestamptz(6)
   ipHash              String?   @map("ip_hash")
   userAgent           String?   @map("user_agent")
