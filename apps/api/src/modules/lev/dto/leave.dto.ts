@@ -98,6 +98,22 @@ export class LeaveRequestListQueryDto {
   limit?: number;
 }
 
+export class HolidayCreateDto {
+  @IsDateString()
+  holiday_date!: string;
+
+  @IsString()
+  @MinLength(1)
+  name!: string;
+}
+
+export class HolidayListQueryDto {
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  year?: number;
+}
+
 export class LeaveBalanceQueryDto {
   @IsOptional()
   @IsUUID()

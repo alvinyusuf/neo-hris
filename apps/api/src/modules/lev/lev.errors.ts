@@ -20,7 +20,8 @@ export type LevErrorCode =
   | 'LEV_NOT_APPROVER'
   | 'LEV_SELF_APPROVAL'
   | 'LEV_INVALID_STATE'
-  | 'LEV_NOT_FOUND';
+  | 'LEV_NOT_FOUND'
+  | 'CONFLICT';
 
 export class LevHttpException extends HttpException {
   constructor(status: number, public readonly code: LevErrorCode, detail: string) {
@@ -42,4 +43,5 @@ export const levErrors = {
   selfApproval: () => new LevHttpException(403, 'LEV_SELF_APPROVAL', 'Self-approval is not allowed.'),
   invalidState: () => new LevHttpException(409, 'LEV_INVALID_STATE', 'The request is not in a valid state.'),
   requestNotFound: () => new LevHttpException(404, 'LEV_NOT_FOUND', 'Leave request not found.'),
+  conflict: (detail: string) => new LevHttpException(409, 'CONFLICT', detail),
 };

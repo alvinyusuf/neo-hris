@@ -66,11 +66,11 @@ function serialize(
   name: string,
   value: string,
   request: RequestLike,
-  options: { httpOnly: boolean; maxAge: number },
+  options: { httpOnly: boolean; maxAge: number; path?: string },
 ): string {
   const parts = [
     `${name}=${encodeURIComponent(value)}`,
-    `Path=${AUTH_COOKIE_PATH}`,
+    `Path=${options.path ?? AUTH_COOKIE_PATH}`,
     `Max-Age=${options.maxAge}`,
     'SameSite=Lax',
   ];
@@ -93,9 +93,11 @@ export function webLoginCookies(
       httpOnly: true,
       maxAge: COOKIE_MAX_AGE_SECONDS,
     }),
+    // Readable by the web app for double-submit, so its path is the site root.
     serialize(CSRF_COOKIE, randomBytes(32).toString('base64url'), request, {
       httpOnly: false,
       maxAge: COOKIE_MAX_AGE_SECONDS,
+      path: '/',
     }),
   ];
 }
@@ -110,7 +112,7 @@ export function webRefreshCookie(request: RequestLike, refreshToken: string): st
 export function clearWebCookies(request: RequestLike): string[] {
   return [
     serialize(REFRESH_COOKIE, '', request, { httpOnly: true, maxAge: 0 }),
-    serialize(CSRF_COOKIE, '', request, { httpOnly: false, maxAge: 0 }),
+    serialize(CSRF_COOKIE, '', request, { httpOnly: false, maxAge: 0, path: '/' }),
   ];
 }
 

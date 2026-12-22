@@ -19,6 +19,7 @@ export const TENANT_ENFORCED_MODELS = new Set([
   'LeaveBalance',
   'LeaveBalanceTransaction',
   'LeaveRequest',
+  'Holiday',
 ]);
 
 function mergeTenant(where: unknown, tenantId: string): Record<string, unknown> {

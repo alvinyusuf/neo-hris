@@ -1,24 +1,47 @@
-/**
- * Placeholder session state.
- *
- * The access token is kept in memory only (D-008). The refresh token is an
- * httpOnly cookie managed by the browser and must never be read or written by
- * this module. Do not use localStorage or sessionStorage for tokens.
- */
+export type Principal = {
+  user_id: string;
+  tenant_id: string;
+  role: string;
+  permissions: string[];
+  employee: { id: string; employee_no: string; full_name: string } | null;
+  must_change_password: boolean;
+};
+
 let accessToken: string | null = null;
+let principal: Principal | null = null;
+const listeners = new Set<() => void>();
+
+function emit(): void {
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+export function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
 
 export function getAccessToken(): string | null {
   return accessToken;
 }
 
+export function getPrincipal(): Principal | null {
+  return principal;
+}
+
 export function setAccessToken(token: string | null): void {
   accessToken = token;
+  emit();
+}
+
+export function setPrincipal(value: Principal | null): void {
+  principal = value;
+  emit();
 }
 
 export function clearSession(): void {
   accessToken = null;
-}
-
-export function hasSession(): boolean {
-  return accessToken !== null;
+  principal = null;
+  emit();
 }

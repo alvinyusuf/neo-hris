@@ -1,13 +1,36 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { ApiError, fetchMe, login } from "@/lib/api";
 
 export default function LoginPage() {
-  const [submitted, setSubmitted] = useState(false);
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSubmitted(true);
+    const form = new FormData(event.currentTarget);
+    setPending(true);
+    setError(null);
+    try {
+      const result = await login({
+        company_code: String(form.get("company_code") ?? "").trim(),
+        email: String(form.get("email") ?? "").trim(),
+        password: String(form.get("password") ?? ""),
+      });
+      await fetchMe();
+      router.replace(result.must_change_password ? "/change-password" : "/employees");
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError
+          ? caught.message
+          : "Tidak dapat menghubungi server. Coba lagi.",
+      );
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
@@ -16,24 +39,19 @@ export default function LoginPage() {
         <div>
           <h1 style={{ marginBlock: 0 }}>Masuk</h1>
           <p className="hint" style={{ marginBlockStart: "0.5rem" }}>
-            Kerangka form login. Autentikasi belum terhubung ke API.
+            Gunakan akun karyawan Neoprism HRIS Anda.
           </p>
         </div>
 
-        <form className="stack" onSubmit={handleSubmit} noValidate={false}>
+        <form className="stack" onSubmit={handleSubmit}>
+          <div className="form-field">
+            <label htmlFor="company-code">Kode perusahaan</label>
+            <input id="company-code" name="company_code" type="text" autoComplete="organization" required />
+          </div>
+
           <div className="form-field">
             <label htmlFor="email">Email</label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              autoComplete="username"
-              required
-              aria-describedby="email-hint"
-            />
-            <span id="email-hint" className="hint">
-              Gunakan email akun yang terdaftar.
-            </span>
+            <input id="email" name="email" type="email" autoComplete="username" required />
           </div>
 
           <div className="form-field">
@@ -47,26 +65,14 @@ export default function LoginPage() {
             />
           </div>
 
-          <div className="form-field">
-            <label htmlFor="company-code">Kode perusahaan (opsional)</label>
-            <input
-              id="company-code"
-              name="company_code"
-              type="text"
-              autoComplete="organization"
-              aria-describedby="company-code-hint"
-            />
-            <span id="company-code-hint" className="hint">
-              Diperlukan hanya bila email Anda terdaftar pada lebih dari satu perusahaan.
-            </span>
-          </div>
-
-          <button type="submit">Masuk</button>
+          <button type="submit" disabled={pending}>
+            {pending ? "Memproses…" : "Masuk"}
+          </button>
         </form>
 
-        {submitted ? (
-          <p className="status-message" role="status">
-            Form belum terhubung ke API. Tidak ada permintaan yang dikirim.
+        {error ? (
+          <p className="status-message" role="alert">
+            {error}
           </p>
         ) : null}
       </div>

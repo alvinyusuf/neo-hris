@@ -4,6 +4,7 @@ import { isUUID } from 'class-validator';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../sys/audit/audit.service';
 import { AuthPrincipal } from '../sys/auth/auth.guard';
+import { PERMISSIONS, permissionsForRole } from '../sys/auth/permissions';
 import {
   AttendancePolicyDto,
   WorkLocationCreateDto,
@@ -146,6 +147,29 @@ export class WorkLocationService {
     if (!location) {
       throw orgErrors.notFound();
     }
+
+    const permissions = permissionsForRole(principal.role);
+    const canManage =
+      permissions.includes(PERMISSIONS.workLocationManage) ||
+      permissions.includes(PERMISSIONS.attendanceConfigManage) ||
+      permissions.includes(PERMISSIONS.employeeManage);
+    if (!canManage) {
+      // ESS: an employee may read only their own assigned work location.
+      const user = await this.prisma.user.findUnique({
+        where: { id: principal.sub },
+        select: { employeeId: true },
+      });
+      const employee = user?.employeeId
+        ? await this.prisma.employee.findFirst({
+            where: { tenantId: principal.tid, id: user.employeeId },
+            select: { workLocationId: true },
+          })
+        : null;
+      if (!employee?.workLocationId || employee.workLocationId !== id) {
+        throw orgErrors.forbidden();
+      }
+    }
+
     return toResponse(location);
   }
 

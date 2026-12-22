@@ -1,5 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { LeaveBalance, LeaveRequest, LeaveRequestStatus, LeaveType, Prisma } from '@prisma/client';
+import {
+  Holiday,
+  LeaveBalance,
+  LeaveRequest,
+  LeaveRequestStatus,
+  LeaveType,
+  Prisma,
+} from '@prisma/client';
 import { isUUID } from 'class-validator';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -7,6 +14,8 @@ import { AuditService } from '../sys/audit/audit.service';
 import { AuthPrincipal } from '../sys/auth/auth.guard';
 import { PERMISSIONS, permissionsForRole } from '../sys/auth/permissions';
 import {
+  HolidayCreateDto,
+  HolidayListQueryDto,
   LeaveBalanceQueryDto,
   LeaveCancelDto,
   LeaveDecisionDto,
@@ -24,11 +33,12 @@ function dateOnly(value: string): Date {
   return new Date(`${value.slice(0, 10)}T00:00:00.000Z`);
 }
 
-function workingDays(start: Date, end: Date): number {
+function workingDays(start: Date, end: Date, holidays: ReadonlySet<string>): number {
   let count = 0;
   for (const cursor = new Date(start); cursor <= end; cursor.setUTCDate(cursor.getUTCDate() + 1)) {
     const day = cursor.getUTCDay();
-    if (day !== 0 && day !== 6) {
+    const key = cursor.toISOString().slice(0, 10);
+    if (day !== 0 && day !== 6 && !holidays.has(key)) {
       count += 1;
     }
   }
@@ -66,6 +76,14 @@ function typeResponse(type: LeaveType) {
     code: type.code,
     deducts_balance: type.deductsBalance,
     is_active: type.isActive,
+  };
+}
+
+function holidayResponse(holiday: Holiday) {
+  return {
+    id: holiday.id,
+    holiday_date: holiday.holidayDate.toISOString().slice(0, 10),
+    name: holiday.name,
   };
 }
 
@@ -203,6 +221,77 @@ export class LevService {
     };
   }
 
+  async listHolidays(principal: AuthPrincipal, query: HolidayListQueryDto) {
+    const year = query.year;
+    const where: Prisma.HolidayWhereInput = {
+      tenantId: principal.tid,
+      ...(year
+        ? {
+            holidayDate: {
+              gte: new Date(Date.UTC(year, 0, 1)),
+              lte: new Date(Date.UTC(year, 11, 31)),
+            },
+          }
+        : {}),
+    };
+    const rows = await this.prisma.holiday.findMany({
+      where,
+      orderBy: [{ holidayDate: 'asc' }, { id: 'asc' }],
+    });
+    return {
+      data: rows.map(holidayResponse),
+      pagination: { next_cursor: null, has_more: false },
+    };
+  }
+
+  async createHoliday(principal: AuthPrincipal, dto: HolidayCreateDto) {
+    const holidayDate = dateOnly(dto.holiday_date);
+    if (
+      await this.prisma.holiday.findFirst({
+        where: { tenantId: principal.tid, holidayDate },
+      })
+    ) {
+      throw levErrors.conflict('A holiday already exists for that date.');
+    }
+
+    const holiday = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.holiday.create({
+        data: { tenantId: principal.tid, holidayDate, name: dto.name.trim() },
+      });
+      await this.audit.record(tx, {
+        tenantId: principal.tid,
+        actorUserId: principal.sub,
+        action: 'holiday.created',
+        entityType: 'holiday',
+        entityId: row.id,
+      });
+      return row;
+    });
+    return holidayResponse(holiday);
+  }
+
+  async deleteHoliday(principal: AuthPrincipal, id: string): Promise<void> {
+    if (!isUUID(id)) {
+      throw levErrors.badRequest('id must be a UUID.');
+    }
+    const holiday = await this.prisma.holiday.findFirst({
+      where: { tenantId: principal.tid, id },
+    });
+    if (!holiday) {
+      throw levErrors.notFound();
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.holiday.delete({ where: { id } });
+      await this.audit.record(tx, {
+        tenantId: principal.tid,
+        actorUserId: principal.sub,
+        action: 'holiday.deleted',
+        entityType: 'holiday',
+        entityId: id,
+      });
+    });
+  }
+
   private async userEmployeeId(userId: string): Promise<string | null> {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -308,7 +397,14 @@ export class LevService {
       throw levErrors.validationFailed('The leave type is unknown or inactive.');
     }
 
-    const days = workingDays(start, end);
+    const holidayRows = await this.prisma.holiday.findMany({
+      where: { tenantId: principal.tid, holidayDate: { gte: start, lte: end } },
+      select: { holidayDate: true },
+    });
+    const holidayKeys = new Set(
+      holidayRows.map((holiday) => holiday.holidayDate.toISOString().slice(0, 10)),
+    );
+    const days = workingDays(start, end, holidayKeys);
     if (days <= 0) {
       throw levErrors.noWorkingDay();
     }

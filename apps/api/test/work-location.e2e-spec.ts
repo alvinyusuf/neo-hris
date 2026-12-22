@@ -170,4 +170,28 @@ describe('Work-location management (e2e)', () => {
     expect(identity.body.name).toBe('HQ Jakarta Updated');
     expect(identity.body.is_active).toBe(false);
   });
+
+  it('reads and updates company settings with Company Admin permission', async () => {
+    const adminToken = await loginAs('org-admin@example.test');
+    const hrToken = await loginAs('org-hr@example.test');
+
+    const settings = await api()
+      .get('/api/v1/company-settings')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(settings.body.company_code).toBe('org-a-test');
+
+    const updated = await api()
+      .patch('/api/v1/company-settings')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ default_late_grace_minutes: 20, default_timezone: 'Asia/Makassar' })
+      .expect(200);
+    expect(updated.body.default_late_grace_minutes).toBe(20);
+    expect(updated.body.default_timezone).toBe('Asia/Makassar');
+
+    await api()
+      .get('/api/v1/company-settings')
+      .set('Authorization', `Bearer ${hrToken}`)
+      .expect(403);
+  });
 });

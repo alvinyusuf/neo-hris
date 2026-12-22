@@ -101,6 +101,7 @@ model Tenant {
   leaveBalances     LeaveBalance[]
   leaveRequests     LeaveRequest[]
   leaveTransactions LeaveBalanceTransaction[]
+  holidays          Holiday[]
 
   @@map("tenants")
 }
@@ -394,6 +395,22 @@ model IpRateLimit {
   @@id([keyHash, kind])
   @@index([expiresAt])
   @@map("ip_rate_limits")
+}
+
+/// Tenant holiday calendar. `type` (national vs company) stays open (OQ-LEV-08).
+model Holiday {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  holidayDate DateTime @map("holiday_date") @db.Date
+  name        String
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, holidayDate])
+  @@unique([tenantId, id])
+  @@map("holidays")
 }
 
 /// Leave category (D-007). Tenant-owned.

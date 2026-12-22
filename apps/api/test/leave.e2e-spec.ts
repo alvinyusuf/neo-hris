@@ -40,6 +40,7 @@ describe('Leave management MVP (e2e)', () => {
       get: (path: string) => withTransport(agent.get(path)),
       post: (path: string) => withTransport(agent.post(path)),
       patch: (path: string) => withTransport(agent.patch(path)),
+      delete: (path: string) => withTransport(agent.delete(path)),
     };
   };
 
@@ -320,5 +321,49 @@ describe('Leave management MVP (e2e)', () => {
 
     const after = await balanceFor(hr, employeeIds.subordinate!);
     expect(Number(after.used_days)).toBe(Number(before.used_days) + 3);
+  });
+
+  it('excludes tenant holidays from working days without affecting other tenants', async () => {
+    const hr = await loginAs('lev-hr@example.test');
+    const employee = await loginAs('lev-solo@example.test');
+
+    const created = await api()
+      .post('/api/v1/holidays')
+      .set('Authorization', `Bearer ${hr}`)
+      .send({ holiday_date: '2026-12-25', name: 'Christmas' })
+      .expect(201);
+
+    const listed = await api()
+      .get('/api/v1/holidays')
+      .set('Authorization', `Bearer ${employee}`)
+      .expect(200);
+    expect(listed.body.data.some((row: { holiday_date: string }) => row.holiday_date === '2026-12-25')).toBe(true);
+
+    const duplicate = await api()
+      .post('/api/v1/holidays')
+      .set('Authorization', `Bearer ${hr}`)
+      .send({ holiday_date: '2026-12-25', name: 'Christmas again' })
+      .expect(409);
+    expect(duplicate.body.code).toBe('CONFLICT');
+
+    // 2026-12-24 (Thu), 25 (Fri holiday), 28 (Mon) => 2 working days.
+    const request = await createRequest(employee, '2026-12-24', '2026-12-28').expect(201);
+    expect(request.body.working_days).toBe(2);
+
+    const tenantBHr = await loginAs('lev-bhr@example.test', 'lev-b-test');
+    const tenantBHolidays = await api()
+      .get('/api/v1/holidays')
+      .set('Authorization', `Bearer ${tenantBHr}`)
+      .expect(200);
+    expect(tenantBHolidays.body.data).toHaveLength(0);
+
+    await api()
+      .delete(`/api/v1/holidays/${created.body.id}`)
+      .set('Authorization', `Bearer ${employee}`)
+      .expect(403);
+    await api()
+      .delete(`/api/v1/holidays/${created.body.id}`)
+      .set('Authorization', `Bearer ${hr}`)
+      .expect(204);
   });
 });

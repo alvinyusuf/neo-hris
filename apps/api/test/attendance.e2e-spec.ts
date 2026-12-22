@@ -490,6 +490,18 @@ describe('Attendance MVP (e2e)', () => {
     expect(row?.accuracyM).toBeNull();
   });
 
+  it('lets an employee read only their assigned work location', async () => {
+    const token = await loginAs('att-a@example.test');
+    await api()
+      .get(`/api/v1/work-locations/${ids.locationA}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    await api()
+      .get(`/api/v1/work-locations/${ids.locationM}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(403);
+  });
+
   it('does not expose update or delete routes for attendance events', async () => {
     const token = await loginAs('att-a@example.test');
     const event = await asTenant(TENANT_A, () =>

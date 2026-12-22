@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../sys/auth/auth.module';
+import { HolidayController } from './holiday.controller';
 import { LevController } from './lev.controller';
 import { LevService } from './lev.service';
 
@@ -8,7 +9,7 @@ import { LevService } from './lev.service';
  */
 @Module({
   imports: [AuthModule],
-  controllers: [LevController],
+  controllers: [LevController, HolidayController],
   providers: [LevService],
   exports: [LevService],
 })

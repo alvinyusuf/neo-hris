@@ -7,6 +7,7 @@ import {
   RequireAnyPermissions,
   RequirePermissions,
 } from '../sys/auth/permissions.guard';
+import { PERMISSIONS } from '../sys/auth/permissions';
 import { CurrentPrincipal } from '../sys/auth/principal.decorator';
 import {
   AttendancePolicyDto,
@@ -35,7 +36,12 @@ export class WorkLocationController {
   }
 
   @Get(':id')
-  @RequireAnyPermissions('work_location:manage', 'attendance_config:manage', 'employee:manage')
+  @RequireAnyPermissions(
+    PERMISSIONS.workLocationManage,
+    PERMISSIONS.attendanceConfigManage,
+    PERMISSIONS.employeeManage,
+    PERMISSIONS.employeeReadOwn,
+  )
   detail(@CurrentPrincipal() principal: AuthPrincipal, @Param('id') id: string) {
     return this.locations.detail(principal, id);
   }
