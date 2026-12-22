@@ -30,7 +30,7 @@ tags: [hris, sys, authentication, identity, d019, amendment, v4]
 7. Transition window 90 hari, configurable.
 8. Forgot-password wajib `company_code`.
 9. Employee transfer: account terpisah per tenant pada Slice 1.
-10. Duplicate active attempt: `409 AUTH_ATTEMPT_IN_PROGRESS` (proposed; registrasi pending).
+10. Duplicate active attempt: `409 AUTH_ATTEMPT_IN_PROGRESS` (registered 2026-12-21, D-052).
 11. Production retention: OPEN.
 12. Restricted-token lifetime: OPEN.
 
@@ -75,11 +75,11 @@ tags: [hris, sys, authentication, identity, d019, amendment, v4]
 | Session revoked / absolute expired / inactive on refresh | `401 AUTH_SESSION_REVOKED` |
 | Refresh reuse outside grace | `401 AUTH_TOKEN_REUSED` |
 | Throttled or locked | `429 AUTH_RATE_LIMITED` + `Retry-After` |
-| Duplicate active attempt | `409 AUTH_ATTEMPT_IN_PROGRESS` (proposed; pending registration) |
+| Duplicate active attempt | `409 AUTH_ATTEMPT_IN_PROGRESS` (registered 2026-12-21, D-052) |
 | CSRF failure or permission denied | `403 AUTH_FORBIDDEN` |
 | Password policy failure | `400 AUTH_PASSWORD_POLICY` |
 | Other request-shape validation on password endpoints | `422 VALIDATION_FAILED` |
-Rule: `401` = identity/credential not established (including stale/revoked session credentials); `403` = identity established but account state or action denied. `AUTH_ATTEMPT_IN_PROGRESS` is a **proposed** code pending SA approval and registration in [[API-CONTRACT]] §7: it is not part of the official error registry, and OpenAPI must not document it as an official `409` response until it is registered.
+Rule: `401` = identity/credential not established (including stale/revoked session credentials); `403` = identity established but account state or action denied. `AUTH_ATTEMPT_IN_PROGRESS` is registered in [[API-CONTRACT]] §7 as HTTP 409 (D-052) and documented in OpenAPI.
 
 Note (M1 remediation, founder Option D, 2026-12-20): `company_code` and `email` have different mappings because their established API contract conventions differ. Malformed `company_code` follows the generic malformed-input convention (`400 BAD_REQUEST`, [[API-CONTRACT]] §7). Malformed `email` follows the semantic field-validation convention (`422 VALIDATION_FAILED`; see `AC-EMP-API-005`), and `422` is the registered status for `VALIDATION_FAILED`. This is not a general rule that all malformed inputs must use `400`.
 
@@ -109,7 +109,7 @@ T2 (one transaction): `SELECT ... FROM auth_attempt_events WHERE attempt_id=:id 
 
 ## 5. Perubahan dari V3
 1. Error code: `400 COMPANY_CODE_REQUIRED` (missing code), `400 BAD_REQUEST` (malformed company code), `422 VALIDATION_FAILED` (malformed email/request shape) — M1 remediated per founder Option D.
-2. Ditambahkan `409 AUTH_ATTEMPT_IN_PROGRESS` untuk duplicate active attempt (proposed; pending registrasi).
+2. Ditambahkan `409 AUTH_ATTEMPT_IN_PROGRESS` untuk duplicate active attempt (registered 2026-12-21, D-052).
 3. Ditambahkan §4.8 T0/T2 contract dengan pemisahan reservation ownership vs transaction ownership.
 4. Password verification ditegaskan di luar database transaction.
 5. T2 mengunci reservation, menulis final outcome + counter mutation + session secara atomik; duplicate T2 tidak menggandakan.
@@ -123,7 +123,7 @@ T2 (one transaction): `SELECT ... FROM auth_attempt_events WHERE attempt_id=:id 
 1. RESOLVED 2026-12-20: founder granted final approval (D-049); retained here for the historical trail.
 2. Restricted-token lifetime (belum ada nilai; fitur yang bergantung tidak boleh diimplementasikan dengan asumsi).
 3. Production session retention.
-4. Registrasi kode `COMPANY_CODE_REQUIRED` dan `AUTH_ATTEMPT_IN_PROGRESS` di API-CONTRACT (`BAD_REQUEST` dan `VALIDATION_FAILED` sudah terdaftar). `AUTH_ATTEMPT_IN_PROGRESS` tetap proposed dan belum menjadi response contract resmi sampai diregistrasi dan disetujui SA (M5).
+4. RESOLVED 2026-12-21: `COMPANY_CODE_REQUIRED` and `AUTH_ATTEMPT_IN_PROGRESS` are registered in API-CONTRACT (D-052); `BAD_REQUEST` and `VALIDATION_FAILED` were already registered.
 5. `employees.email` enforcement.
 6. Prisma composite self-relation runtime drift.
 7. `tenant_id` pada `auth_attempts`/`auth_attempt_events`: nullable untuk pre-resolution rows; index dan cleanup per tenant. Catatan lama yang menyatakan tabel ini tanpa `tenant_id` (tenant hanya di HMAC key) sudah usang dan harus dikoreksi di dokumennya sendiri; amendment ini tidak menutup M2.

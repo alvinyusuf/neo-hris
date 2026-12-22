@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { ACCESS_TOKEN_TTL_SECONDS } from './auth.constants';
-import { AuthAttemptGate } from './auth-attempt.gate';
+import { AuthAttemptService } from './auth-attempt.service';
 import { AuthController } from './auth.controller';
 import { AuthGuard } from './auth.guard';
 import { AuthRepository } from './auth.repository';
 import { AuthService } from './auth.service';
+import { IdentityKeyService } from './identity-key.service';
 import { IpThrottleGuard } from './ip-throttle.guard';
 import { IpThrottleService } from './ip-throttle.service';
 import { PasswordChangeRequiredGuard } from './password-change-required.guard';
@@ -27,7 +28,8 @@ import { PermissionsGuard } from './permissions.guard';
   providers: [
     AuthService,
     AuthRepository,
-    AuthAttemptGate,
+    AuthAttemptService,
+    IdentityKeyService,
     AuthGuard,
     IpThrottleService,
     IpThrottleGuard,

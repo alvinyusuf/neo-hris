@@ -69,6 +69,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+        '409':
+          description: AUTH_ATTEMPT_IN_PROGRESS (a duplicate active authentication attempt exists).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '422':
           $ref: '#/components/responses/ValidationError'
         '429':

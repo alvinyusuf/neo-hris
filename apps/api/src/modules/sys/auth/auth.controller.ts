@@ -1,8 +1,31 @@
-import { Body, Controller, Get, HttpCode, Post, UseFilters, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Post,
+  Req,
+  Res,
+  UseFilters,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { AuthExceptionFilter } from './auth.errors';
+import { AuthExceptionFilter, authErrors } from './auth.errors';
 import { AuthGuard, AuthPrincipal } from './auth.guard';
 import { AuthService, AuthTokens, PrincipalView } from './auth.service';
+import {
+  assertCsrf,
+  clearWebCookies,
+  parseCookies,
+  parseTransport,
+  REFRESH_COOKIE,
+  RequestLike,
+  ResponseLike,
+  TRANSPORT_HEADER,
+  webLoginCookies,
+  webRefreshCookie,
+} from './auth.transport';
 import { ClientIp } from './client-ip.decorator';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
@@ -21,15 +44,62 @@ export class AuthController {
   @Post('login')
   @HttpCode(200)
   @UseGuards(IpThrottleGuard)
-  login(@Body() dto: LoginDto, @ClientIp() ip: string): Promise<AuthTokens> {
-    return this.auth.login(dto, ip);
+  async login(
+    @Body() dto: LoginDto,
+    @ClientIp() ip: string,
+    @Headers(TRANSPORT_HEADER) transportHeader: string | undefined,
+    @Req() request: RequestLike,
+    @Res({ passthrough: true }) response: ResponseLike,
+  ): Promise<AuthTokens> {
+    const transport = parseTransport(transportHeader);
+    const result = await this.auth.login(dto, ip);
+    if (transport !== 'web') {
+      return result;
+    }
+    if (result.refresh_token) {
+      response.setHeader('Set-Cookie', webLoginCookies(request, result.refresh_token));
+    }
+    const { refresh_token: _ignored, ...body } = result;
+    return body;
   }
 
   @Post('refresh')
   @HttpCode(200)
   @UseGuards(IpThrottleGuard)
-  refresh(@Body() dto: RefreshDto): Promise<AuthTokens> {
-    return this.auth.refresh(dto);
+  async refresh(
+    @Body() dto: RefreshDto,
+    @Headers(TRANSPORT_HEADER) transportHeader: string | undefined,
+    @Req() request: RequestLike,
+    @Res({ passthrough: true }) response: ResponseLike,
+  ): Promise<AuthTokens> {
+    const transport = parseTransport(transportHeader);
+    let refreshToken: string | undefined;
+
+    if (transport === 'web') {
+      if (dto.refresh_token) {
+        throw authErrors.badRequest('refresh_token must not be sent in the body for web transport.');
+      }
+      assertCsrf(request);
+      refreshToken = parseCookies(request)[REFRESH_COOKIE];
+      if (!refreshToken) {
+        throw authErrors.unauthenticated();
+      }
+    } else {
+      if (parseCookies(request)[REFRESH_COOKIE]) {
+        throw authErrors.badRequest('The refresh cookie is not accepted for this transport.');
+      }
+      refreshToken = dto.refresh_token;
+    }
+
+    const result = await this.auth.refresh({ refresh_token: refreshToken });
+    if (transport !== 'web') {
+      return result;
+    }
+    if (result.refresh_token) {
+      response.setHeader('Set-Cookie', webRefreshCookie(request, result.refresh_token));
+    }
+    const { refresh_token: _ignored, ...body } = result;
+    return body;
   }
 
   @Post('change-password')
@@ -45,7 +115,17 @@ export class AuthController {
   @Post('logout')
   @HttpCode(204)
   @UseGuards(AuthGuard)
-  async logout(@CurrentPrincipal() principal: AuthPrincipal): Promise<void> {
+  async logout(
+    @CurrentPrincipal() principal: AuthPrincipal,
+    @Headers(TRANSPORT_HEADER) transportHeader: string | undefined,
+    @Req() request: RequestLike,
+    @Res({ passthrough: true }) response: ResponseLike,
+  ): Promise<void> {
+    const transport = parseTransport(transportHeader);
+    if (transport === 'web') {
+      assertCsrf(request);
+      response.setHeader('Set-Cookie', clearWebCookies(request));
+    }
     await this.auth.logout(principal);
   }
 

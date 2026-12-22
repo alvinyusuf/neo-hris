@@ -1,4 +1,6 @@
 process.env.JWT_SECRET ??= 'test-jwt-secret';
+process.env.AUTH_IDENTITY_KEYS ??= JSON.stringify({ 1: Buffer.alloc(32, 7).toString('base64') });
+process.env.AUTH_IDENTITY_KEY_ACTIVE_VERSION ??= '1';
 
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -51,7 +53,17 @@ describe('Employee management MVP (e2e)', () => {
   let tenantBEmployeeId: string;
   let tenantBDepartmentId: string;
 
-  const api = () => request(app.getHttpServer());
+  const api = () => {
+    const agent = request(app.getHttpServer());
+    const withTransport = <T extends { set(field: string, value: string): T }>(test: T): T =>
+      test.set('X-Auth-Transport', 'api');
+    return {
+      get: (path: string) => withTransport(agent.get(path)),
+      post: (path: string) => withTransport(agent.post(path)),
+      patch: (path: string) => withTransport(agent.patch(path)),
+      delete: (path: string) => withTransport(agent.delete(path)),
+    };
+  };
   const loginAs = async (email: string, companyCode = 'emp-a-test'): Promise<string> => {
     const response = await api()
       .post('/api/v1/auth/login')
@@ -82,6 +94,8 @@ describe('Employee management MVP (e2e)', () => {
     await prisma.emergencyContact.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.employee.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.department.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
+    await prisma.authAttemptEvent.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
+    await prisma.authAttempt.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.tenant.deleteMany({ where: { id: { in: TENANT_IDS } } });
 
     await prisma.tenant.createMany({
@@ -139,6 +153,8 @@ describe('Employee management MVP (e2e)', () => {
     await prisma.emergencyContact.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.employee.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.department.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
+    await prisma.authAttemptEvent.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
+    await prisma.authAttempt.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.tenant.deleteMany({ where: { id: { in: TENANT_IDS } } });
     await app.close();
   });
@@ -448,6 +464,29 @@ describe('Employee management MVP (e2e)', () => {
       .set('Authorization', `Bearer ${employeeToken}`)
       .expect(200);
     expect(afterDelete.body.find((row: { id: string }) => row.id === firstId)).toBeUndefined();
+  });
+
+  it('keeps exactly one primary emergency contact under concurrent changes', async () => {
+    const employeeToken = await loginAs('employee@example.test');
+    const base = `/api/v1/employees/${employeeEmployeeId}/emergency-contacts`;
+
+    const results = await Promise.all([
+      api()
+        .post(base)
+        .set('Authorization', `Bearer ${employeeToken}`)
+        .send({ name: 'Concurrent One', phone: '1', is_primary: true }),
+      api()
+        .post(base)
+        .set('Authorization', `Bearer ${employeeToken}`)
+        .send({ name: 'Concurrent Two', phone: '2', is_primary: true }),
+    ]);
+    expect(results.map((response) => response.status).sort()).toEqual([201, 201]);
+
+    const listed = await api()
+      .get(base)
+      .set('Authorization', `Bearer ${employeeToken}`)
+      .expect(200);
+    expect(listed.body.filter((row: { is_primary: boolean }) => row.is_primary)).toHaveLength(1);
   });
 
   it('allows only user:manage to reset a password in the tenant', async () => {

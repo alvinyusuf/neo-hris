@@ -102,6 +102,9 @@ export class EmpRepository {
     actorUserId: string,
   ): Promise<EmergencyContact> {
     return this.prisma.$transaction(async (tx) => {
+      // Serialize primary changes per employee so the partial unique index is
+      // never raced by two concurrent transactions.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${employeeId}))`;
       if (data.isPrimary) {
         await tx.emergencyContact.updateMany({
           where: { tenantId, employeeId, isPrimary: true },
@@ -134,6 +137,7 @@ export class EmpRepository {
     actorUserId: string,
   ): Promise<EmergencyContact> {
     return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${employeeId}))`;
       if (data.isPrimary === true) {
         await tx.emergencyContact.updateMany({
           where: { tenantId, employeeId, isPrimary: true, id: { not: contactId } },

@@ -18,7 +18,8 @@ export type AuthErrorCode =
   | 'AUTH_TOKEN_REUSED'
   | 'AUTH_RATE_LIMITED'
   | 'AUTH_PASSWORD_POLICY'
-  | 'AUTH_FORBIDDEN';
+  | 'AUTH_FORBIDDEN'
+  | 'AUTH_ATTEMPT_IN_PROGRESS';
 
 const TITLES: Record<number, string> = {
   400: 'Bad Request',
@@ -57,6 +58,7 @@ export const authErrors = {
     new AuthHttpException(400, 'COMPANY_CODE_REQUIRED', 'company_code is required.'),
   badCompanyCode: () =>
     new AuthHttpException(400, 'BAD_REQUEST', 'company_code is malformed.'),
+  badRequest: (detail: string) => new AuthHttpException(400, 'BAD_REQUEST', detail),
   validationFailed: (detail: string) => new AuthHttpException(422, 'VALIDATION_FAILED', detail),
   invalidCredentials: () =>
     new AuthHttpException(401, 'AUTH_INVALID_CREDENTIALS', 'Invalid credentials.'),
@@ -76,6 +78,8 @@ export const authErrors = {
   passwordPolicy: () =>
     new AuthHttpException(400, 'AUTH_PASSWORD_POLICY', 'The password does not satisfy the approved policy.'),
   forbidden: () => new AuthHttpException(403, 'AUTH_FORBIDDEN', 'Not permitted.'),
+  attemptInProgress: () =>
+    new AuthHttpException(409, 'AUTH_ATTEMPT_IN_PROGRESS', 'A duplicate active authentication attempt exists.'),
 };
 
 @Catch(AuthHttpException)

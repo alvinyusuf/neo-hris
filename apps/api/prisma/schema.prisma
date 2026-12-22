@@ -55,6 +55,8 @@ model Tenant {
   workLocations     WorkLocation[]
   employees         Employee[]
   emergencyContacts EmergencyContact[]
+  authAttempts      AuthAttempt[]
+  authAttemptEvents AuthAttemptEvent[]
 
   @@map("tenants")
 }
@@ -240,4 +242,57 @@ model EmergencyContact {
 
   @@index([tenantId, employeeId])
   @@map("emergency_contacts")
+}
+
+/// Durable account-wide authentication attempt counters (D-051, D-053).
+/// tenant_id is NULL only before tenant resolution succeeds.
+model AuthAttempt {
+  id                     String    @id @default(uuid()) @db.Uuid
+  tenantId               String?   @map("tenant_id") @db.Uuid
+  identityHash           String    @unique @map("identity_hash")
+  identityKeyVersion     Int       @map("identity_key_version")
+  failureCount           Int       @default(0) @map("failure_count")
+  lockedUntil            DateTime? @map("locked_until") @db.Timestamptz(6)
+  windowStartedAt        DateTime  @default(now()) @map("window_started_at") @db.Timestamptz(6)
+  activeAttemptId        String?   @map("active_attempt_id") @db.Uuid
+  activeAttemptExpiresAt DateTime? @map("active_attempt_expires_at") @db.Timestamptz(6)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([tenantId])
+  @@index([lockedUntil])
+  @@index([updatedAt])
+  @@map("auth_attempts")
+}
+
+/// Append-only reservation/outcome ledger; attempt_id is server-issued.
+model AuthAttemptEvent {
+  attemptId    String    @id @map("attempt_id") @db.Uuid
+  tenantId     String?   @map("tenant_id") @db.Uuid
+  identityHash String    @map("identity_hash")
+  outcome      String
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  finalizedAt  DateTime? @map("finalized_at") @db.Timestamptz(6)
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([tenantId])
+  @@index([identityHash])
+  @@index([createdAt])
+  @@map("auth_attempt_events")
+}
+
+/// Durable IP counters (D-046, D-054). Stores only a keyed HMAC of the /64 bucket.
+model IpRateLimit {
+  keyHash         String   @map("key_hash")
+  kind            String
+  count           Int      @default(0)
+  windowStartedAt DateTime @map("window_started_at") @db.Timestamptz(6)
+  expiresAt       DateTime @map("expires_at") @db.Timestamptz(6)
+
+  @@id([keyHash, kind])
+  @@index([expiresAt])
+  @@map("ip_rate_limits")
 }

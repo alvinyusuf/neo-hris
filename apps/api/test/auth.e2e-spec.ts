@@ -1,4 +1,6 @@
 process.env.JWT_SECRET ??= 'test-jwt-secret';
+process.env.AUTH_IDENTITY_KEYS ??= JSON.stringify({ 1: Buffer.alloc(32, 7).toString('base64') });
+process.env.AUTH_IDENTITY_KEY_ACTIVE_VERSION ??= '1';
 
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -7,7 +9,7 @@ import { hash as argon2Hash } from '@node-rs/argon2';
 import { createHash, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
-import { AuthAttemptGate } from '../src/modules/sys/auth/auth-attempt.gate';
+import { AuthAttemptService } from '../src/modules/sys/auth/auth-attempt.service';
 import { ARGON2_OPTIONS } from '../src/modules/sys/auth/auth.constants';
 import { IpThrottleService } from '../src/modules/sys/auth/ip-throttle.service';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -50,14 +52,38 @@ interface TokenResponse {
 describe('SYS-001 authentication core (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
-  let gate: AuthAttemptGate;
+  let attempts: AuthAttemptService;
 
-  const api = () => request(app.getHttpServer());
+  const api = () => {
+    const agent = request(app.getHttpServer());
+    const withTransport = <T extends { set(field: string, value: string): T }>(test: T): T =>
+      test.set('X-Auth-Transport', 'api');
+    return {
+      get: (path: string) => withTransport(agent.get(path)),
+      post: (path: string) => withTransport(agent.post(path)),
+      patch: (path: string) => withTransport(agent.patch(path)),
+      delete: (path: string) => withTransport(agent.delete(path)),
+    };
+  };
   const login = (body: Record<string, unknown>) => api().post('/api/v1/auth/login').send(body);
   const refresh = (refreshToken: string) =>
     api().post('/api/v1/auth/refresh').send({ refresh_token: refreshToken });
 
   const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
+  const cookieValue = (
+    setCookie: string[] | string | undefined,
+    name: string,
+  ): string | undefined => {
+    const values = Array.isArray(setCookie) ? setCookie : setCookie ? [setCookie] : [];
+    for (const value of values) {
+      const [pair] = value.split(';');
+      const [key, ...rest] = (pair ?? '').split('=');
+      if (key === name) {
+        return rest.join('=');
+      }
+    }
+    return undefined;
+  };
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -69,11 +95,13 @@ describe('SYS-001 authentication core (e2e)', () => {
     await app.init();
 
     prisma = app.get(PrismaService);
-    gate = app.get(AuthAttemptGate);
+    attempts = app.get(AuthAttemptService);
 
     await prisma.session.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.user.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.employee.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
+    await prisma.authAttemptEvent.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
+    await prisma.authAttempt.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.tenant.deleteMany({ where: { id: { in: TENANT_IDS } } });
 
     const [hashA, hashB] = await Promise.all([
@@ -112,6 +140,8 @@ describe('SYS-001 authentication core (e2e)', () => {
     await prisma.session.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.user.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.employee.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
+    await prisma.authAttemptEvent.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
+    await prisma.authAttempt.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.tenant.deleteMany({ where: { id: { in: TENANT_IDS } } });
     await app.close();
   });
@@ -493,8 +523,7 @@ describe('SYS-001 authentication core (e2e)', () => {
       .expect(200);
   });
 
-  it('enforces the approved attempt thresholds through the provisional gate', async () => {
-    gate.clear();
+  it('enforces the approved attempt thresholds through the durable ledger', async () => {
     const body = {
       company_code: 'auth-a-test',
       email: 'lockout@example.test',
@@ -511,9 +540,65 @@ describe('SYS-001 authentication core (e2e)', () => {
     expect(locked.headers['retry-after']).toBeDefined();
   });
 
-  it('aggregates IPv6 by /64 and enforces the IP failed-attempt cap', async () => {
+  it('requires an explicit supported transport header', async () => {
+    const missing = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ company_code: 'auth-a-test', email: SHARED_EMAIL, password: PASSWORD });
+    expect(missing.status).toBe(400);
+    expect(missing.body.code).toBe('BAD_REQUEST');
+
+    const unsupported = await api()
+      .post('/api/v1/auth/login')
+      .set('X-Auth-Transport', 'browser')
+      .send({ company_code: 'auth-a-test', email: SHARED_EMAIL, password: PASSWORD });
+    expect(unsupported.status).toBe(400);
+    expect(unsupported.body.code).toBe('BAD_REQUEST');
+  });
+
+  it('uses cookie and CSRF transport for web without exposing refresh tokens in JSON', async () => {
+    const loginResponse = await api()
+      .post('/api/v1/auth/login')
+      .set('X-Auth-Transport', 'web')
+      .send({ company_code: 'auth-a-test', email: SHARED_EMAIL, password: PASSWORD })
+      .expect(200);
+    expect(loginResponse.body.refresh_token).toBeUndefined();
+
+    const refreshCookie = cookieValue(loginResponse.headers['set-cookie'], 'refresh_token');
+    const csrf = cookieValue(loginResponse.headers['set-cookie'], 'csrf_token');
+    expect(refreshCookie).toBeTruthy();
+    expect(csrf).toBeTruthy();
+    const cookie = `refresh_token=${refreshCookie}; csrf_token=${csrf}`;
+
+    await api()
+      .post('/api/v1/auth/refresh')
+      .set('X-Auth-Transport', 'web')
+      .set('Cookie', cookie)
+      .set('Origin', 'http://127.0.0.1')
+      .expect(403);
+
+    const refreshed = await api()
+      .post('/api/v1/auth/refresh')
+      .set('X-Auth-Transport', 'web')
+      .set('Cookie', cookie)
+      .set('Origin', 'http://127.0.0.1')
+      .set('X-CSRF-Token', csrf!)
+      .expect(200);
+    expect(refreshed.body.refresh_token).toBeUndefined();
+    expect(cookieValue(refreshed.headers['set-cookie'], 'refresh_token')).not.toBe(refreshCookie);
+
+    await api()
+      .post('/api/v1/auth/refresh')
+      .set('X-Auth-Transport', 'web')
+      .set('Cookie', cookie)
+      .set('Origin', 'http://127.0.0.1')
+      .set('X-CSRF-Token', csrf!)
+      .send({ refresh_token: 'conflict' })
+      .expect(400);
+  });
+
+  it('aggregates IPv6 by /64 and enforces the durable IP failed-attempt cap', async () => {
     const throttle = app.get(IpThrottleService);
-    throttle.clear();
+    const ip = `198.51.100.${Math.floor(Math.random() * 200) + 1}`;
 
     expect(throttle.bucket('2001:db8:abcd:1234:5678::1')).toBe(
       throttle.bucket('2001:db8:abcd:1234:9999::2'),
@@ -524,14 +609,24 @@ describe('SYS-001 authentication core (e2e)', () => {
 
     app.getHttpAdapter().getInstance().set('trust proxy', true);
     for (let attempt = 0; attempt < 20; attempt += 1) {
-      throttle.recordFailure('203.0.113.10');
+      await throttle.recordFailure(ip);
     }
     const limited = await api()
       .post('/api/v1/auth/login')
-      .set('X-Forwarded-For', '203.0.113.10')
+      .set('X-Forwarded-For', ip)
       .send({ company_code: 'auth-a-test', email: SHARED_EMAIL, password: PASSWORD })
       .expect(429);
     expect(limited.headers['retry-after']).toBeDefined();
-    throttle.clear();
+  });
+
+  it('returns 409 AUTH_ATTEMPT_IN_PROGRESS for a duplicate active attempt', async () => {
+    const identity = JSON.stringify(['auth-a-test', 'duplicate@example.test']);
+    const first = await attempts.begin(identity, null);
+    const duplicate = await attempts.begin(identity, null).then(
+      () => null,
+      (error: { getStatus?: () => number }) => error,
+    );
+    expect(duplicate?.getStatus?.()).toBe(409);
+    await attempts.recordFailure(first);
   });
 });

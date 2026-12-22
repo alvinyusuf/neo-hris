@@ -4,7 +4,7 @@ type: database-design
 status: proposed
 owner: SA
 created: 2026-12-15
-updated: 2026-12-20
+updated: 2026-12-21
 tags: [hris, database, prisma, postgresql]
 ---
 
@@ -343,6 +343,16 @@ The enum is `ACTIVE`, `PROBATION`, `CONTRACT`, `RESIGNED`, `INACTIVE`.
 | type | holiday_type | Yes | NULL | National vs company is **Open** (OQ-LEV-08). |
 | created_at / updated_at | timestamptz | No | now() | |
 
+### 4.17 `auth_attempts`, `auth_attempt_events`, `ip_rate_limits` (SYS-001 security persistence)
+
+| Table | Purpose | Tenant FK |
+|---|---|---|
+| `auth_attempts` | Account-wide failure counters, lock anchor, and a 30-second active-attempt lease keyed by a versioned HMAC identity hash (D-053). | `tenant_id` nullable, FK → `tenants(id)` (`RESTRICT`/`CASCADE`), extending the D-035 baseline under D-051. `NULL` only before tenant resolution. |
+| `auth_attempt_events` | Append-only reservation/outcome ledger (`attempt_id` PK; outcome finalized once). | Same nullable tenant FK under D-051. |
+| `ip_rate_limits` | Durable D-046 request/failure windows keyed by HMAC of the IPv6 `/64` (or IPv4) bucket; no raw IP (D-054). | No tenant FK (platform-wide). |
+
+Indexes: unique `auth_attempts(identity_hash)`, plus `(tenant_id)`, `(locked_until)`, `(updated_at)`; `auth_attempt_events(tenant_id)`, `(identity_hash)`, `(created_at)`; `ip_rate_limits(expires_at)` with PK `(key_hash, kind)`. Expired IP rows are purged; attempt/event rows follow the SYS-001 cleanup policy.
+
 ## 5. Relationships and cardinality
 
 | Parent → Child | Cardinality | Optionality | FK |
@@ -569,3 +579,4 @@ Available is `entitlement_days - used_days - pending_days` (D-007). The reservat
 | 2026-12-18 | H-1 contract fix: added `sessions.absolute_expires_at` (immutable family anchor for the 30-day cap) and `sessions.rotated_at` (30-second grace bound), with cleanup/index rules that preserve the anchor. Session-row retention stays open. The Prisma change is TASK-SYS-001 implementation, not this task. | SA |
 | 2026-12-19 | Founder-approved identity alignment (documentation only): `tenants.company_code` is the login identifier (a display/URL slug is separate and not implemented); `users.email` is `text` with a planned functional unique index `(tenant_id, lower(email))` instead of `citext`. D-019 remains unmodified; its amendment is pending. No schema or migration was changed. | orchestrator |
 | 2026-12-20 | D-049: D-019 Amendment V4 approved; login uses the mandatory canonical `company_code`; DB-OQ-02 updated accordingly. No schema or migration change. | orchestrator |
+| 2026-12-21 | D-051/D-053/D-054: documented the durable auth-attempt tables and the PostgreSQL IP-throttle table (§4.17); Migration C and the IP-rate migration applied. `tenant_id` is nullable on the two auth tables (D-051 TEN-P-02 exception) and absent from `ip_rate_limits`. | orchestrator |

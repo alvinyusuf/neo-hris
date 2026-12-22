@@ -3,7 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { hash as argon2Hash, verify as argon2Verify } from '@node-rs/argon2';
 import { Session, User } from '@prisma/client';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { AuthAttemptGate } from './auth-attempt.gate';
+import { AuthAttemptService } from './auth-attempt.service';
 import {
   ABSOLUTE_SESSION_TTL_DAYS,
   ACCESS_TOKEN_TTL_SECONDS,
@@ -45,7 +45,7 @@ export class AuthService {
   constructor(
     private readonly repository: AuthRepository,
     private readonly jwt: JwtService,
-    private readonly attempts: AuthAttemptGate,
+    private readonly attempts: AuthAttemptService,
     private readonly ipThrottle: IpThrottleService,
   ) {}
 
@@ -69,25 +69,26 @@ export class AuthService {
       throw authErrors.validationFailed('password is required.');
     }
 
-    // Keyed by the submitted identity, not by a resolved account, so the 429
-    // response is uniform for known and unknown identities.
-    const attemptKey = `${companyCode}:${email}`;
-    this.attempts.assertAllowed(attemptKey);
-
     const tenant = await this.repository.findTenantByCompanyCode(companyCode);
     const user = tenant
       ? await this.repository.findUserByTenantAndEmail(tenant.id, email)
       : null;
 
+    // Keyed by the submitted identity, not by a resolved account, so the 429
+    // response is uniform for known and unknown identities. The durable ledger
+    // fails closed if PostgreSQL is unavailable.
+    const identity = JSON.stringify([companyCode, email]);
+    const attempt = await this.attempts.begin(identity, tenant?.id ?? null);
+
     // Always perform one Argon2 verification to keep the timing shape uniform.
     const passwordHash = user?.passwordHash ?? (await this.getDummyHash());
     const passwordValid = await argon2Verify(passwordHash, dto.password);
     if (!passwordValid) {
-      this.attempts.recordFailure(attemptKey);
-      this.ipThrottle.recordFailure(ip);
+      await this.attempts.recordFailure(attempt);
+      await this.ipThrottle.recordFailure(ip);
       throw authErrors.invalidCredentials();
     }
-    this.attempts.recordSuccess(attemptKey);
+    await this.attempts.recordSuccess(attempt);
 
     // Credentials are verified first; only then is account/tenant state exposed.
     if (!tenant || !user || tenant.status !== 'ACTIVE' || user.status !== 'ACTIVE') {

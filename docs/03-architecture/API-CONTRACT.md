@@ -179,6 +179,7 @@ This table is the single source of error codes. Other documents (including [[AUT
 | `AUTH_RATE_LIMITED` | 429 | Too many authentication attempts | D-022 |
 | `AUTH_PASSWORD_POLICY` | 400 | Password fails the approved policy | D-022 |
 | `COMPANY_CODE_REQUIRED` | 400 | Missing `company_code` on login or forgot-password | D-049 |
+| `AUTH_ATTEMPT_IN_PROGRESS` | 409 | A duplicate active authentication attempt exists | D-052 |
 | `AUTH_FORBIDDEN` | 403 | Authenticated but lacks permission | D-005 |
 | `TENANT_CONTEXT_FORBIDDEN` | 400 | Client supplied tenant context | D-009 |
 | `VALIDATION_FAILED` | 422 | Schema or semantic validation | Generic |

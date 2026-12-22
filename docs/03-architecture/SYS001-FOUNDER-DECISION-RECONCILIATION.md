@@ -116,7 +116,7 @@ Format mengikuti tabel register: `| ID | Ref | Topik | Keputusan | Tipe |`.
 
 ### 5.3 FF-09 record (ownership, ledger, reservation, exemption)
 - **Owner:** SYS-001.
-- **Limiter state:** `auth_attempts` — tabel keamanan platform global, tanpa `tenant_id`; tenant hanya muncul di dalam HMAC key saat resolved.
+- **Limiter state:** `auth_attempts`/`auth_attempt_events` — tabel keamanan platform; baris tenant-scoped membawa `tenant_id` nullable (`NULL` sebelum resolusi tenant berhasil), dan HMAC identity key tetap terpisah tanpa mengekspos identitas mentah. Diperbarui 2026-12-21: D-051 menyetujui FK `tenant_id` untuk kedua tabel ini sebagai perluasan khusus baseline D-035, dengan exception TEN-P-02 tetap terdokumentasi (menutup catatan lama yang menyatakan "tanpa tenant_id").
 - **Ledger:** `auth_attempt_events` (`attempt_id` PK, outcome final immutable).
 - **Reservation:** INSERT-first pada `attempt_id`; counter hanya dimutasi oleh pemilik reservation.
 - **Exemption:** entri registry TEN-P-02 eksplisit, diuji oleh TC-TEN-014/030.
