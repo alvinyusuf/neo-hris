@@ -146,3 +146,9 @@ available and record the evidence.
   `pnpm --filter @neo-hris/api retention:attendance` (SYSTEM, idempotent, counts
   only, no GPS in logs). No scheduler is configured; an external scheduler must
   invoke it.
+- **Ports:** the API listens on `API_PORT` (default 3001). The Next.js web app
+  reads `PORT` (not `WEB_PORT`), so start it with `PORT=3000`.
+- **Browser E2E:** Playwright is a web dev dependency. With PostgreSQL, the API
+  and the web dev server running, execute
+  `pnpm --filter @neo-hris/web test:e2e` (Chromium). It uses the development
+  fixture accounts described above; no production account is used.
