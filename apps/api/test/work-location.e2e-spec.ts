@@ -54,6 +54,7 @@ describe('Work-location management (e2e)', () => {
     );
     await app.init();
     prisma = app.get(PrismaService);
+    await prisma.ipRateLimit.deleteMany();
     tenantContext = app.get(TenantContext);
 
     await prisma.session.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });

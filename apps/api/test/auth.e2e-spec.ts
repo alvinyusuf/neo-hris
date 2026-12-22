@@ -97,6 +97,7 @@ describe('SYS-001 authentication core (e2e)', () => {
     await app.init();
 
     prisma = app.get(PrismaService);
+    await prisma.ipRateLimit.deleteMany();
     attempts = app.get(AuthAttemptService);
     tenantContext = app.get(TenantContext);
 

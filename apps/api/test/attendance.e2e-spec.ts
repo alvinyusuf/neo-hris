@@ -101,6 +101,7 @@ describe('Attendance MVP (e2e)', () => {
     );
     await app.init();
     prisma = app.get(PrismaService);
+    await prisma.ipRateLimit.deleteMany();
     tenantContext = app.get(TenantContext);
 
     for (const table of ['attendance_events', 'attendance_days']) {

@@ -1,8 +1,15 @@
 import { Module } from '@nestjs/common';
+import { AuthModule } from '../sys/auth/auth.module';
+import { LevController } from './lev.controller';
+import { LevService } from './lev.service';
 
 /**
- * LEV: leave types, balances, requests, holidays.
- * Skeleton only in Slice 1; no leave models are defined yet.
+ * LEV: leave types, balances, request lifecycle, and one-level approval.
  */
-@Module({})
+@Module({
+  imports: [AuthModule],
+  controllers: [LevController],
+  providers: [LevService],
+  exports: [LevService],
+})
 export class LevModule {}
