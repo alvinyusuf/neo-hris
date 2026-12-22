@@ -25,6 +25,7 @@ export const PERMISSIONS = {
   userProvision: 'user:provision',
   workLocationManage: 'work_location:manage',
   attendancePolicyManage: 'attendance_policy:manage',
+  attendanceConfigManage: 'attendance_config:manage',
   companySettingsManage: 'company_settings:manage',
   dashboardRead: 'dashboard:read',
   auditLogRead: 'audit_log:read',
@@ -70,6 +71,7 @@ const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
   COMPANY_ADMIN: [
     PERMISSIONS.workLocationManage,
     PERMISSIONS.attendancePolicyManage,
+    PERMISSIONS.attendanceConfigManage,
     PERMISSIONS.attendanceReadSelf,
     PERMISSIONS.attendanceReadTenant,
     PERMISSIONS.leaveReadTenant,

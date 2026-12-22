@@ -4,6 +4,7 @@ import { isUUID } from 'class-validator';
 import { AuthPrincipal } from '../sys/auth/auth.guard';
 import { PERMISSIONS, permissionsForRole } from '../sys/auth/permissions';
 import { AttRepository } from './att.repository';
+import { AttendanceRetentionService } from './att.retention';
 import { attErrors } from './att.errors';
 import { haversineMeters, minutesOfDay, resolveTimezone, zonedWorkDate } from './att.time';
 import { ClockDto } from './dto/clock.dto';
@@ -89,7 +90,10 @@ function decodeCursor(cursor: string | undefined): { date: Date; id: string } | 
 
 @Injectable()
 export class AttService {
-  constructor(private readonly repository: AttRepository) {}
+  constructor(
+    private readonly repository: AttRepository,
+    private readonly retention: AttendanceRetentionService,
+  ) {}
 
   async clock(
     type: AttendanceEventType,
@@ -149,15 +153,16 @@ export class AttService {
     // D-056: the server clock is authoritative; client timestamps are not accepted.
     const occurredAt = new Date();
     const timezone = resolveTimezone(workLocation.timezone, tenant.defaultTimezone);
-    const scheduleStartMinutes =
-      tenant.defaultWorkStartTime.getUTCHours() * 60 +
-      tenant.defaultWorkStartTime.getUTCMinutes();
+    // AC-ATT-014: work-location overrides take precedence; NULL falls back to
+    // the tenant default (D-006).
+    const scheduleStart = workLocation.workStartTime ?? tenant.defaultWorkStartTime;
+    const graceMinutes = workLocation.lateGraceMinutes ?? tenant.defaultLateGraceMinutes;
+    const scheduleStartMinutes = scheduleStart.getUTCHours() * 60 + scheduleStart.getUTCMinutes();
     const lateMinutes =
       type === 'IN'
         ? Math.max(
             0,
-            minutesOfDay(occurredAt, timezone) -
-              (scheduleStartMinutes + tenant.defaultLateGraceMinutes),
+            minutesOfDay(occurredAt, timezone) - (scheduleStartMinutes + graceMinutes),
           )
         : 0;
     const workDate = zonedWorkDate(occurredAt, timezone);
@@ -178,6 +183,7 @@ export class AttService {
         },
         { workDate, occurredAt, type, lateMinutes },
       );
+      await this.retention.maybePurge();
       return { event: toEventView(event, true), replayed: false };
     } catch (error) {
       if ((error as { code?: string }).code === 'P2002') {

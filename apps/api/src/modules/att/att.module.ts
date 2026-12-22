@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from '../sys/auth/auth.module';
 import { AttController } from './att.controller';
 import { AttRepository } from './att.repository';
+import { AttendanceRetentionService } from './att.retention';
 import { AttService } from './att.service';
 
 /**
@@ -10,7 +11,7 @@ import { AttService } from './att.service';
 @Module({
   imports: [AuthModule],
   controllers: [AttController],
-  providers: [AttService, AttRepository],
+  providers: [AttService, AttRepository, AttendanceRetentionService],
   exports: [AttService],
 })
 export class AttModule {}

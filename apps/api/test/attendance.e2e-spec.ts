@@ -8,6 +8,7 @@ import { hash as argon2Hash } from '@node-rs/argon2';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { TenantContext } from '../src/common/tenant/tenant-context';
+import { AttendanceRetentionService } from '../src/modules/att/att.retention';
 import { ARGON2_OPTIONS } from '../src/modules/sys/auth/auth.constants';
 import { PrismaService } from '../src/prisma/prisma.service';
 
@@ -409,15 +410,25 @@ describe('Attendance MVP (e2e)', () => {
     expect(tenantA.body.data.length).toBeGreaterThan(0);
   });
 
-  it('computes lateness against the tenant schedule and grace', async () => {
+  it('applies work-location schedule overrides and falls back to tenant defaults', async () => {
     const tokenLate = await loginAs('att-l@example.test');
     await prisma.tenant.update({
       where: { id: TENANT_A },
       data: {
-        defaultWorkStartTime: new Date('1970-01-01T00:00:00Z'),
-        defaultLateGraceMinutes: 0,
+        defaultWorkStartTime: new Date('1970-01-01T23:59:00Z'),
+        defaultLateGraceMinutes: 15,
       },
     });
+    // Location override wins over the tenant default.
+    await asTenant(TENANT_A, () =>
+      prisma.workLocation.update({
+        where: { id: ids.locationA },
+        data: {
+          workStartTime: new Date('1970-01-01T00:00:00Z'),
+          lateGraceMinutes: 0,
+        },
+      }),
+    );
     await clock(tokenLate, 'clock-in', {
       latitude: -6.2,
       longitude: 106.8,
@@ -428,16 +439,14 @@ describe('Attendance MVP (e2e)', () => {
     );
     expect(lateDay?.isLate).toBe(true);
 
+    // Clearing the override falls back to the tenant default (not late).
     const tokenNotLate = await loginAs('att-n@example.test');
-    await asTenant(TENANT_A, () =>
-      prisma.attendanceDay.deleteMany({ where: { employeeId: ids.employeeNotLate } }),
-    );
-    await prisma.tenant.update({
-      where: { id: TENANT_A },
-      data: {
-        defaultWorkStartTime: new Date('1970-01-01T23:59:00Z'),
-        defaultLateGraceMinutes: 15,
-      },
+    await asTenant(TENANT_A, async () => {
+      await prisma.attendanceDay.deleteMany({ where: { employeeId: ids.employeeNotLate } });
+      await prisma.workLocation.update({
+        where: { id: ids.locationA },
+        data: { workStartTime: null, lateGraceMinutes: null },
+      });
     });
     await clock(tokenNotLate, 'clock-in', {
       latitude: -6.2,
@@ -448,6 +457,36 @@ describe('Attendance MVP (e2e)', () => {
       prisma.attendanceDay.findFirst({ where: { employeeId: ids.employeeNotLate } }),
     );
     expect(notLateDay?.isLate).toBe(false);
+  });
+
+  it('purges precise location after retention while preserving the event', async () => {
+    const retention = app.get(AttendanceRetentionService);
+    const oldEvent = await asTenant(TENANT_A, () =>
+      prisma.attendanceEvent.create({
+        data: {
+          tenantId: TENANT_A,
+          employeeId: ids.employeeA,
+          type: 'IN',
+          occurredAt: new Date(Date.now() - 100 * 86_400_000),
+          latitude: -6.2,
+          longitude: 106.8,
+          accuracyM: 10,
+          workLocationId: ids.locationA,
+          idempotencyKey: nextKey(),
+        },
+      }),
+    );
+
+    const removed = await retention.purgeLocationData(90);
+    expect(removed).toBeGreaterThanOrEqual(1);
+
+    const row = await asTenant(TENANT_A, () =>
+      prisma.attendanceEvent.findFirst({ where: { id: oldEvent.id } }),
+    );
+    expect(row).not.toBeNull();
+    expect(row?.latitude).toBeNull();
+    expect(row?.longitude).toBeNull();
+    expect(row?.accuracyM).toBeNull();
   });
 
   it('does not expose update or delete routes for attendance events', async () => {
