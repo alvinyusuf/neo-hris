@@ -50,6 +50,7 @@ Refresh token is httpOnly cookie; access token in memory.
 ## Progress log
 - 2026-12-18: Task record created.
 - 2026-12-22: Implemented real web auth against the backend: login with `company_code`/email/password and `X-Auth-Transport: web`, in-memory access token, HttpOnly refresh cookie plus double-submit CSRF, single-flight refresh on `AUTH_TOKEN_EXPIRED`, protected app shell with role/permission-aware navigation, forced password-change redirect, and logout. Connected MVP screens: employees list/detail (create, edit, status, provisioning, emergency contacts), attendance event/day history, leave balances/requests/decisions/cancellation, and company settings/holidays/work locations. Web typecheck and production build PASS (10 routes). Independent QA pending.
+- 2026-12-23: Added explicit credentialed CORS configuration for browser clients (`WEB_ORIGIN`, never `*`, allowed `X-Auth-Transport`/`X-CSRF-Token`/`Idempotency-Key`). Web typecheck and production build re-run PASS. No live browser/server runtime verification was executed in this environment; API-level web transport remains covered by the backend E2E suite.
 
 ## Final report
 Pending.

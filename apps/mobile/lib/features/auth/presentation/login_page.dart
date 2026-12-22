@@ -1,37 +1,52 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-/// Login screen shell.
-///
-/// Collects email, password, and an optional company code. It performs no API
-/// call yet; authentication is wired once the API contract is available.
-class LoginPage extends StatefulWidget {
+import '../../../core/providers.dart';
+
+class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
 
   @override
-  State<LoginPage> createState() => _LoginPageState();
+  ConsumerState<LoginPage> createState() => _LoginPageState();
 }
 
-class _LoginPageState extends State<LoginPage> {
+class _LoginPageState extends ConsumerState<LoginPage> {
   final _formKey = GlobalKey<FormState>();
+  final _companyCodeController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _companyCodeController = TextEditingController();
+  bool _pending = false;
 
   @override
   void dispose() {
+    _companyCodeController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
-    _companyCodeController.dispose();
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) {
       return;
     }
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Authentication is not wired yet.')),
-    );
+    setState(() => _pending = true);
+    final ok = await ref.read(authControllerProvider.notifier).login(
+          companyCode: _companyCodeController.text.trim(),
+          email: _emailController.text.trim(),
+          password: _passwordController.text,
+        );
+    if (!mounted) {
+      return;
+    }
+    setState(() => _pending = false);
+    if (ok) {
+      final mustChange = ref.read(authControllerProvider).mustChangePassword;
+      context.go(mustChange ? '/change-password' : '/home');
+    } else {
+      final error = ref.read(authControllerProvider).error ?? 'Login gagal.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+    }
   }
 
   @override
@@ -48,13 +63,21 @@ class _LoginPageState extends State<LoginPage> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   TextFormField(
+                    controller: _companyCodeController,
+                    decoration: const InputDecoration(labelText: 'Kode perusahaan'),
+                    textInputAction: TextInputAction.next,
+                    validator: (value) =>
+                        (value == null || value.trim().isEmpty) ? 'Kode perusahaan wajib diisi' : null,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                     autofillHints: const [AutofillHints.email],
                     decoration: const InputDecoration(labelText: 'Email'),
-                    validator: (value) => (value == null || value.isEmpty)
-                        ? 'Email is required'
-                        : null,
+                    textInputAction: TextInputAction.next,
+                    validator: (value) =>
+                        (value == null || value.trim().isEmpty) ? 'Email wajib diisi' : null,
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
@@ -62,23 +85,22 @@ class _LoginPageState extends State<LoginPage> {
                     obscureText: true,
                     autofillHints: const [AutofillHints.password],
                     decoration: const InputDecoration(labelText: 'Password'),
-                    validator: (value) => (value == null || value.isEmpty)
-                        ? 'Password is required'
-                        : null,
-                  ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _companyCodeController,
-                    decoration: const InputDecoration(
-                      labelText: 'Company code (optional)',
-                    ),
+                    onFieldSubmitted: (_) => _submit(),
+                    validator: (value) =>
+                        (value == null || value.isEmpty) ? 'Password wajib diisi' : null,
                   ),
                   const SizedBox(height: 24),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
-                      onPressed: _submit,
-                      child: const Text('Masuk'),
+                      onPressed: _pending ? null : _submit,
+                      child: _pending
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Masuk'),
                     ),
                   ),
                 ],

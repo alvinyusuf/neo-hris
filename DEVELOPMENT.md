@@ -125,3 +125,24 @@ definition; it is not evidence that the pipeline passes.
 
 Blocked items are not passed. Re-run them when the missing tool or service is
 available and record the evidence.
+
+## 9. Runtime integration notes (2026-12-23)
+
+- **CORS:** the API allows credentialed browser requests only from `WEB_ORIGIN`
+  (comma-separated; development default `http://localhost:3000` when unset and
+  `NODE_ENV` is not `production`). It is never `*`.
+- **Web auth:** `X-Auth-Transport: web` uses the HttpOnly refresh cookie
+  (`Path=/api/v1/auth`) plus the readable `csrf_token` cookie (`Path=/`) and the
+  double-submit `X-CSRF-Token` header. Access tokens stay in memory.
+- **Mobile auth:** `X-Auth-Transport: mobile` sends the refresh token in the JSON
+  body and stores it in platform secure storage. Android emulator API base:
+  `http://10.0.2.2:3001/api/v1`; iOS simulator: `http://localhost:3001/api/v1`.
+- **Identity keys:** `AUTH_IDENTITY_KEYS` (JSON `version -> base64`, at least 256
+  bits each) and `AUTH_IDENTITY_KEY_ACTIVE_VERSION`; never reuse `JWT_SECRET`.
+  Missing or invalid configuration fails application startup.
+- **Trusted proxy:** `TRUST_PROXY` is unset by default; forwarded headers are
+  ignored until explicitly configured.
+- **Attendance retention entrypoint:**
+  `pnpm --filter @neo-hris/api retention:attendance` (SYSTEM, idempotent, counts
+  only, no GPS in logs). No scheduler is configured; an external scheduler must
+  invoke it.

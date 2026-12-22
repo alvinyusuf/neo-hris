@@ -9,6 +9,32 @@ async function bootstrap(): Promise<void> {
 
   app.setGlobalPrefix('api/v1');
 
+  // Browser clients run on a different origin in development. Credentials are
+  // required for the refresh cookie, so the origin list is explicit (never *).
+  const allowedOrigins = (
+    process.env.WEB_ORIGIN ??
+    process.env.CORS_ORIGIN ??
+    (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:3000')
+  )
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  if (allowedOrigins.length > 0) {
+    app.enableCors({
+      origin: allowedOrigins,
+      credentials: true,
+      methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: [
+        'Content-Type',
+        'Accept',
+        'Authorization',
+        'X-Auth-Transport',
+        'X-CSRF-Token',
+        'Idempotency-Key',
+      ],
+    });
+  }
+
   // Secure default: X-Forwarded-For is ignored unless the deployment explicitly
   // configures TRUST_PROXY (e.g. a CIDR list behind the reverse proxy).
   const trustProxy = process.env.TRUST_PROXY;

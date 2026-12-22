@@ -1,10 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/providers.dart';
 import 'routing/app_router.dart';
 
-void main() {
-  runApp(const ProviderScope(child: NeoHrisMobileApp()));
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final container = ProviderContainer();
+  await container.read(authControllerProvider.notifier).bootstrap();
+  runApp(
+    UncontrolledProviderScope(
+      container: container,
+      child: const NeoHrisMobileApp(),
+    ),
+  );
 }
 
 class NeoHrisMobileApp extends ConsumerWidget {
