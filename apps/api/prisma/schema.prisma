@@ -24,6 +24,19 @@ enum EmployeeStatus {
   @@map("employee_status")
 }
 
+enum AttendanceEventType {
+  IN
+  OUT
+
+  @@map("attendance_event_type")
+}
+
+enum AttendanceSource {
+  GPS
+
+  @@map("attendance_source")
+}
+
 enum TenantStatus {
   ACTIVE
   SUSPENDED
@@ -40,12 +53,20 @@ enum AuditActorType {
 
 /// Company/tenant. All company-owned data carries tenant_id.
 model Tenant {
-  id          String       @id @default(uuid()) @db.Uuid
-  name        String
-  companyCode String       @unique @map("company_code")
-  status      TenantStatus @default(ACTIVE)
-  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                           String       @id @default(uuid()) @db.Uuid
+  name                         String
+  companyCode                  String       @unique @map("company_code")
+  status                       TenantStatus @default(ACTIVE)
+  defaultTimezone              String       @default("Asia/Jakarta") @map("default_timezone")
+  defaultWorkStartTime         DateTime     @default(dbgenerated("'08:00:00'::time without time zone")) @map("default_work_start_time") @db.Time(6)
+  defaultWorkEndTime           DateTime     @default(dbgenerated("'17:00:00'::time without time zone")) @map("default_work_end_time") @db.Time(6)
+  defaultWorkingDays           Int[]        @default(dbgenerated("ARRAY[(1)::smallint, (2)::smallint, (3)::smallint, (4)::smallint, (5)::smallint]")) @map("default_working_days") @db.SmallInt
+  defaultLateGraceMinutes      Int          @default(15) @map("default_late_grace_minutes")
+  defaultGpsAccuracyThresholdM Decimal      @default(50) @map("default_gps_accuracy_threshold_m") @db.Decimal(6, 2)
+  defaultGpsRadiusM            Int          @default(100) @map("default_gps_radius_m")
+  annualLeaveEntitlementDays   Decimal      @default(12) @map("annual_leave_entitlement_days") @db.Decimal(5, 1)
+  createdAt                    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   users             User[]
   sessions          Session[]
@@ -57,6 +78,8 @@ model Tenant {
   emergencyContacts EmergencyContact[]
   authAttempts      AuthAttempt[]
   authAttemptEvents AuthAttemptEvent[]
+  attendanceEvents  AttendanceEvent[]
+  attendanceDays    AttendanceDay[]
 
   @@map("tenants")
 }
@@ -179,8 +202,9 @@ model WorkLocation {
   createdAt             DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  employees Employee[]
-  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  employees        Employee[]
+  attendanceEvents AttendanceEvent[]
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@unique([tenantId, name])
   @@unique([tenantId, id])
@@ -214,6 +238,8 @@ model Employee {
   directReports     Employee[]         @relation("EmployeeManager")
   user              User?
   emergencyContacts EmergencyContact[]
+  attendanceEvents  AttendanceEvent[]
+  attendanceDays    AttendanceDay[]
   tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@unique([tenantId, employeeNo])
@@ -242,6 +268,51 @@ model EmergencyContact {
 
   @@index([tenantId, employeeId])
   @@map("emergency_contacts")
+}
+
+/// Append-only GPS clock events (D-006). Precise coordinates are personal data.
+model AttendanceEvent {
+  id             String              @id @default(uuid()) @db.Uuid
+  tenantId       String              @map("tenant_id") @db.Uuid
+  employeeId     String              @map("employee_id") @db.Uuid
+  type           AttendanceEventType
+  occurredAt     DateTime            @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  source         AttendanceSource    @default(GPS)
+  latitude       Decimal?            @db.Decimal(9, 6)
+  longitude      Decimal?            @db.Decimal(9, 6)
+  accuracyM      Decimal?            @map("accuracy_m") @db.Decimal(6, 2)
+  workLocationId String?             @map("work_location_id") @db.Uuid
+  idempotencyKey String              @map("idempotency_key")
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  employee     Employee      @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction)
+  workLocation WorkLocation? @relation(fields: [tenantId, workLocationId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction)
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, employeeId, idempotencyKey])
+  @@index([tenantId, employeeId, occurredAt(sort: Desc)])
+  @@index([tenantId, occurredAt(sort: Desc)])
+  @@map("attendance_events")
+}
+
+/// Derived daily projection: first clock-in and last clock-out (D-006).
+model AttendanceDay {
+  id             String    @id @default(uuid()) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  employeeId     String    @map("employee_id") @db.Uuid
+  workDate       DateTime  @map("work_date") @db.Date
+  firstClockInAt DateTime? @map("first_clock_in_at") @db.Timestamptz(6)
+  lastClockOutAt DateTime? @map("last_clock_out_at") @db.Timestamptz(6)
+  isLate         Boolean   @default(false) @map("is_late")
+  lateMinutes    Int       @default(0) @map("late_minutes")
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction)
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, employeeId, workDate])
+  @@index([tenantId, workDate])
+  @@map("attendance_days")
 }
 
 /// Durable account-wide authentication attempt counters (D-051, D-053).

@@ -54,6 +54,7 @@ const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
     PERMISSIONS.employeeReadTeam,
   ],
   HR_ADMIN: [
+    PERMISSIONS.attendanceReadSelf,
     PERMISSIONS.attendanceReadTenant,
     PERMISSIONS.leaveReadTenant,
     PERMISSIONS.leaveDecideFallback,
@@ -69,6 +70,8 @@ const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
   COMPANY_ADMIN: [
     PERMISSIONS.workLocationManage,
     PERMISSIONS.attendancePolicyManage,
+    PERMISSIONS.attendanceReadSelf,
+    PERMISSIONS.attendanceReadTenant,
     PERMISSIONS.leaveReadTenant,
     PERMISSIONS.leaveCancelApproved,
     PERMISSIONS.leaveBalanceReadTenant,

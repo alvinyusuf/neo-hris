@@ -13,6 +13,8 @@ export const TENANT_ENFORCED_MODELS = new Set([
   'Position',
   'WorkLocation',
   'EmergencyContact',
+  'AttendanceEvent',
+  'AttendanceDay',
 ]);
 
 function mergeTenant(where: unknown, tenantId: string): Record<string, unknown> {
