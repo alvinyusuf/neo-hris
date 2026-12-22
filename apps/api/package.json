@@ -14,7 +14,8 @@
                     "prisma:validate":  "prisma validate --schema prisma/schema.prisma",
                     "prisma:generate":  "prisma generate --schema prisma/schema.prisma",
                     "prisma:migrate":  "prisma migrate dev --schema prisma/schema.prisma",
-                    "retention:attendance":  "ts-node src/scripts/purge-attendance-location.ts"
+                    "retention:attendance":  "ts-node src/scripts/purge-attendance-location.ts",
+                    "seed:demo":  "ts-node src/scripts/seed-demo-fixture.ts"
                 },
     "dependencies":  {
                          "@nestjs/common":  "^11.0.0",

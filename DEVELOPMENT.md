@@ -152,3 +152,27 @@ available and record the evidence.
   and the web dev server running, execute
   `pnpm --filter @neo-hris/web test:e2e` (Chromium). It uses the development
   fixture accounts described above; no production account is used.
+
+## 10. Mobile and browser verification (2026-12-22)
+
+- **Toolchain:** Flutter 3.50.4 / Dart 3.14.4 at `D:\flutter`; Android SDK at
+  `D:\android-sdk` (platform 36, build-tools 36.0.0, NDK 28.2.13676358,
+  platform-tools); JDK 17 at
+  `C:\Program Files\Eclipse Adoptium\jdk-17.0.21.10002-hotspot`.
+- **Process-local environment:** add `D:\flutter\bin` and
+  `D:\android-sdk\platform-tools` to `PATH`; set `ANDROID_HOME` and
+  `ANDROID_SDK_ROOT` to `D:\android-sdk`, and `JAVA_HOME` to the JDK path.
+- **Mobile checks:** `cd apps/mobile; flutter pub get; flutter analyze; flutter test`.
+  `flutter build apk --debug` currently fails in Gradle with
+  `There is not enough space on the disk`; free disk space or relocate Gradle
+  caches before retrying.
+- **Device networking:** `adb devices` showed no attached device in the verified
+  run. USB device: `adb reverse tcp:3001 tcp:3001` and
+  `--dart-define=API_BASE_URL=http://127.0.0.1:3001/api/v1`. Emulator:
+  `--dart-define=API_BASE_URL=http://10.0.2.2:3001/api/v1`.
+- **Demo fixture:** `pnpm --filter @neo-hris/api seed:demo` (requires
+  `ALLOW_DEMO_SEED=true` and a localhost `DATABASE_URL`; refuses anything else).
+  Playwright's `globalSetup` runs it automatically for deterministic tests.
+- **Stable web runtime:** after `next build`, run `PORT=3000 pnpm --filter
+  @neo-hris/web start`. Do not run `next build` while a `next dev` server is
+  using the same `.next` directory.

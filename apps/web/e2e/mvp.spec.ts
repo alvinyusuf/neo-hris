@@ -41,35 +41,43 @@ test('shows an error for invalid credentials', async ({ page }) => {
   await expect(page.locator('p[role="alert"]')).toContainText(/invalid|gagal|kredensial/i);
 });
 
-test('employee submits leave and manager approves it through the web UI', async ({
+test('employee submits leave and manager approves the exact request through the web UI', async ({
   browser,
   page,
 }) => {
-  const offsetDays = 400 + Math.floor(Math.random() * 2000);
-  const start = new Date(Date.now() + offsetDays * 86_400_000);
-  while (start.getUTCDay() === 0 || start.getUTCDay() === 6) {
-    start.setUTCDate(start.getUTCDate() + 1);
-  }
-  const end = new Date(start);
-  end.setUTCDate(end.getUTCDate() + 1);
-  const format = (value: Date) => value.toISOString().slice(0, 10);
+  // globalSetup reseeds the demo fixture, so these dates are deterministic and
+  // the request is identified by its exact range rather than "the first row".
+  const start = '2026-12-14';
+  const end = '2026-12-15';
 
   await login(page, 'employee@demo.test');
   await page.goto('/leave');
   await page.getByLabel('Jenis cuti').selectOption({ label: 'Annual Leave' });
-  await page.getByLabel('Mulai').fill(format(start));
-  await page.getByLabel('Selesai').fill(format(end));
+  await page.getByLabel('Mulai').fill(start);
+  await page.getByLabel('Selesai').fill(end);
   await page.getByRole('button', { name: 'Kirim pengajuan' }).click();
   await expect(page.getByText('Pengajuan cuti dikirim.')).toBeVisible();
-  await expect(page.getByText('PENDING').first()).toBeVisible();
+
+  const employeeRow = page.getByRole('row', { name: new RegExp(start) });
+  await expect(employeeRow).toContainText('PENDING');
 
   // A separate browser context keeps the two sessions independent.
   const managerContext = await browser.newContext();
   const managerPage = await managerContext.newPage();
   await login(managerPage, 'manager@demo.test');
   await managerPage.goto('/leave');
-  await managerPage.getByRole('button', { name: 'Setujui' }).first().click();
+  const managerRow = managerPage.getByRole('row', { name: new RegExp(start) });
+  await expect(managerRow).toContainText('PENDING');
+  await managerRow.getByRole('button', { name: 'Setujui' }).click();
   await expect(managerPage.getByText('Aksi approve berhasil.')).toBeVisible();
-  await expect(managerPage.getByText('APPROVED').first()).toBeVisible();
+  await expect(managerRow).toContainText('APPROVED');
   await managerContext.close();
+
+  // Employee side: the same request is approved and the balance moved.
+  await page.reload();
+  await expect(page.getByRole('row', { name: new RegExp(start) })).toContainText('APPROVED');
+  const balanceCells = page.getByRole('row', { name: /Annual Leave/ }).getByRole('cell');
+  await expect(balanceCells.nth(3)).toHaveText('2'); // used
+  await expect(balanceCells.nth(4)).toHaveText('0'); // pending
+  await expect(balanceCells.nth(5)).toHaveText('10'); // available
 });

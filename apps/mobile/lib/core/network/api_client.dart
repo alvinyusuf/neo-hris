@@ -91,7 +91,7 @@ class ApiClient {
               }
             }
           } else if (status == 401 && !isAuthCall && _onUnauthorized != null) {
-            await _onUnauthorized!();
+            await _onUnauthorized();
           }
           handler.next(error);
         },
@@ -111,9 +111,13 @@ class ApiClient {
     if (existing != null) {
       return existing;
     }
+    final refresh = _onRefresh;
+    if (refresh == null) {
+      return Future<String?>.value(null);
+    }
     final future = () async {
       try {
-        return await _onRefresh!();
+        return await refresh();
       } finally {
         _refreshFuture = null;
       }

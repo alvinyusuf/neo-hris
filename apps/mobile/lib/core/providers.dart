@@ -10,22 +10,32 @@ final appConfigProvider = Provider<AppConfig>((ref) => AppConfig.fromEnvironment
 
 final secureTokenStoreProvider = Provider<SecureTokenStore>((ref) => SecureTokenStore());
 
-final authControllerProvider =
-    StateNotifierProvider<AuthController, AuthState>((ref) {
-  return AuthController(
-    ref.watch(authApiProvider),
-    ref.watch(secureTokenStoreProvider),
-  );
-});
+final authRuntimeProvider = Provider<AuthRuntime>((ref) => AuthRuntime());
 
 final apiClientProvider = Provider<ApiClient>((ref) {
+  final runtime = ref.watch(authRuntimeProvider);
   return ApiClient(
     config: ref.watch(appConfigProvider),
-    accessTokenProvider: () => ref.read(authControllerProvider).accessToken,
-    onRefresh: () => ref.read(authControllerProvider.notifier).refreshAccessToken(),
-    onUnauthorized: () =>
-        ref.read(authControllerProvider.notifier).handleUnauthorized(),
+    accessTokenProvider: () => runtime.accessToken,
+    onRefresh: () => runtime.refresh?.call() ?? Future<String?>.value(null),
+    onUnauthorized: () => runtime.unauthorized?.call() ?? Future<void>.value(),
   );
 });
 
 final authApiProvider = Provider<AuthApi>((ref) => AuthApi(ref.watch(apiClientProvider)));
+
+final authControllerProvider = StateNotifierProvider<AuthController, AuthState>((ref) {
+  final controller = AuthController(
+    ref.watch(authApiProvider),
+    ref.watch(secureTokenStoreProvider),
+    ref.watch(authRuntimeProvider),
+  );
+  final runtime = ref.watch(authRuntimeProvider);
+  runtime.refresh = controller.refreshAccessToken;
+  runtime.unauthorized = controller.handleUnauthorized;
+  ref.onDispose(() {
+    runtime.refresh = null;
+    runtime.unauthorized = null;
+  });
+  return controller;
+});

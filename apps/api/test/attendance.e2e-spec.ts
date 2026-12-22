@@ -478,8 +478,26 @@ describe('Attendance MVP (e2e)', () => {
       }),
     );
 
+    const recentEvent = await asTenant(TENANT_A, () =>
+      prisma.attendanceEvent.create({
+        data: {
+          tenantId: TENANT_A,
+          employeeId: ids.employeeA,
+          type: 'OUT',
+          occurredAt: new Date(),
+          latitude: -6.21,
+          longitude: 106.81,
+          accuracyM: 12,
+          workLocationId: ids.locationA,
+          idempotencyKey: nextKey(),
+        },
+      }),
+    );
+
     const removed = await retention.purgeLocationData(90);
     expect(removed).toBeGreaterThanOrEqual(1);
+    // Idempotent: a second run removes nothing new.
+    expect(await retention.purgeLocationData(90)).toBe(0);
 
     const row = await asTenant(TENANT_A, () =>
       prisma.attendanceEvent.findFirst({ where: { id: oldEvent.id } }),
@@ -488,6 +506,19 @@ describe('Attendance MVP (e2e)', () => {
     expect(row?.latitude).toBeNull();
     expect(row?.longitude).toBeNull();
     expect(row?.accuracyM).toBeNull();
+
+    const recent = await asTenant(TENANT_A, () =>
+      prisma.attendanceEvent.findFirst({ where: { id: recentEvent.id } }),
+    );
+    expect(recent?.latitude).not.toBeNull();
+    expect(recent?.longitude).not.toBeNull();
+    expect(recent?.accuracyM).not.toBeNull();
+
+    // Daily projections survive the location purge.
+    const dayCount = await asTenant(TENANT_A, () =>
+      prisma.attendanceDay.count({ where: { employeeId: ids.employeeA } }),
+    );
+    expect(dayCount).toBeGreaterThan(0);
   });
 
   it('lets an employee read only their assigned work location', async () => {

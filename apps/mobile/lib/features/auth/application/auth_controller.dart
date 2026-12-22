@@ -37,14 +37,22 @@ class AuthState {
   }
 }
 
+/// Breaks the provider cycle between the API client and the auth controller.
+class AuthRuntime {
+  String? accessToken;
+  Future<String?> Function()? refresh;
+  Future<void> Function()? unauthorized;
+}
+
 /// Owns the in-memory access token and the secure refresh token.
 /// Access tokens are never persisted; refresh tokens never leave secure storage
 /// except when sent to the API.
 class AuthController extends StateNotifier<AuthState> {
-  AuthController(this._api, this._store) : super(const AuthState());
+  AuthController(this._api, this._store, this._runtime) : super(const AuthState());
 
   final AuthApi _api;
   final SecureTokenStore _store;
+  final AuthRuntime _runtime;
 
   Future<void> bootstrap() async {
     final refreshToken = await _store.readRefreshToken();
@@ -55,6 +63,7 @@ class AuthController extends StateNotifier<AuthState> {
     try {
       final session = await _api.refresh(refreshToken);
       await _store.saveRefreshToken(session.refreshToken);
+      _runtime.accessToken = session.accessToken;
       state = AuthState(accessToken: session.accessToken, bootstrapping: false);
       final me = await _api.me();
       state = AuthState(
@@ -81,6 +90,7 @@ class AuthController extends StateNotifier<AuthState> {
         password: password,
       );
       await _store.saveRefreshToken(session.refreshToken);
+      _runtime.accessToken = session.accessToken;
       state = AuthState(
         accessToken: session.accessToken,
         mustChangePassword: session.mustChangePassword,
@@ -108,6 +118,7 @@ class AuthController extends StateNotifier<AuthState> {
     try {
       final session = await _api.refresh(refreshToken);
       await _store.saveRefreshToken(session.refreshToken);
+      _runtime.accessToken = session.accessToken;
       state = state.copyWith(accessToken: session.accessToken);
       return session.accessToken;
     } catch (_) {
@@ -117,6 +128,7 @@ class AuthController extends StateNotifier<AuthState> {
   }
 
   Future<void> handleUnauthorized() async {
+    _runtime.accessToken = null;
     await _store.clear();
     state = const AuthState(bootstrapping: false);
   }
@@ -127,6 +139,7 @@ class AuthController extends StateNotifier<AuthState> {
     } catch (_) {
       // Local state is cleared even when the network call fails.
     } finally {
+      _runtime.accessToken = null;
       await _store.clear();
       state = const AuthState(bootstrapping: false);
     }
