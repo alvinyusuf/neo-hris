@@ -7,6 +7,7 @@ import { Test } from '@nestjs/testing';
 import { hash as argon2Hash } from '@node-rs/argon2';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { TenantContext } from '../src/common/tenant/tenant-context';
 import { ARGON2_OPTIONS } from '../src/modules/sys/auth/auth.constants';
 import { PrismaService } from '../src/prisma/prisma.service';
 
@@ -53,6 +54,8 @@ describe('Employee management MVP (e2e)', () => {
   let tenantBEmployeeId: string;
   let tenantBDepartmentId: string;
 
+  let tenantContext: TenantContext;
+
   const api = () => {
     const agent = request(app.getHttpServer());
     const withTransport = <T extends { set(field: string, value: string): T }>(test: T): T =>
@@ -87,13 +90,23 @@ describe('Employee management MVP (e2e)', () => {
     );
     await app.init();
     prisma = app.get(PrismaService);
+    tenantContext = app.get(TenantContext);
 
     await prisma.session.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.user.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.auditLog.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
-    await prisma.emergencyContact.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
-    await prisma.employee.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
-    await prisma.department.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
+    await prisma.$executeRawUnsafe(
+      'DELETE FROM emergency_contacts WHERE tenant_id = ANY($1::uuid[])',
+      TENANT_IDS,
+    );
+    await prisma.$executeRawUnsafe(
+      'DELETE FROM employees WHERE tenant_id = ANY($1::uuid[])',
+      TENANT_IDS,
+    );
+    await prisma.$executeRawUnsafe(
+      'DELETE FROM departments WHERE tenant_id = ANY($1::uuid[])',
+      TENANT_IDS,
+    );
     await prisma.authAttemptEvent.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.authAttempt.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.tenant.deleteMany({ where: { id: { in: TENANT_IDS } } });
@@ -106,27 +119,37 @@ describe('Employee management MVP (e2e)', () => {
     });
 
     const joinDate = new Date('2026-01-01');
-    const manager = await prisma.employee.create({
-      data: { tenantId: TENANT_A, employeeNo: 'SEED-M', fullName: 'Manager Seed', joinDate },
-    });
-    const employee = await prisma.employee.create({
-      data: {
-        tenantId: TENANT_A,
-        employeeNo: 'SEED-E',
-        fullName: 'Employee Seed',
-        joinDate,
-        managerId: manager.id,
-      },
-    });
-    const other = await prisma.employee.create({
-      data: { tenantId: TENANT_A, employeeNo: 'SEED-O', fullName: 'Other Seed', joinDate },
-    });
-    const tenantBEmployee = await prisma.employee.create({
-      data: { tenantId: TENANT_B, employeeNo: 'SEED-B', fullName: 'Tenant B Seed', joinDate },
-    });
-    const tenantBDepartment = await prisma.department.create({
-      data: { tenantId: TENANT_B, name: 'B Department' },
-    });
+    const manager = await tenantContext.runAsync({ tenantId: TENANT_A }, () =>
+      prisma.employee.create({
+        data: { tenantId: TENANT_A, employeeNo: 'SEED-M', fullName: 'Manager Seed', joinDate },
+      }),
+    );
+    const employee = await tenantContext.runAsync({ tenantId: TENANT_A }, () =>
+      prisma.employee.create({
+        data: {
+          tenantId: TENANT_A,
+          employeeNo: 'SEED-E',
+          fullName: 'Employee Seed',
+          joinDate,
+          managerId: manager.id,
+        },
+      }),
+    );
+    const other = await tenantContext.runAsync({ tenantId: TENANT_A }, () =>
+      prisma.employee.create({
+        data: { tenantId: TENANT_A, employeeNo: 'SEED-O', fullName: 'Other Seed', joinDate },
+      }),
+    );
+    const tenantBEmployee = await tenantContext.runAsync({ tenantId: TENANT_B }, () =>
+      prisma.employee.create({
+        data: { tenantId: TENANT_B, employeeNo: 'SEED-B', fullName: 'Tenant B Seed', joinDate },
+      }),
+    );
+    const tenantBDepartment = await tenantContext.runAsync({ tenantId: TENANT_B }, () =>
+      prisma.department.create({
+        data: { tenantId: TENANT_B, name: 'B Department' },
+      }),
+    );
 
     managerEmployeeId = manager.id;
     employeeEmployeeId = employee.id;
@@ -150,9 +173,18 @@ describe('Employee management MVP (e2e)', () => {
     await prisma.session.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.user.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.auditLog.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
-    await prisma.emergencyContact.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
-    await prisma.employee.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
-    await prisma.department.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
+    await prisma.$executeRawUnsafe(
+      'DELETE FROM emergency_contacts WHERE tenant_id = ANY($1::uuid[])',
+      TENANT_IDS,
+    );
+    await prisma.$executeRawUnsafe(
+      'DELETE FROM employees WHERE tenant_id = ANY($1::uuid[])',
+      TENANT_IDS,
+    );
+    await prisma.$executeRawUnsafe(
+      'DELETE FROM departments WHERE tenant_id = ANY($1::uuid[])',
+      TENANT_IDS,
+    );
     await prisma.authAttemptEvent.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.authAttempt.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.tenant.deleteMany({ where: { id: { in: TENANT_IDS } } });
@@ -298,18 +330,22 @@ describe('Employee management MVP (e2e)', () => {
 
     // Manager Seed currently manages Employee Seed; making the manager report to
     // the employee would create a cycle.
-    await prisma.employee.update({
-      where: { id: managerEmployeeId },
-      data: { managerId: employeeEmployeeId },
-    });
+    await tenantContext.runAsync({ tenantId: TENANT_A }, () =>
+      prisma.employee.update({
+        where: { id: managerEmployeeId },
+        data: { managerId: employeeEmployeeId },
+      }),
+    );
     const cycle = await patchEmployee(token, employeeEmployeeId, {
       manager_id: managerEmployeeId,
     }).expect(422);
     expect(cycle.body.code).toBe('EMP_MANAGER_CYCLE');
-    await prisma.employee.update({
-      where: { id: managerEmployeeId },
-      data: { managerId: null },
-    });
+    await tenantContext.runAsync({ tenantId: TENANT_A }, () =>
+      prisma.employee.update({
+        where: { id: managerEmployeeId },
+        data: { managerId: null },
+      }),
+    );
   });
 
   it('rejects a duplicate work email within the tenant', async () => {

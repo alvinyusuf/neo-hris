@@ -2,6 +2,7 @@ import { HttpException, Injectable } from '@nestjs/common';
 import { hash as argon2Hash } from '@node-rs/argon2';
 import { isUUID } from 'class-validator';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
 import { ARGON2_OPTIONS } from '../auth/auth.constants';
 import { AuthPrincipal } from '../auth/auth.guard';
 import { ResetPasswordDto } from './dto/reset-password.dto';
@@ -20,7 +21,10 @@ function problem(status: number, code: string, detail: string): HttpException {
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   /**
    * D-014/D-017: admin-assisted reset. The temporary password is supplied by the
@@ -57,16 +61,13 @@ export class UsersService {
         where: { userId, revokedAt: null },
         data: { revokedAt: new Date() },
       });
-      await tx.auditLog.create({
-        data: {
-          tenantId: principal.tid,
-          actorUserId: principal.sub,
-          actorType: 'USER',
-          action: 'auth.password.reset',
-          entityType: 'user',
-          entityId: userId,
-          metadata: { reason: dto.reason ?? null },
-        },
+      await this.audit.record(tx, {
+        tenantId: principal.tid,
+        actorUserId: principal.sub,
+        action: 'auth.password.reset',
+        entityType: 'user',
+        entityId: userId,
+        metadata: { reason: dto.reason ?? null },
       });
     });
   }

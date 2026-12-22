@@ -9,6 +9,7 @@ import { hash as argon2Hash } from '@node-rs/argon2';
 import { createHash, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
+import { TenantContext } from '../src/common/tenant/tenant-context';
 import { AuthAttemptService } from '../src/modules/sys/auth/auth-attempt.service';
 import { ARGON2_OPTIONS } from '../src/modules/sys/auth/auth.constants';
 import { IpThrottleService } from '../src/modules/sys/auth/ip-throttle.service';
@@ -53,6 +54,7 @@ describe('SYS-001 authentication core (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let attempts: AuthAttemptService;
+  let tenantContext: TenantContext;
 
   const api = () => {
     const agent = request(app.getHttpServer());
@@ -96,10 +98,14 @@ describe('SYS-001 authentication core (e2e)', () => {
 
     prisma = app.get(PrismaService);
     attempts = app.get(AuthAttemptService);
+    tenantContext = app.get(TenantContext);
 
     await prisma.session.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.user.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
-    await prisma.employee.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
+    await prisma.$executeRawUnsafe(
+      'DELETE FROM employees WHERE tenant_id = ANY($1::uuid[])',
+      TENANT_IDS,
+    );
     await prisma.authAttemptEvent.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.authAttempt.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.tenant.deleteMany({ where: { id: { in: TENANT_IDS } } });
@@ -117,14 +123,16 @@ describe('SYS-001 authentication core (e2e)', () => {
       ],
     });
 
-    const employee = await prisma.employee.create({
-      data: {
-        tenantId: TENANT_A,
-        employeeNo: 'AUTH-001',
-        fullName: 'Auth Employee',
-        joinDate: new Date('2026-01-01'),
-      },
-    });
+    const employee = await tenantContext.runAsync({ tenantId: TENANT_A }, () =>
+      prisma.employee.create({
+        data: {
+          tenantId: TENANT_A,
+          employeeNo: 'AUTH-001',
+          fullName: 'Auth Employee',
+          joinDate: new Date('2026-01-01'),
+        },
+      }),
+    );
     await prisma.user.createMany({
       data: [
         { id: USER_A, tenantId: TENANT_A, email: SHARED_EMAIL, passwordHash: hashA, employeeId: employee.id },
@@ -139,7 +147,10 @@ describe('SYS-001 authentication core (e2e)', () => {
   afterAll(async () => {
     await prisma.session.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.user.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
-    await prisma.employee.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
+    await prisma.$executeRawUnsafe(
+      'DELETE FROM employees WHERE tenant_id = ANY($1::uuid[])',
+      TENANT_IDS,
+    );
     await prisma.authAttemptEvent.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.authAttempt.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.tenant.deleteMany({ where: { id: { in: TENANT_IDS } } });

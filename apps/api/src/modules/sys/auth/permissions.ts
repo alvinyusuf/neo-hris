@@ -1,59 +1,89 @@
 /**
- * MVP role -> permission map derived from PERMISSION-MATRIX §4.
- * Form: `<resource>:<action>[:<scope>]`. No Super Admin role exists in the MVP.
+ * Central permission catalog for the MVP. Names follow
+ * `<resource>:<action>[:<scope>]` from PERMISSION-MATRIX §4.
  */
+export const PERMISSIONS = {
+  attendanceClockSelf: 'attendance_event:clock:self',
+  attendanceReadSelf: 'attendance_event:read:self',
+  attendanceReadTenant: 'attendance_event:read:tenant',
+  leaveCreateSelf: 'leave_request:create:self',
+  leaveReadSelf: 'leave_request:read:self',
+  leaveReadTeam: 'leave_request:read:team',
+  leaveReadTenant: 'leave_request:read:tenant',
+  leaveDecideTeam: 'leave_request:decide:team',
+  leaveDecideFallback: 'leave_request:decide:fallback',
+  leaveCancelPendingSelf: 'leave_request:cancel_pending:self',
+  leaveCancelApproved: 'leave_request:cancel_approved',
+  leaveBalanceReadSelf: 'leave_balance:read:self',
+  leaveBalanceReadTenant: 'leave_balance:read:tenant',
+  leaveTypeManage: 'leave_type:manage',
+  holidayManage: 'holiday:manage',
+  employeeManage: 'employee:manage',
+  employeeReadOwn: 'employee:read:own',
+  employeeReadTeam: 'employee:read:team',
+  userManage: 'user:manage',
+  userProvision: 'user:provision',
+  workLocationManage: 'work_location:manage',
+  attendancePolicyManage: 'attendance_policy:manage',
+  companySettingsManage: 'company_settings:manage',
+  dashboardRead: 'dashboard:read',
+  auditLogRead: 'audit_log:read',
+} as const;
+
+export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
+
 export const MVP_ROLES = ['COMPANY_ADMIN', 'HR_ADMIN', 'MANAGER', 'EMPLOYEE'] as const;
 export type MvpRole = (typeof MVP_ROLES)[number];
 
-const EMPLOYEE_PERMISSIONS = [
-  'attendance_event:clock:self',
-  'attendance_event:read:self',
-  'leave_request:create:self',
-  'leave_request:read:self',
-  'leave_request:cancel_pending:self',
-  'leave_balance:read:self',
-  'employee:read:own',
+const EMPLOYEE_PERMISSIONS: readonly Permission[] = [
+  PERMISSIONS.attendanceClockSelf,
+  PERMISSIONS.attendanceReadSelf,
+  PERMISSIONS.leaveCreateSelf,
+  PERMISSIONS.leaveReadSelf,
+  PERMISSIONS.leaveCancelPendingSelf,
+  PERMISSIONS.leaveBalanceReadSelf,
+  PERMISSIONS.employeeReadOwn,
 ];
 
-const ROLE_PERMISSIONS: Record<string, readonly string[]> = {
+const ROLE_PERMISSIONS: Record<string, readonly Permission[]> = {
   EMPLOYEE: EMPLOYEE_PERMISSIONS,
   MANAGER: [
     ...EMPLOYEE_PERMISSIONS,
-    'leave_request:read:team',
-    'leave_request:decide:team',
-    'employee:read:team',
+    PERMISSIONS.leaveReadTeam,
+    PERMISSIONS.leaveDecideTeam,
+    PERMISSIONS.employeeReadTeam,
   ],
   HR_ADMIN: [
-    'attendance_event:read:tenant',
-    'leave_request:read:tenant',
-    'leave_request:decide:fallback',
-    'leave_balance:read:tenant',
-    'leave_type:manage',
-    'holiday:manage',
-    'employee:manage',
-    'employee:read:own',
-    'user:provision',
-    'dashboard:read',
-    'audit_log:read',
+    PERMISSIONS.attendanceReadTenant,
+    PERMISSIONS.leaveReadTenant,
+    PERMISSIONS.leaveDecideFallback,
+    PERMISSIONS.leaveBalanceReadTenant,
+    PERMISSIONS.leaveTypeManage,
+    PERMISSIONS.holidayManage,
+    PERMISSIONS.employeeManage,
+    PERMISSIONS.employeeReadOwn,
+    PERMISSIONS.userProvision,
+    PERMISSIONS.dashboardRead,
+    PERMISSIONS.auditLogRead,
   ],
   COMPANY_ADMIN: [
-    'work_location:manage',
-    'attendance_policy:manage',
-    'leave_request:read:tenant',
-    'leave_request:cancel_approved',
-    'leave_balance:read:tenant',
-    'leave_type:manage',
-    'holiday:manage',
-    'employee:manage',
-    'employee:read:own',
-    'user:manage',
-    'company_settings:manage',
-    'dashboard:read',
-    'audit_log:read',
+    PERMISSIONS.workLocationManage,
+    PERMISSIONS.attendancePolicyManage,
+    PERMISSIONS.leaveReadTenant,
+    PERMISSIONS.leaveCancelApproved,
+    PERMISSIONS.leaveBalanceReadTenant,
+    PERMISSIONS.leaveTypeManage,
+    PERMISSIONS.holidayManage,
+    PERMISSIONS.employeeManage,
+    PERMISSIONS.employeeReadOwn,
+    PERMISSIONS.userManage,
+    PERMISSIONS.companySettingsManage,
+    PERMISSIONS.dashboardRead,
+    PERMISSIONS.auditLogRead,
   ],
 };
 
-export function permissionsForRole(role: string): string[] {
+export function permissionsForRole(role: string): Permission[] {
   return [...(ROLE_PERMISSIONS[role] ?? [])];
 }
 

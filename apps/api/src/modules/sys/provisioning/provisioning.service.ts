@@ -2,6 +2,7 @@ import { HttpException, Injectable } from '@nestjs/common';
 import { hash as argon2Hash } from '@node-rs/argon2';
 import { isUUID } from 'class-validator';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
 import { ARGON2_OPTIONS } from '../auth/auth.constants';
 import { AuthPrincipal } from '../auth/auth.guard';
 import { normalizeEmail } from '../auth/identity';
@@ -32,7 +33,10 @@ export interface ProvisionedAccount {
 
 @Injectable()
 export class ProvisioningService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   async provision(
     principal: AuthPrincipal,
@@ -85,16 +89,13 @@ export class ProvisioningService {
           role: 'EMPLOYEE',
         },
       });
-      await tx.auditLog.create({
-        data: {
-          tenantId: principal.tid,
-          actorUserId: principal.sub,
-          actorType: 'USER',
-          action: 'user.provisioned',
-          entityType: 'user',
-          entityId: user.id,
-          metadata: { employee_id: employee.id, role: 'EMPLOYEE', outcome: 'created' },
-        },
+      await this.audit.record(tx, {
+        tenantId: principal.tid,
+        actorUserId: principal.sub,
+        action: 'user.provisioned',
+        entityType: 'user',
+        entityId: user.id,
+        metadata: { employee_id: employee.id, role: 'EMPLOYEE', outcome: 'created' },
       });
       return user;
     });

@@ -1,12 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { EmergencyContact, Employee, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
+import { AuditService } from '../sys/audit/audit.service';
 
 export type EmployeeWithUser = Employee & { user: { id: string } | null };
 
 @Injectable()
 export class EmpRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   findById(tenantId: string, id: string): Promise<EmployeeWithUser | null> {
     return this.prisma.employee.findFirst({
@@ -114,16 +118,13 @@ export class EmpRepository {
       const contact = await tx.emergencyContact.create({
         data: { tenantId, employeeId, ...data },
       });
-      await tx.auditLog.create({
-        data: {
-          tenantId,
-          actorUserId,
-          actorType: 'USER',
-          action: 'employee.emergency_contact.created',
-          entityType: 'emergency_contact',
-          entityId: contact.id,
-          metadata: { employee_id: employeeId },
-        },
+      await this.audit.record(tx, {
+        tenantId,
+        actorUserId,
+        action: 'employee.emergency_contact.created',
+        entityType: 'emergency_contact',
+        entityId: contact.id,
+        metadata: { employee_id: employeeId },
       });
       return contact;
     });
@@ -145,16 +146,13 @@ export class EmpRepository {
         });
       }
       const contact = await tx.emergencyContact.update({ where: { id: contactId }, data });
-      await tx.auditLog.create({
-        data: {
-          tenantId,
-          actorUserId,
-          actorType: 'USER',
-          action: 'employee.emergency_contact.updated',
-          entityType: 'emergency_contact',
-          entityId: contactId,
-          metadata: { employee_id: employeeId },
-        },
+      await this.audit.record(tx, {
+        tenantId,
+        actorUserId,
+        action: 'employee.emergency_contact.updated',
+        entityType: 'emergency_contact',
+        entityId: contactId,
+        metadata: { employee_id: employeeId },
       });
       return contact;
     });
@@ -168,16 +166,13 @@ export class EmpRepository {
   ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await tx.emergencyContact.delete({ where: { id: contactId } });
-      await tx.auditLog.create({
-        data: {
-          tenantId,
-          actorUserId,
-          actorType: 'USER',
-          action: 'employee.emergency_contact.deleted',
-          entityType: 'emergency_contact',
-          entityId: contactId,
-          metadata: { employee_id: employeeId },
-        },
+      await this.audit.record(tx, {
+        tenantId,
+        actorUserId,
+        action: 'employee.emergency_contact.deleted',
+        entityType: 'emergency_contact',
+        entityId: contactId,
+        metadata: { employee_id: employeeId },
       });
     });
   }
@@ -191,15 +186,12 @@ export class EmpRepository {
         data,
         include: { user: { select: { id: true } } },
       });
-      await tx.auditLog.create({
-        data: {
-          tenantId: data.tenantId,
-          actorUserId,
-          actorType: 'USER',
-          action: 'employee.created',
-          entityType: 'employee',
-          entityId: created.id,
-        },
+      await this.audit.record(tx, {
+        tenantId: data.tenantId as string,
+        actorUserId,
+        action: 'employee.created',
+        entityType: 'employee',
+        entityId: created.id,
       });
       return created;
     });
@@ -218,16 +210,13 @@ export class EmpRepository {
         data,
         include: { user: { select: { id: true } } },
       });
-      await tx.auditLog.create({
-        data: {
-          tenantId,
-          actorUserId,
-          actorType: 'USER',
-          action: 'employee.updated',
-          entityType: 'employee',
-          entityId: id,
-          metadata: { fields: changedFields },
-        },
+      await this.audit.record(tx, {
+        tenantId,
+        actorUserId,
+        action: 'employee.updated',
+        entityType: 'employee',
+        entityId: id,
+        metadata: { fields: changedFields },
       });
       return updated;
     });

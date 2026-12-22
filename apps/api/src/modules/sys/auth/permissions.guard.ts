@@ -20,17 +20,19 @@ export class PermissionsGuard implements CanActivate {
         context.getHandler(),
         context.getClass(),
       ]) ?? [];
-    if (required.length === 0) {
-      return true;
-    }
-
     const request = context.switchToHttp().getRequest<PrincipalRequest>();
     const principal = request.principal;
     if (!principal) {
       throw authErrors.unauthenticated();
     }
 
-    const granted = permissionsForRole(principal.role);
+    // Deny by default: a guarded route without an explicit permission
+    // declaration is rejected rather than silently allowed.
+    if (required.length === 0) {
+      throw authErrors.forbidden();
+    }
+
+    const granted: string[] = permissionsForRole(principal.role);
     if (required.some((permission) => !granted.includes(permission))) {
       throw authErrors.forbidden();
     }

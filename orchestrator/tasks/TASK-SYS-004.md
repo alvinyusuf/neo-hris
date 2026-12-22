@@ -1,7 +1,7 @@
 ---
 id: TASK-SYS-004
 type: task
-status: backlog
+status: review
 owner: be
 created: 2026-12-18
 updated: 2026-12-18
@@ -48,6 +48,7 @@ D-026 approves 365-day demo retention with conditions; production needs legal re
 
 ## Progress log
 - 2026-12-18: Task record created.
+- 2026-12-22: `AuditService` implemented (recursive sensitive-key redaction, transactional record, retention purge) and integrated into EMP, account provisioning, and admin password reset. New audit suite covers attribution/redaction, tenant scoping, transaction rollback, and purge. Append-only database grants remain a deployment concern. Independent QA/reviewer pending.
 
 ## Final report
 Pending.

@@ -1,7 +1,7 @@
 ---
 id: TASK-SYS-003
 type: task
-status: backlog
+status: review
 owner: be
 created: 2026-12-18
 updated: 2026-12-18
@@ -50,6 +50,7 @@ D-029/D-031 govern provisioning and Manager scope.
 
 ## Progress log
 - 2026-12-18: Task record created.
+- 2026-12-22: Centralized `PERMISSIONS` catalog, role map built from the catalog, and `PermissionsGuard` made deny-by-default (a guarded route without permission metadata is rejected). Existing four-role behavior is preserved across the full E2E suite. Independent role-matrix QA/reviewer pending.
 
 ## Final report
 Pending.
