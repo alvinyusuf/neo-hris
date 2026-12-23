@@ -12,6 +12,7 @@ import { AppModule } from '../src/app.module';
 import { TenantContext } from '../src/common/tenant/tenant-context';
 import { AuthAttemptService } from '../src/modules/sys/auth/auth-attempt.service';
 import { ARGON2_OPTIONS } from '../src/modules/sys/auth/auth.constants';
+import { IdentityKeyService } from '../src/modules/sys/auth/identity-key.service';
 import { IpThrottleService } from '../src/modules/sys/auth/ip-throttle.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 
@@ -606,6 +607,37 @@ describe('SYS-001 authentication core (e2e)', () => {
       .set('X-CSRF-Token', csrf!)
       .send({ refresh_token: 'conflict' })
       .expect(400);
+  });
+
+  it('returns HTTP 409 AUTH_ATTEMPT_IN_PROGRESS for an active attempt', async () => {
+    const identityKeys = app.get(IdentityKeyService);
+    const identity = JSON.stringify(['auth-a-test', SHARED_EMAIL]);
+    const active = identityKeys.active(identity);
+    const attemptId = randomUUID();
+
+    await prisma.authAttempt.upsert({
+      where: { identityHash: active.hash },
+      create: {
+        tenantId: TENANT_A,
+        identityHash: active.hash,
+        identityKeyVersion: active.version,
+        activeAttemptId: attemptId,
+        activeAttemptExpiresAt: new Date(Date.now() + 30_000),
+      },
+      update: {
+        activeAttemptId: attemptId,
+        activeAttemptExpiresAt: new Date(Date.now() + 30_000),
+      },
+    });
+
+    const response = await login({
+      company_code: 'auth-a-test',
+      email: SHARED_EMAIL,
+      password: PASSWORD,
+    }).expect(409);
+    expect(response.body.code).toBe('AUTH_ATTEMPT_IN_PROGRESS');
+
+    await prisma.authAttempt.deleteMany({ where: { identityHash: active.hash } });
   });
 
   it('aggregates IPv6 by /64 and enforces the durable IP failed-attempt cap', async () => {

@@ -45,10 +45,17 @@ test('employee submits leave and manager approves the exact request through the 
   browser,
   page,
 }) => {
-  // globalSetup reseeds the demo fixture, so these dates are deterministic and
-  // the request is identified by its exact range rather than "the first row".
-  const start = '2026-12-14';
-  const end = '2026-12-15';
+  // globalSetup reseeds the demo fixture. Dates are derived from the current
+  // year (never a hardcoded year) and adjusted to weekdays, so the test is
+  // calendar-independent while still deterministic.
+  const startDate = new Date(Date.UTC(new Date().getUTCFullYear(), 2, 2));
+  while (startDate.getUTCDay() === 0 || startDate.getUTCDay() === 6) {
+    startDate.setUTCDate(startDate.getUTCDate() + 1);
+  }
+  const endDate = new Date(startDate);
+  endDate.setUTCDate(endDate.getUTCDate() + 1);
+  const start = startDate.toISOString().slice(0, 10);
+  const end = endDate.toISOString().slice(0, 10);
 
   await login(page, 'employee@demo.test');
   await page.goto('/leave');

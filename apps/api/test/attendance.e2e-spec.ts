@@ -478,6 +478,9 @@ describe('Attendance MVP (e2e)', () => {
       }),
     );
 
+    const dayBefore = await asTenant(TENANT_A, () =>
+      prisma.attendanceDay.findFirst({ where: { employeeId: ids.employeeA } }),
+    );
     const recentEvent = await asTenant(TENANT_A, () =>
       prisma.attendanceEvent.create({
         data: {
@@ -514,11 +517,20 @@ describe('Attendance MVP (e2e)', () => {
     expect(recent?.longitude).not.toBeNull();
     expect(recent?.accuracyM).not.toBeNull();
 
-    // Daily projections survive the location purge.
-    const dayCount = await asTenant(TENANT_A, () =>
-      prisma.attendanceDay.count({ where: { employeeId: ids.employeeA } }),
+    // Daily projections survive the location purge unchanged.
+    const dayAfter = await asTenant(TENANT_A, () =>
+      prisma.attendanceDay.findFirst({ where: { employeeId: ids.employeeA } }),
     );
-    expect(dayCount).toBeGreaterThan(0);
+    expect(dayAfter).not.toBeNull();
+    const expectedDay = dayBefore!;
+    expect(dayAfter).toMatchObject({
+      id: expectedDay.id,
+      workDate: expectedDay.workDate,
+      firstClockInAt: expectedDay.firstClockInAt,
+      lastClockOutAt: expectedDay.lastClockOutAt,
+      isLate: expectedDay.isLate,
+      lateMinutes: expectedDay.lateMinutes,
+    });
   });
 
   it('lets an employee read only their assigned work location', async () => {

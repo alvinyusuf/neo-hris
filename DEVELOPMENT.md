@@ -148,10 +148,12 @@ available and record the evidence.
   invoke it.
 - **Ports:** the API listens on `API_PORT` (default 3001). The Next.js web app
   reads `PORT` (not `WEB_PORT`), so start it with `PORT=3000`.
-- **Browser E2E:** Playwright is a web dev dependency. With PostgreSQL, the API
-  and the web dev server running, execute
-  `pnpm --filter @neo-hris/web test:e2e` (Chromium). It uses the development
-  fixture accounts described above; no production account is used.
+- **Browser E2E:** Playwright is a web dev dependency. Run it against the
+  disposable E2E database and the API/web servers that use it:
+  `DATABASE_URL=…/neo_hris_e2e E2E_SEED=1 ALLOW_DEMO_SEED=true pnpm --filter @neo-hris/web test:e2e`
+  (Chromium). Seeding is skipped unless `E2E_SEED=1`; the seed itself refuses any
+  database other than `neo_hris_test`/`neo_hris_e2e` on localhost. No production
+  account is used.
 
 ## 10. Mobile and browser verification (2026-12-22)
 
@@ -163,13 +165,17 @@ available and record the evidence.
   `D:\android-sdk\platform-tools` to `PATH`; set `ANDROID_HOME` and
   `ANDROID_SDK_ROOT` to `D:\android-sdk`, and `JAVA_HOME` to the JDK path.
 - **Mobile checks:** `cd apps/mobile; flutter pub get; flutter analyze; flutter test`.
-  `flutter build apk --debug` currently fails in Gradle with
-  `There is not enough space on the disk`; free disk space or relocate Gradle
-  caches before retrying.
-- **Device networking:** `adb devices` showed no attached device in the verified
-  run. USB device: `adb reverse tcp:3001 tcp:3001` and
+  `flutter build apk --debug` succeeded on 2026-12-23: artifact
+  `apps/mobile/build/app/outputs/flutter-apk/app-debug.apk` (~150 MB). It
+  requires Android platform 36, build-tools 36.0.0, NDK 28.2.13676358, and
+  sufficient free space on the Gradle-home drive.
+- **Device networking:** the physical device `SM A266B` (Android 17) was detected
+  and used. USB device: `adb reverse tcp:3001 tcp:3001` and
   `--dart-define=API_BASE_URL=http://127.0.0.1:3001/api/v1`. Emulator:
   `--dart-define=API_BASE_URL=http://10.0.2.2:3001/api/v1`.
+- **Device integration test (executed, PASS):**
+  `flutter test integration_test/auth_flow_test.dart -d <device> --dart-define=API_BASE_URL=http://127.0.0.1:3001/api/v1`
+  against the API running on the disposable `neo_hris_e2e` database.
 - **Demo fixture:** `pnpm --filter @neo-hris/api seed:demo` (requires
   `ALLOW_DEMO_SEED=true` and a localhost `DATABASE_URL`; refuses anything else).
   Playwright's `globalSetup` runs it automatically for deterministic tests.
