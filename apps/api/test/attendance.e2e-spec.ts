@@ -519,7 +519,7 @@ describe('Attendance MVP (e2e)', () => {
 
     // Daily projections survive the location purge unchanged.
     const dayAfter = await asTenant(TENANT_A, () =>
-      prisma.attendanceDay.findFirst({ where: { employeeId: ids.employeeA } }),
+      prisma.attendanceDay.findFirst({ where: { id: dayBefore!.id } }),
     );
     expect(dayAfter).not.toBeNull();
     const expectedDay = dayBefore!;

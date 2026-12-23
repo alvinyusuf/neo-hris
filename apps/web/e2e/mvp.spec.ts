@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { pickWorkingRange } from './leave-dates';
 
 const DEMO_PASSWORD = 'DemoPassword!123';
 
@@ -46,16 +47,11 @@ test('employee submits leave and manager approves the exact request through the 
   page,
 }) => {
   // globalSetup reseeds the demo fixture. Dates are derived from the current
-  // year (never a hardcoded year) and adjusted to weekdays, so the test is
-  // calendar-independent while still deterministic.
-  const startDate = new Date(Date.UTC(new Date().getUTCFullYear(), 2, 2));
-  while (startDate.getUTCDay() === 0 || startDate.getUTCDay() === 6) {
-    startDate.setUTCDate(startDate.getUTCDate() + 1);
-  }
-  const endDate = new Date(startDate);
-  endDate.setUTCDate(endDate.getUTCDate() + 1);
-  const start = startDate.toISOString().slice(0, 10);
-  const end = endDate.toISOString().slice(0, 10);
+  // year (never a hardcoded year) and both days are working weekdays, so the
+  // test is calendar-independent while still deterministic.
+  const { start, end } = pickWorkingRange(
+    new Date(Date.UTC(new Date().getUTCFullYear(), 2, 2)),
+  );
 
   await login(page, 'employee@demo.test');
   await page.goto('/leave');

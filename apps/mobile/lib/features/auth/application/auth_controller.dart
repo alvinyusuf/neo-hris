@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/storage/secure_token_store.dart';
-import '../data/auth_api.dart';
+import '../domain/auth_contracts.dart';
 
 class AuthState {
   const AuthState({
@@ -50,9 +49,13 @@ class AuthRuntime {
 class AuthController extends StateNotifier<AuthState> {
   AuthController(this._api, this._store, this._runtime) : super(const AuthState());
 
-  final AuthApi _api;
-  final SecureTokenStore _store;
+  final AuthGateway _api;
+  final TokenStore _store;
   final AuthRuntime _runtime;
+
+  /// Incremented on logout/unauthorized; a refresh that started earlier must
+  /// not restore a terminated session when it completes.
+  int _epoch = 0;
 
   Future<void> bootstrap() async {
     final refreshToken = await _store.readRefreshToken();
@@ -111,29 +114,37 @@ class AuthController extends StateNotifier<AuthState> {
   }
 
   Future<String?> refreshAccessToken() async {
+    final epoch = _epoch;
     final refreshToken = await _store.readRefreshToken();
     if (refreshToken == null) {
       return null;
     }
     try {
       final session = await _api.refresh(refreshToken);
+      if (epoch != _epoch) {
+        return null; // Logout/unauthorized happened while the refresh was in flight.
+      }
       await _store.saveRefreshToken(session.refreshToken);
       _runtime.accessToken = session.accessToken;
       state = state.copyWith(accessToken: session.accessToken);
       return session.accessToken;
     } catch (_) {
-      await handleUnauthorized();
+      if (epoch == _epoch) {
+        await handleUnauthorized();
+      }
       return null;
     }
   }
 
   Future<void> handleUnauthorized() async {
+    _epoch += 1;
     _runtime.accessToken = null;
     await _store.clear();
     state = const AuthState(bootstrapping: false);
   }
 
   Future<void> logout() async {
+    _epoch += 1;
     try {
       await _api.logout();
     } catch (_) {

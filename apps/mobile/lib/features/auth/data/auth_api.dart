@@ -1,27 +1,17 @@
 import 'package:dio/dio.dart';
 
 import '../../../core/network/api_client.dart';
-
-class AuthSession {
-  const AuthSession({
-    required this.accessToken,
-    required this.refreshToken,
-    required this.mustChangePassword,
-  });
-
-  final String accessToken;
-  final String refreshToken;
-  final bool mustChangePassword;
-}
+import '../domain/auth_contracts.dart';
 
 /// Authentication and ESS API calls. Transport is `X-Auth-Transport: mobile`
 /// (set by [ApiClient]); refresh tokens travel in the JSON body only.
-class AuthApi {
+class AuthApi implements AuthGateway {
   AuthApi(this._client);
 
   final ApiClient _client;
   Dio get _dio => _client.dio;
 
+  @override
   Future<AuthSession> login({
     required String companyCode,
     required String email,
@@ -43,6 +33,7 @@ class AuthApi {
     );
   }
 
+  @override
   Future<AuthSession> refresh(String refreshToken) async {
     final response = await _dio.post<Map<String, dynamic>>(
       '/auth/refresh',
@@ -56,15 +47,18 @@ class AuthApi {
     );
   }
 
+  @override
   Future<Map<String, dynamic>> me() async {
     final response = await _dio.get<Map<String, dynamic>>('/auth/me');
     return response.data!;
   }
 
+  @override
   Future<void> logout() async {
     await _dio.post<void>('/auth/logout');
   }
 
+  @override
   Future<void> changePassword({
     required String currentPassword,
     required String newPassword,
