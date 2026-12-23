@@ -59,6 +59,16 @@ function Wait-Http([string]$Url, [int]$Attempts = 60) {
   return $false
 }
 
+# Next.js build/start must run with NODE_ENV=production. The API keeps the
+# environment loaded from .env (development). The previous value is restored.
+function Invoke-WithNodeEnv([string]$Value, [scriptblock]$Action) {
+  $previous = $env:NODE_ENV
+  $env:NODE_ENV = $Value
+  try { & $Action } finally {
+    if ($null -eq $previous) { $env:NODE_ENV = $null } else { $env:NODE_ENV = $previous }
+  }
+}
+
 function Get-PortOwner([int]$Port) {
   $connection = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
   if (-not $connection) { return $null }
@@ -255,12 +265,14 @@ if (Test-PortListening 3000) {
   if (-not $env:NEXT_PUBLIC_API_URL) { $env:NEXT_PUBLIC_API_URL = 'http://localhost:3001/api/v1' }
   $buildId = Join-Path $RepoRoot 'apps\web\.next\BUILD_ID'
   if ($Rebuild -or -not (Test-Path $buildId)) {
-    & pnpm --filter @neo-hris/web build
+    Invoke-WithNodeEnv 'production' { & pnpm --filter @neo-hris/web build }
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $buildId)) { Write-Status 'Web build gagal.'; exit 4 }
     Write-Status "Web dibangun dari source saat ini (API: $env:NEXT_PUBLIC_API_URL)."
   }
   $env:PORT = '3000'
-  $web = Start-Process -FilePath 'pnpm.cmd' -ArgumentList @('--filter', '@neo-hris/web', 'start') -WorkingDirectory $RepoRoot -RedirectStandardOutput (Join-Path $LogDir 'web.out.log') -RedirectStandardError (Join-Path $LogDir 'web.err.log') -PassThru -WindowStyle Hidden
+  $web = Invoke-WithNodeEnv 'production' {
+    Start-Process -FilePath 'pnpm.cmd' -ArgumentList @('--filter', '@neo-hris/web', 'start') -WorkingDirectory $RepoRoot -RedirectStandardOutput (Join-Path $LogDir 'web.out.log') -RedirectStandardError (Join-Path $LogDir 'web.err.log') -PassThru -WindowStyle Hidden
+  }
   if (-not $web) { Write-Status 'Web gagal dijalankan.'; exit 4 }
   Save-Process 'web' $web.Id
   if (-not (Wait-Http 'http://localhost:3000/login')) { Write-Status 'Web tidak siap. Lihat .local-acceptance/logs/web.err.log.'; exit 4 }

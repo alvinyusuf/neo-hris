@@ -217,6 +217,9 @@ from a normal founder terminal.
 - Logs: `.local-acceptance/logs/` (API, Web, launcher). State:
   `.local-acceptance/pids.json`.
 - The debug APK targets `http://127.0.0.1:3001/api/v1` through `adb reverse`.
+- Next.js build/start are run with a scoped `NODE_ENV=production` (root `.env`
+  keeps `development` for the API); the launcher restores the previous value
+  afterwards. Do not pre-set `NODE_ENV=production` globally for the API.
 
 **Troubleshooting:** if the launcher reports a port occupant it cannot identify,
 stop that process manually; if Docker is not running, start Docker Desktop and

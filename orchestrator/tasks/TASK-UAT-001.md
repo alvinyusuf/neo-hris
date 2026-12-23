@@ -71,6 +71,15 @@ correlated scenario.
 - **F-13:** login may persist tokens before a subsequent `/auth/me` failure
   leaves `AuthState` unauthenticated.
 
+## Resolved during acceptance
+- **F-20 (RESOLVED 2026-12-23):** `next build`/`next start` inherited
+  `NODE_ENV=development` from the root `.env`, so Next.js 15.5.31 failed while
+  prerendering `/404` and `/500` with
+  `<Html> should not be imported outside of pages/_document`. The launcher now
+  scopes `NODE_ENV=production` to Web build/start and restores the previous
+  value; the API keeps its `.env` environment. Verified: Web build exit 0,
+  `/login` HTTP 200, parent `NODE_ENV` restored to `development`, API health 200.
+
 ## Launcher verification (2026-12-23)
 | Check | Result |
 |---|---|
