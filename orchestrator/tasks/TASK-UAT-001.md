@@ -71,5 +71,22 @@ correlated scenario.
 - **F-13:** login may persist tokens before a subsequent `/auth/me` failure
   leaves `AuthState` unauthenticated.
 
+## Launcher verification (2026-12-23)
+| Check | Result |
+|---|---|
+| Non-designated database rejection | PASS (exit 2) |
+| Unknown occupied-port rejection | PASS (exit 7; occupant not terminated) |
+| Stale/reused PID protection | PASS (tampered process not terminated) |
+| PostgreSQL readiness | PASS |
+| API/Web startup and readiness | PASS |
+| Actual disposable database identity | PASS (`neo_hris_e2e`, active API connection observed) |
+| Android device selection | PASS (`RRGL20F4L9Z`) |
+| ADB reverse verification | PASS (`tcp:3001 tcp:3001`) |
+| Current-source APK build + install | PASS (app remains installed) |
+| Default startup preserves fixture | PASS (no reseed performed) |
+| Explicit reseed | NOT RUN (deliberately preserved the acceptance fixture; F-06 guard tested separately) |
+| Safe shutdown | PASS (launcher-owned API/Web stopped, ports free) |
+
 ## Acceptance status
-No step is accepted. Next required action: start the launcher and execute step 1.
+No business step is accepted yet. Next required action: founder runs the
+launcher in a persistent terminal and logs in through the Web application.

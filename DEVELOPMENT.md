@@ -190,3 +190,35 @@ available and record the evidence.
 - **Stable web runtime:** after `next build`, run `PORT=3000 pnpm --filter
   @neo-hris/web start`. Do not run `next build` while a `next dev` server is
   using the same `.next` directory.
+
+## 11. Local acceptance launcher
+
+`scripts/start-local-acceptance.ps1` prepares the reusable acceptance environment
+from a normal founder terminal.
+
+**Prerequisites:** Docker Desktop running, `.env` with `DATABASE_URL` pointing at
+`neo_hris_test` or `neo_hris_e2e` on localhost, `AUTH_IDENTITY_KEYS` and
+`AUTH_IDENTITY_KEY_ACTIVE_VERSION`, Android device connected with USB debugging.
+
+```powershell
+.\scripts\start-local-acceptance.ps1                 # start/reuse API 3001 + Web 3000, adb reverse
+.\scripts\start-local-acceptance.ps1 -Rebuild         # force current-source API/Web builds (requires stopped services)
+.\scripts\start-local-acceptance.ps1 -Migrate         # explicitly apply migrations
+.\scripts\start-local-acceptance.ps1 -Reseed          # explicit demo reseed (deletes the active fixture)
+.\scripts\start-local-acceptance.ps1 -InstallApk      # build+install the debug APK for a physical device
+.\scripts\start-local-acceptance.ps1 -Stop            # stop only launcher-owned processes
+```
+
+- The default run never reseeds; existing acceptance data is preserved.
+- Reused port occupants must prove repository service identity (command line);
+  unknown occupants are rejected, never killed.
+- `-Stop` verifies PID name and start time before terminating, and reports
+  failures instead of claiming success.
+- Logs: `.local-acceptance/logs/` (API, Web, launcher). State:
+  `.local-acceptance/pids.json`.
+- The debug APK targets `http://127.0.0.1:3001/api/v1` through `adb reverse`.
+
+**Troubleshooting:** if the launcher reports a port occupant it cannot identify,
+stop that process manually; if Docker is not running, start Docker Desktop and
+rerun; if the DB is rejected, point `DATABASE_URL` at a designated disposable
+database.
