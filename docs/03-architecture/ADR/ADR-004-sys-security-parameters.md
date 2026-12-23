@@ -4,7 +4,7 @@ type: architecture-decision
 status: proposed
 owner: SA
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-19
 tags: [hris, architecture, adr, security, authentication, tenant-isolation, audit]
 ---
 
@@ -14,7 +14,7 @@ tags: [hris, architecture, adr, security, authentication, tenant-isolation, audi
 
 Proposed document; parameter baseline **approved**. This ADR records the SYS parameters for the MVP. As of **D-032 (2026-12-18)**, the values marked **Adopted default (configurable)** are the founder-approved **MVP implementation baseline**. "Approved baseline" means approved for MVP implementation only: every value remains configurable, and none is a legal or regulatory guarantee. Argon2id must still be benchmarked on target hardware before production release, and a production security review remains mandatory.
 
-Two parameters carry additional founder decisions: audit retention `AUD-P-04` is **365 days, configurable (demo default)**, approved with conditions by D-026 (production retention requires legal/regulatory verification; no universal-compliance claim), and client IP representation (`AUTH-P-13`, `AUD-P-01`) uses a keyed hash with no raw IP persistence (D-033). The four-role MVP set used by the permission split was reconfirmed by D-025 (Company Admin, HR Admin, Manager, Employee).
+Three parameters carry additional founder decisions: audit retention `AUD-P-04` is **365 days, configurable (demo default)**, approved with conditions by D-026 (production retention requires legal/regulatory verification; no universal-compliance claim); client IP representation (`AUTH-P-13`, `AUD-P-01`) uses a keyed hash with no raw IP persistence (D-033); and self-service password change preserves the current session family while revoking the others (`AUTH-P-14`, D-034). The four-role MVP set used by the permission split was reconfirmed by D-025 (Company Admin, HR Admin, Manager, Employee).
 
 ## Context
 
@@ -58,17 +58,18 @@ Adopt **Option B**. Each parameter below is configuration with an explicit key a
 |---|---|---|---|---|---|
 | AUTH-P-01 | Access-token TTL | 15 minutes | Adopted default (configurable) | AUTH-OQ-02 | Short enough to bound stolen-token use; the session check still enables immediate revocation. |
 | AUTH-P-02 | Refresh-token TTL | 7 days, sliding | Adopted default (configurable) | AUTH-OQ-02 | Each successful rotation extends the window, bounded by AUTH-P-03. |
-| AUTH-P-03 | Absolute session lifetime | 30 days | Adopted default (configurable) | AUTH-OQ-02 | Hard cap regardless of activity; re-login required after it. |
+| AUTH-P-03 | Absolute session lifetime | 30 days | Adopted default (configurable) | AUTH-OQ-02 | Hard cap regardless of activity; re-login required after it. Persisted per family as immutable `sessions.absolute_expires_at`, copied unchanged to every successor; refresh is refused after it regardless of sliding expiry, and it is never re-derived from retained rows. Refusal uses `401 AUTH_SESSION_REVOKED`; `AUTH_SESSION_EXPIRED` is not a registry code. |
 | AUTH-P-04 | Access-JWT signing and keys | HS256 with a 256-bit secret; `kid` header; active + previous key accepted; 90-day rotation; secret from environment/secret manager | Adopted default (configurable) | AUTH-OQ-03 | HS256 suits one issuer/verifier in the modular monolith; revisit if independent verifiers appear. Never commit keys. |
 | AUTH-P-05 | Argon2id cost | `m=19456` KiB, `t=2`, `p=1`; salt 16 B; hash 32 B | Adopted default (configurable) | AUTH-OQ-05 | Benchmark on target hardware and tune **upward**; never below this baseline without justification. |
 | AUTH-P-06 | Refresh-token material | 256-bit random value; SHA-256 hash at rest; constant-time comparison | Adopted default (configurable) | AUTH-OQ-06 | Argon2id is for passwords, not high-entropy random tokens. |
 | AUTH-P-07 | Web refresh cookie | `HttpOnly; Secure; SameSite=Lax; Path=/auth;` no `Domain`; `Max-Age` = refresh TTL | Adopted default (configurable) | AUTH-OQ-07 | Host-only cookie; `Secure` may be relaxed only for localhost development. |
 | AUTH-P-08 | CSRF defense (refresh/logout) | Origin/Referer validation **plus** a double-submit `X-CSRF-Token` header | Adopted default (configurable) | AUTH-OQ-07 | Applies to the cookie-driven endpoints; Bearer API calls are not CSRF-susceptible. |
 | AUTH-P-09 | Mobile refresh storage | Keychain `afterFirstUnlockThisDeviceOnly` (iOS) / Keystore-backed encrypted storage (Android); rotated successor returned in the JSON body | Adopted default (configurable) | AUTH-OQ-08 | Access token stays in memory; no cookies on mobile; the refresh token is never logged. |
-| AUTH-P-10 | Concurrent refresh | Client single-flight; server 30-second grace returns the successor token; reuse outside the grace window revokes the family | Adopted default (configurable) | AUTH-OQ-10 | Prevents false reuse detection on retries without weakening theft detection. |
-| AUTH-P-11 | Rate limiting / lockout | 5 failed attempts / 15 min / account and 20 / 15 min / IP → `429 AUTH_RATE_LIMITED`; 15-minute lockout after 10 failures; no permanent lock | Adopted default (configurable) | AUTH-OQ-04 thresholds | Values are configuration; the policy shape follows D-022. |
+| AUTH-P-10 | Concurrent refresh | Client single-flight; server 30-second grace returns the successor token; reuse outside the grace window revokes the family | Adopted default (configurable) | AUTH-OQ-10 | Prevents false reuse detection on retries without weakening theft detection. `sessions.rotated_at` on the predecessor records the rotation instant that bounds the grace; no row needed for the anchor may be purged before `absolute_expires_at`. |
+| AUTH-P-11 | Rate limiting / lockout | 5 failed attempts / 15 min / account and 20 / 15 min / IP → `429 AUTH_RATE_LIMITED`; 15-minute lockout after 10 failures; no permanent lock | Adopted default (configurable); interpretation clarified by founder 2026-12-19 (FF-05 Option A) | AUTH-OQ-04 thresholds | Values are configuration; the policy shape follows D-022. FF-05 interpretation: attempts 1–5 are password-evaluated; attempts 6–10 are counted and rejected with 429; the 10th sets the 15-minute lockout. Numeric thresholds are unchanged; "10 failures" is read as the 10th counted attempt. |
 | AUTH-P-12 | Inactive-account response | Valid credentials + disabled user/tenant → `403 AUTH_ACCOUNT_DISABLED`; invalid credentials → generic `401 AUTH_INVALID_CREDENTIALS`; rate-limit lockout → `429 AUTH_RATE_LIMITED` | Adopted default (configurable) | AUTH-OQ-11 | The password is verified **before** any account-status disclosure, so an attacker without the password learns nothing. `LOCKED` due to rate limiting is a 429, not a 403. |
 | AUTH-P-13 | Client IP at rest (sessions) | Keyed HMAC-SHA-256 `ip_hash` using a server-held secret; no raw IP column. Same representation as audit `ip_hash`. | **Approved baseline (D-033, 2026-12-18)** | KI-008 | Preserves correlation for security investigation without raw-IP retention. The secret comes from environment/secret storage; rotating it makes older hashes non-correlatable. Retention follows the session row. |
+| AUTH-P-14 | Password-change session scope | Self-service password change revokes all other active session families; the current authenticated family is preserved. Admin reset revokes all sessions. | **Approved (D-034, 2026-12-18)** | Password-change revocation scope | Other devices receive `401 AUTH_SESSION_REVOKED`. Audit `auth.password.changed` and revocations with counts/reason codes only, never passwords, tokens, or secrets. |
 
 AUTH-OQ-08 (web vs mobile refresh transport) is resolved by the contract: web uses the `Set-Cookie` refresh cookie; mobile sends the refresh token in the JSON body and stores it per AUTH-P-09.
 
@@ -147,3 +148,8 @@ Greenfield; no data migration. Bind each value as validated configuration (envir
 - [[DECISION-REGISTER]]
 - [[HRIS-MVP-demo]]
 - [[TEMPLATE-ADR]]
+
+## Change history
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-19 | AUTH-P-11 interpretation clarified per the founder's FF-05 Option A approval: attempts 1–5 are password-evaluated, 6–10 are counted and rejected 429, and the 10th sets the 15-minute lockout. Numeric thresholds are unchanged. | orchestrator |

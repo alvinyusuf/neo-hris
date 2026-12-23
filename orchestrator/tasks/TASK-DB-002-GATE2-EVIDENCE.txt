@@ -1,0 +1,140 @@
+﻿TASK-DB-002 Gate 2 evidence transcript (redacted)
+Captured: 2026-12-18
+Authorization: D-036 (technical validation, isolated disposable environments only)
+Environment: PostgreSQL 16.16 (Docker neo-hris-postgres); Prisma 6.19.3
+Databases: neo_hris_test and neo_hris_shadow (disposable). Development database
+neo_hris was neither modified nor used for validation; read-only inspection only.
+Temporary workspace: %TEMP%\opencode\db002 (schema copy, init/add/validate/rollback
+migrations, schema-reverted.prisma, generated-from-empty.sql).
+No credentials or connection strings are reproduced below.
+
+=== Prisma-generated tenant FK SQL (from temporary schema copy) ===
+ALTER TABLE "users" ADD CONSTRAINT "users_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "tenants"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "sessions" ADD CONSTRAINT "sessions_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "tenants"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "audit_logs" ADD CONSTRAINT "audit_logs_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "tenants"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "departments" ADD CONSTRAINT "departments_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "tenants"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "positions" ADD CONSTRAINT "positions_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "tenants"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "work_locations" ADD CONSTRAINT "work_locations_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "tenants"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "employees" ADD CONSTRAINT "employees_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "tenants"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "emergency_contacts" ADD CONSTRAINT "emergency_contacts_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "tenants"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+=== Failure-path / migration-history capture ===
+
+== versions ==
+PostgreSQL 16.16 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+
+Prisma schema loaded from prisma\schema.prisma
+prisma                  : 6.19.3
+@prisma/client          : 6.19.3
+== database isolation ==
+neo_hris
+neo_hris_shadow
+neo_hris_test
+== reset disposable DB, init only ==
+DROP DATABASE
+CREATE DATABASE
+Applying migration `20261218081733_init`
+All migrations have been successfully applied.
+== insert orphan before FK ==
+INSERT 0 1
+== apply Migration 1 (NOT VALID) ==
+Applying migration `20261218173000_tenant_integrity_add`
+All migrations have been successfully applied.
+== state after Migration 1 ==
+ total | validated 
+-------+-----------
+     8 |         0
+(1 row)
+
+== drift after Migration 1 (exact) ==
+No difference detected.
+
+exit=0
+== apply Migration 2 (expect failure) ==
+Applying migration `20261218173100_tenant_integrity_validate`
+Error: P3018
+A migration failed to apply. New migrations cannot be applied before the error is recovered from. Read more about how 
+to resolve migration issues in a production database: https://pris.ly/d/migrate-resolve
+Database error code: 23503
+ERROR: insert or update on table "departments" violates foreign key constraint "departments_tenant_id_fkey"
+DbError { severity: "ERROR", parsed_severity: Some(Error), code: SqlState(E23503), message: "insert or update on table 
+\"departments\" violates foreign key constraint \"departments_tenant_id_fkey\"", detail: Some("Key 
+(tenant_id)=(eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee) is not present in table \"tenants\"."), hint: None, position: None, 
+where_: None, schema: Some("public"), table: Some("departments"), column: None, datatype: None, constraint: 
+Some("departments_tenant_id_fkey"), file: Some("ri_triggers.c"), line: Some(2663), routine: Some("ri_ReportViolation") 
+}
+== post-failure state ==
+ total | validated 
+-------+-----------
+     8 |         0
+(1 row)
+
+                  id                  |              tenant_id               |  name  
+--------------------------------------+--------------------------------------+--------
+ dddddddd-dddd-dddd-dddd-dddddddddddd | eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee | orphan
+(1 row)
+
+              migration_name              | unfinished | rolled_back 
+------------------------------------------+------------+-------------
+ 20261218081733_init                      | f          | f
+ 20261218173000_tenant_integrity_add      | f          | f
+ 20261218173100_tenant_integrity_validate | t          | f
+(3 rows)
+
+== recover history ==
+Migration 20261218173100_tenant_integrity_validate marked as rolled back.
+              migration_name              | unfinished | rolled_back 
+------------------------------------------+------------+-------------
+ 20261218081733_init                      | f          | f
+ 20261218173000_tenant_integrity_add      | f          | f
+ 20261218173100_tenant_integrity_validate | t          | t
+(3 rows)
+
+== cleanup orphan and complete validation ==
+DELETE 1
+Applying migration `20261218173100_tenant_integrity_validate`
+All migrations have been successfully applied.
+ total | validated 
+-------+-----------
+     8 |         8
+(1 row)
+
+== drift after Migration 2 (exact) ==
+No difference detected.
+
+exit=0
+
+
+
+
+=== Rollback / row-count / drift capture ===
+
+== seed rows for rollback comparison ==
+INSERT 0 1
+INSERT 0 1
+INSERT 0 1
+SELECT 9
+== apply documented rollback ==
+
+Applying migration `20261218173200_tenant_integrity_rollback`
+All migrations have been successfully applied.
+== post-rollback comparison ==
+        k         | v 
+------------------+---
+ tenant_fks_after | 0
+ count_mismatches | 0
+ composite_fks    | 7
+(3 rows)
+
+DROP TABLE
+== drift after rollback: DB vs reverted schema (exact) ==
+No difference detected.
+
+exit=0
+== drift after rollback: migrations vs reverted schema (exact) ==
+No difference detected.
+
+exit=0
+
+
+

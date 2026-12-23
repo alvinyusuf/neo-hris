@@ -38,6 +38,8 @@ Verify the MVP demo end-to-end and protect tenant isolation, authorization, data
 - Test case: `TC-<DOMAIN>-NNN` ([[DOCUMENTATION-STANDARDS]] §4). Domains: `AUTH`, `TEN`, `AUD`, `WL`, `SET`, `ATT`, `LEV`, `ROLE`, `WEB`, `MOB`, and the Slice 1 domains `SYS` (SYS contract, acceptance-level), `EMP` (employee identity API), and `WEB-EMP` (web employee pages). `TC-SYS-*` is a slice view: where it repeats a detailed case from §5.9–§5.12, the detailed case is cross-referenced and remains authoritative.
 - Traceability targets: `FR-*`, `AC-*`, `BRULE-*`, `NT-*`, `NT-TEN-*`, `D-*`, and the SYS architecture sections (`AUTH`, `TENANT`, `SECURITY`, `DATABASE`, `BACKEND`, `PERMISSION-MATRIX`).
 - The SYS scenarios in §5.9–§5.13 are designed against the SYS contract recorded in [[ADR-004-sys-security-parameters]] (`AUTH-P-01` … `AUTH-P-12`, `TEN-P-01` … `TEN-P-05`, `AUD-P-01` … `AUD-P-04`). ADR-004 values are the **approved MVP implementation baseline** (D-032) and remain fully configurable; `AUD-P-04` (365-day retention, D-026) is approved as a demo value, but production retention still requires legal verification. Tests assert the configured value, never a hardcoded literal.
+- **Password policy vs request validation:** a password-policy violation returns `400 AUTH_PASSWORD_POLICY`. `422 VALIDATION_FAILED` is reserved for non-policy request validation only (missing/unknown field, wrong type, or confirmation mismatch).
+- **Session identity:** refresh/session scenarios identify a session by `sid` = `sessions.family_id`, which is stable across rotation. Reuse of a rotated token outside the grace window revokes the family.
 - Every scenario table row is a **design**, not an execution record. Execution uses [[TEMPLATE-TEST-CASE]] and [[TEMPLATE-TEST-REPORT]] and must record environment, command, date, expected/actual, and evidence.
 - Synthetic data only (D-012): one fictional company (~50 employees), at least two tenants for isolation tests, no real employee data or real coordinates.
 
@@ -67,19 +69,19 @@ Each step has at least one failure-path scenario (§5.6, §5.7).
 | TC-AUTH-004 | Wrong password, unknown email, and unknown company code | Security negative | Identical generic error and timing shape; no tenant/user existence disclosure | D-019 |
 | TC-AUTH-005 | Burst of failed logins | Security negative | `429 AUTH_RATE_LIMITED`; threshold is configuration | D-022 |
 | TC-AUTH-006 | Disabled user or tenant | Integration | `403 AUTH_ACCOUNT_DISABLED` | D-005 |
-| TC-AUTH-007 | New password shorter than 12 characters | Integration | `400 AUTH_PASSWORD_POLICY` | D-022 |
+| TC-AUTH-007 | New password shorter than 12 characters | Integration | `400 AUTH_PASSWORD_POLICY` (policy error, not `422`) | D-022 |
 | TC-AUTH-008 | 12+ character passphrase with spaces, no upper/digit/symbol requirement | Integration | Accepted | D-022 |
 | TC-AUTH-009 | No forced periodic password expiry | Contract/config inspection | No expiry-driven password-change requirement in the MVP | D-022 |
 | TC-AUTH-010 | Authorized admin resets another user's password with a temporary password | Integration | `204 No Content`, empty body | D-014, D-017 |
 | TC-AUTH-011 | Inspect reset response, application logs, and audit entries | Security negative | Temporary password never returned and never logged | D-017 |
 | TC-AUTH-012 | After reset, use a previously issued refresh token | Integration | Rejected; all sessions revoked (`AUTH_SESSION_REVOKED`) | D-008, D-017 |
 | TC-AUTH-013 | Log in after reset | Integration | `403 AUTH_PASSWORD_CHANGE_REQUIRED` (or `must_change_password`) until changed | D-014 |
-| TC-AUTH-014 | Inspect stored credential after reset/change | Integration (DB) | Argon2id hash only; no plaintext | D-008, D-022 |
+| TC-AUTH-014 | Inspect stored credential after reset/change | Integration (DB) | Argon2id hash with `m=19456, t=2, p=1`; no plaintext | D-008, D-022; AUTH-P-05 |
 | TC-AUTH-015 | HR Admin or Manager calls the reset endpoint (no `user:manage`) | Security negative | `403 AUTH_FORBIDDEN`; no plaintext in response (NT-13) | D-005, PERMISSION-MATRIX |
-| TC-AUTH-016 | Refresh rotation; replay an old refresh token | Integration | Rotation succeeds once; replay returns `AUTH_TOKEN_REUSED` and revokes the family | D-008 |
+| TC-AUTH-016 | Refresh rotation; replay an old refresh token | Integration | Rotation succeeds once; `sid` (= `sessions.family_id`) is unchanged; replay returns `AUTH_TOKEN_REUSED` and revokes the family | D-008 |
 | TC-AUTH-017 | Logout, then reuse the session's refresh token | Integration | `AUTH_SESSION_REVOKED` | D-008 |
 | TC-AUTH-018 | Request a protected endpoint without a token | Security negative | `401 AUTH_UNAUTHENTICATED` (NT-08) | D-005 |
-| TC-AUTH-019 | Change own password with correct current password | Integration | Policy validated; old sessions handled per D-008; new password works | D-022 |
+| TC-AUTH-019 | Change own password with correct current password | Integration | Policy validated; other session families revoked and the current family stays usable (D-034); new password works; no fresh login required for the current family | D-022; D-034 |
 
 ### 5.3 Tenant isolation (`TC-TEN`)
 
@@ -200,7 +202,7 @@ Each step has at least one failure-path scenario (§5.6, §5.7).
 
 ### 5.9 Authentication SYS contract (`TC-AUTH-020`+)
 
-Baseline: access token 15 minutes; refresh 7 days sliding; absolute session 30 days; rotation with hashed refresh and reuse detection; 30-second concurrent-refresh grace; HS256 with `kid` rotation; cookie `HttpOnly`/`Secure`/`SameSite=Lax`/`Path=/auth`; CSRF origin + double-submit; rate limit 5/15 min per account and 20/15 min per IP with a 15-minute lockout; inactive account `403` only after valid credentials; admin reset `204` with no secret, all sessions revoked, forced change; Argon2id.
+Baseline: access token 15 minutes; refresh 7 days sliding; absolute session 30 days; rotation with hashed refresh and reuse detection; 30-second concurrent-refresh grace; HS256 with `kid` rotation; cookie `HttpOnly`/`Secure`/`SameSite=Lax`/`Path=/auth`; CSRF origin + double-submit; rate limit 5/15 min per account and 20/15 min per IP with a 15-minute lockout; inactive account `403` only after valid credentials; admin reset `204` with no secret, all sessions revoked, forced change; Argon2id. The absolute cap is read from `absolute_expires_at`, set at login and immutable across rotation; the grace window is measured from `rotated_at`. A self-service password change revokes every other session family and keeps the current family usable (D-034).
 
 | ID | Scenario | Layer | Expected outcome | Traces to |
 |---|---|---|---|---|
@@ -208,9 +210,9 @@ Baseline: access token 15 minutes; refresh 7 days sliding; absolute session 30 d
 | TC-AUTH-021 | Refresh sliding lifetime (7 days) | Integration | Each successful refresh moves refresh expiry to now + 7 days; a token idle for more than 7 days is rejected with `AUTH_UNAUTHENTICATED` | AUTH §4.4; D-008 |
 | TC-AUTH-022 | Absolute session lifetime (30 days) | Integration | Continuous refreshes cannot extend a session past 30 days from login; at the cap the session is rejected (`AUTH_SESSION_REVOKED`) and re-login is required | AUTH §4.1/§4.5; D-008 |
 | TC-AUTH-023 | Refresh token is stored hashed only | Integration (DB) | `sessions.refresh_token_hash` holds a SHA-256 hash; lookup is constant-time; the raw token appears neither in the database nor in logs | AUTH §5 (AUTH-P-06); DATABASE §4.3; D-008 |
-| TC-AUTH-024 | Simultaneous refresh inside the 30-second grace | Integration (concurrency) | Both requests for the same token inside grace succeed without revoking the family; exactly one successor row exists; the retry receives the existing successor token (client single-flight is the normal path) | AUTH §4.4/§7 (AUTH-P-10); D-008 |
-| TC-AUTH-025 | Simultaneous refresh outside the grace | Integration (concurrency) | The later presentation of the already-rotated token is treated as reuse: `401 AUTH_TOKEN_REUSED`; family and session revoked | AUTH §4.4; D-008 |
-| TC-AUTH-026 | Refresh replay after a normal rotation | Integration | Replaying any rotated token after grace revokes the whole family; the newest token stops working; `token.reuse_detected` is audited | AUTH §4.4; D-008 |
+| TC-AUTH-024 | Simultaneous refresh inside the 30-second grace | Integration (concurrency) | Both requests for the same token inside grace succeed without revoking the family; `sid` is unchanged; exactly one successor row exists; the retry receives the existing successor token (client single-flight is the normal path) | AUTH §4.4/§7 (AUTH-P-10); D-008 |
+| TC-AUTH-025 | Simultaneous refresh outside the grace | Integration (concurrency) | The later presentation of the already-rotated token is treated as reuse: `401 AUTH_TOKEN_REUSED`; the family identified by `sid` and the session are revoked | AUTH §4.4; D-008 |
+| TC-AUTH-026 | Refresh replay after a normal rotation | Integration | Replaying any rotated token after grace revokes the whole family (`sid`); the newest token stops working; `token.reuse_detected` is audited | AUTH §4.4; D-008 |
 | TC-AUTH-027 | Access JWT uses HS256 with `kid` rotation | Integration + contract | Header pins `alg=HS256` and a `kid`; tokens signed with the active and the previous key are accepted, an older/unknown `kid` is rejected; `alg=none` or algorithm substitution is rejected; the 90-day rotation needs no client change | AUTH §4.2/§8.4 (AUTH-P-04); D-008 |
 | TC-AUTH-028 | Web refresh cookie attributes | Integration + security | `Set-Cookie` has `HttpOnly`, `Secure` (outside localhost), `SameSite=Lax`, `Path=/auth`, host-only (no `Domain`), and `Max-Age` equal to the refresh TTL; not readable from JavaScript; absent from the JSON body | AUTH §8.1 (AUTH-P-07); SECURITY §6; D-008 |
 | TC-AUTH-029 | CSRF origin check on cookie-driven endpoints | Security negative | A state-changing cookie-driven request with a missing or foreign `Origin`/`Referer` is rejected; an allowed origin is accepted | AUTH §8.1; SECURITY §6 |
@@ -224,13 +226,20 @@ Baseline: access token 15 minutes; refresh 7 days sliding; absolute session 30 d
 | TC-AUTH-037 | Admin reset response contains no secret | Integration | `204 No Content`, empty body; no temporary password, hash, or token in the response or headers | D-017; API §2/§7 |
 | TC-AUTH-038 | Admin reset revokes every target session | Integration | Previously issued access and refresh tokens fail on next use with `AUTH_SESSION_REVOKED` | D-017; AUTH §4.6 |
 | TC-AUTH-039 | Forced password change after reset | Integration | Login with the temporary password issues only a restricted session; protected endpoints return `403 AUTH_PASSWORD_CHANGE_REQUIRED` until the change completes | D-014/D-017; API §7 |
-| TC-AUTH-040 | Stored credential is an Argon2id hash | Integration (DB) | Only an Argon2id hash is stored for passwords and temporary passwords; no plaintext anywhere | D-008/D-022 |
+| TC-AUTH-040 | Stored credential is an Argon2id hash | Integration (DB) | Only an Argon2id hash (`m=19456, t=2, p=1`) is stored for passwords and temporary passwords; no plaintext anywhere | D-008/D-022; AUTH-P-05 |
 | TC-AUTH-041 | Reset authorization and tenant scope | Security negative | Company Admin with `user:manage` resets a user in its tenant; a target in another tenant yields `404`; HR Admin or Manager without `user:manage` gets `403 AUTH_FORBIDDEN` | PERMISSION-MATRIX; D-015/D-017 |
-| TC-AUTH-042 | Forced change completes and clears the flag | Integration | After `change-password`, `must_change_password` is false and a normal login is possible; revocation of other sessions is asserted only after AUTH §4.5 decides its scope (see §8) | D-014/D-022; AUTH §4.6 |
+| TC-AUTH-042 | Forced change completes and clears the flag | Integration | After `change-password`, `must_change_password` is false, the forced-change restriction is cleared, other session families are revoked, and the current family remains usable without a fresh login (D-034, TC-AUTH-050) | D-014/D-022; AUTH §4.6; D-034 |
 | TC-AUTH-043 | Logout clears the cookie and revokes the session | Integration | `204`; `Set-Cookie` expires the refresh cookie; the old refresh token is rejected | AUTH §4.5 |
 | TC-AUTH-044 | Access token `tid`/`sub` mismatch with the session | Security negative | Session revoked, `principal_mismatch` audited, `401` | AUTH §4.2/§7; TENANT NT-TEN-09 |
 | TC-AUTH-045 | Web refresh without a cookie | Security negative | `401`; the server does not fall back to a body or header refresh token on web | AUTH §7 |
 | TC-AUTH-046 | Mobile refresh through the body | Integration | The refresh token from the JSON body works; no cookie is set; the client stores it in platform secure storage | AUTH §6/§8.2; MOBILE-ARCHITECTURE |
+| TC-AUTH-047 | Change password with a mismatched new-password confirmation | Integration | `422 VALIDATION_FAILED` (request validation, not a password-policy error); no password change | AUTH §7; D-022 |
+| TC-AUTH-048 | Absolute session cap source and immutability | Integration | The session is rejected when now ≥ `absolute_expires_at`; the value is set at login and is unchanged by any number of rotations | AC-SYS-AUTH-17; AUTH §4.1/§4.5; TC-AUTH-022 |
+| TC-AUTH-049 | Concurrent-refresh grace is bounded by `rotated_at` | Integration (concurrency) | A replay within 30 s of `rotated_at` returns the successor without revocation; after that window it is reuse and the family is revoked; a manipulated client clock cannot extend the grace | AC-SYS-AUTH-17; AUTH §4.4; TC-AUTH-024, TC-AUTH-025 |
+| TC-AUTH-050 | Self-service password change with other active session families | Integration | All other session families of the user are revoked; the current authenticated family remains usable for access and refresh | AC-SYS-AUTH-18; D-034 |
+| TC-AUTH-051 | Refresh from a family revoked by a password change | Integration | `401 AUTH_SESSION_REVOKED`; no new access or refresh token is issued | AC-SYS-AUTH-18; D-034 |
+| TC-AUTH-052 | Inspect audit and logs after a password change | Security negative | The password change and the revocation count/reason are recorded with actor and tenant; no password, token, hash, cookie, or secret appears | AC-SYS-AUTH-18; D-034; AC-SYS-AUD-04 |
+| TC-AUTH-053 | Absolute session expiry error code | Integration | At the cap the response is `401 AUTH_SESSION_REVOKED`, not an unregistered `AUTH_SESSION_EXPIRED`; re-login is required | AC-SYS-AUTH-17; D-034; TC-AUTH-022 |
 
 ### 5.10 Tenant isolation SYS contract (`TC-TEN-010`+)
 
@@ -318,7 +327,7 @@ These cases complete the concurrency subset referenced by §5.5 and §5.9. Authe
 
 ### 5.14 Slice 1 SYS contract (`TC-SYS-001`+)
 
-Acceptance-level scenarios for [[SLICE-001-SYS-EMP-WEB]] (AC-SLICE-01 … AC-SLICE-07, AC-SYS-AUTH-01 … AC-SYS-AUTH-13, AC-SYS-TEN-01 … AC-SYS-TEN-09). They are a slice view of the SYS contract already catalogued in §5.9–§5.12; the cross-referenced detailed case remains authoritative for expected values. Every scenario is `not-run`.
+Acceptance-level scenarios for [[SLICE-001-SYS-EMP-WEB]] (AC-SLICE-01 … AC-SLICE-09, AC-SYS-AUTH-01 … AC-SYS-AUTH-18, AC-SYS-TEN-01 … AC-SYS-TEN-09). They are a slice view of the SYS contract already catalogued in §5.9–§5.12; the cross-referenced detailed case remains authoritative for expected values. Every scenario is `not-run`.
 
 | ID | Scenario | Layer | Expected outcome | Traces to |
 |---|---|---|---|---|
@@ -327,9 +336,9 @@ Acceptance-level scenarios for [[SLICE-001-SYS-EMP-WEB]] (AC-SLICE-01 … AC-SLI
 | TC-SYS-003 | Ambiguous email without company code | Security negative | `401 AUTH_INVALID_CREDENTIALS`; no tenant name or membership disclosed | D-019; TC-AUTH-003 |
 | TC-SYS-004 | Unknown email, wrong password, and unknown company code | Security negative | Identical generic `401` shape; no tenant/user existence disclosure | D-019; TC-AUTH-004, TC-AUTH-036 |
 | TC-SYS-005 | Access token after its configured lifetime | Integration | `401 AUTH_TOKEN_EXPIRED`; one refresh restores access; no silent extension | AC-SYS-AUTH-01; TC-AUTH-020 |
-| TC-SYS-006 | Refresh rotation | Integration | Old refresh token stops working; successor works; only the hash is stored | AC-SYS-AUTH-02; TC-AUTH-016, TC-AUTH-023 |
-| TC-SYS-007 | Concurrent refresh inside the 30-second grace | Integration (concurrency) | Both succeed without family revocation; exactly one successor exists | AC-SYS-AUTH-03; TC-AUTH-024 |
-| TC-SYS-008 | Refresh reuse outside the grace | Integration | `401 AUTH_TOKEN_REUSED`; family and session revoked; `token.reuse_detected` audited | AC-SYS-AUTH-04; TC-AUTH-025, TC-AUTH-026 |
+| TC-SYS-006 | Refresh rotation | Integration | Old refresh token stops working; successor works; `sid` (= `sessions.family_id`) is unchanged; only the hash is stored | AC-SYS-AUTH-02; TC-AUTH-016, TC-AUTH-023 |
+| TC-SYS-007 | Concurrent refresh inside the 30-second grace | Integration (concurrency) | Both succeed without family revocation; `sid` is unchanged; exactly one successor exists | AC-SYS-AUTH-03; TC-AUTH-024 |
+| TC-SYS-008 | Refresh reuse outside the grace | Integration | `401 AUTH_TOKEN_REUSED`; the family (`sid`) and session are revoked; `token.reuse_detected` audited | AC-SYS-AUTH-04; TC-AUTH-025, TC-AUTH-026 |
 | TC-SYS-009 | Refresh after the 30-day absolute session cap | Integration | Refused (`AUTH_SESSION_REVOKED`); re-login required regardless of the sliding window | AC-SYS-AUTH-05; TC-AUTH-022 |
 | TC-SYS-010 | Logout | Integration + web | `204`; refresh cookie expired; the old refresh token is rejected | AUTH §4.5; TC-AUTH-017, TC-AUTH-043 |
 | TC-SYS-011 | Admin-assisted password reset | Integration | `204 No Content`, empty body and headers; no temporary password, hash, or token; Argon2id hash stored | D-017; AC-SYS-AUTH-13; TC-AUTH-010, TC-AUTH-037, TC-AUTH-040 |
@@ -369,10 +378,12 @@ Acceptance-level scenarios for [[SLICE-001-SYS-EMP-WEB]] (AC-SLICE-01 … AC-SLI
 | TC-SYS-045 | Inspect session rows and their schema after login/refresh | Integration (DB) | No raw IP persisted; `sessions.ip_hash` and `audit_logs.ip_hash` use the same keyed HMAC-SHA-256 representation, so investigation correlation remains possible | D-033; AUTH-P-13 |
 | TC-SYS-046 | Same client IP twice, then a different IP | Integration | Same keyed hash for the same IP; a different hash for a different IP; the hash is keyed and not reversible | D-033 |
 | TC-SYS-047 | Inspect application logs after login/refresh/failure | Security negative | No raw IP address in logs; at most the same non-reversible hash | D-033 |
+| TC-SYS-048 | Company Admin with `user:manage` but without `user:provision` calls `POST /employees/{id}/account` | Security negative | `403 AUTH_FORBIDDEN`; provisioning requires `user:provision`; Company Admin uses the separate user-administration surface | AC-EMP-027; AC-EMP-API-016; D-029 |
+| TC-SYS-049 | Provision an account when the employee already has one, or with a duplicate tenant login email | Integration | `409 EMP_USER_ALREADY_LINKED` for an existing account; `409 USER_DUPLICATE_EMAIL` for a duplicate email; no second link | AC-EMP-API-017; D-029 |
 
 ### 5.15 Slice 1 EMP identity (`TC-EMP-001`+)
 
-Employee identity API for [[SRS-EMPLOYEE]] (`FR-EMP-001` … `FR-EMP-016`, `AC-EMP-001` … `AC-EMP-021`) and [[API-CONTRACT]] §13 (`AC-EMP-API-001` … `AC-EMP-API-014`), with two tenants (A, B) and synthetic data. Expected HTTP values follow the contract; where the SRS and contract disagree, the row says so and §8 records the conflict. Every scenario is `not-run`.
+Employee identity API for [[SRS-EMPLOYEE]] (`FR-EMP-001` … `FR-EMP-019`, `AC-EMP-001` … `AC-EMP-027`) and [[API-CONTRACT]] §13 (`AC-EMP-API-001` … `AC-EMP-API-018`), with two tenants (A, B) and synthetic data. Expected HTTP values follow the contract; where the SRS and contract disagree, the row says so and §8 records the conflict. Every scenario is `not-run`.
 
 | ID | Scenario | Layer | Expected outcome | Traces to |
 |---|---|---|---|---|
@@ -600,7 +611,7 @@ Re-verified 2026-12-18 against the current SRS revisions. This revision adds the
 |---|---|---|
 | SRS-ATTENDANCE | 14 FR, 15 AC | None |
 | SRS-LEAVE | 16 FR, 19 AC | None |
-| SRS-EMPLOYEE | 19 FR, 26 AC | None (see §7.6) |
+| SRS-EMPLOYEE | 19 FR, 27 AC | None (see §7.6) |
 | BRD-ATTENDANCE | 12 BRULE | None |
 | BRD-LEAVE | 16 BRULE | None |
 | AUTHENTICATION-ARCHITECTURE | SYS auth contract | None (TC-AUTH-020 … TC-AUTH-046; Slice 1 view TC-SYS-001 … TC-SYS-020) |
@@ -643,7 +654,7 @@ Every SYS baseline item maps to at least one scenario. "Source" is the controlli
 
 ### 7.6 Employee SRS traceability
 
-Re-verified 2026-12-18 against [[SRS-EMPLOYEE]] after the BA changes (**19 FR, 26 AC**): V-EMP statuses are aligned to the contract registry, `user_id` is a read projection, and the D-029 provisioning flow is added as FR-EMP-017 … FR-EMP-019 / AC-EMP-022 … AC-EMP-026. Every FR and AC maps to at least one scenario; no orphan exists. This is a mapping result, not execution evidence.
+Re-verified 2026-12-18 against [[SRS-EMPLOYEE]] after the BA changes (**19 FR, 27 AC**): V-EMP statuses are aligned to the contract registry, `user_id` is a read projection, and the D-029 provisioning flow is added as FR-EMP-017 … FR-EMP-019 / AC-EMP-022 … AC-EMP-027. Every FR and AC maps to at least one scenario; no orphan exists. This is a mapping result, not execution evidence.
 
 | FR | AC | Test scenarios |
 |---|---|---|
@@ -695,6 +706,7 @@ Re-verified 2026-12-18 against [[SRS-EMPLOYEE]] after the BA changes (**19 FR, 2
 | AC-EMP-024 | TC-SYS-039 |
 | AC-EMP-025 | TC-SYS-038 |
 | AC-EMP-026 | TC-SYS-042, TC-WEB-EMP-018 |
+| AC-EMP-027 | TC-SYS-048 |
 
 ### 7.7 Slice 1 SYS acceptance traceability
 
@@ -714,7 +726,12 @@ Maps the SYS acceptance criteria used by [[SLICE-001-SYS-EMP-WEB]] to scenarios.
 | AC-SYS-AUTH-10 | TC-SYS-017 |
 | AC-SYS-AUTH-11 | TC-SYS-016 |
 | AC-SYS-AUTH-12 | TC-SYS-020 |
-| AC-SYS-AUTH-13 | TC-SYS-011 |
+| AC-SYS-AUTH-13 | TC-SYS-011, TC-AUTH-014, TC-AUTH-040 |
+| AC-SYS-AUTH-14 | TC-AUTH-007 |
+| AC-SYS-AUTH-15 | TC-AUTH-016, TC-SYS-006 |
+| AC-SYS-AUTH-16 | TC-AUTH-047 |
+| AC-SYS-AUTH-17 | TC-AUTH-022, TC-AUTH-048, TC-AUTH-049, TC-AUTH-053 |
+| AC-SYS-AUTH-18 | TC-AUTH-050, TC-AUTH-051, TC-AUTH-052 |
 | AC-SYS-TEN-01 | TC-SYS-022 |
 | AC-SYS-TEN-02 | TC-SYS-021 |
 | AC-SYS-TEN-03 | TC-SYS-027 |
@@ -741,8 +758,34 @@ Maps the SYS acceptance criteria used by [[SLICE-001-SYS-EMP-WEB]] to scenarios.
 | D-031 | Manager detail-only direct-report access; no list | TC-SYS-041, TC-SYS-042, TC-SYS-043, TC-WEB-EMP-018 |
 | D-032 | ADR-004 SYS defaults are the approved MVP baseline, still configurable | TC-SYS-001 … TC-SYS-035 and §5.9–§5.13 |
 | D-033 | No raw IP persisted; `sessions.ip_hash` and audit `ip_hash` share one keyed HMAC-SHA-256 representation | TC-SYS-044, TC-SYS-045, TC-SYS-046, TC-SYS-047 |
+| D-034 | Self password change revokes other session families, keeps the current one; audit without secrets | TC-AUTH-050, TC-AUTH-051, TC-AUTH-052, TC-AUTH-053 |
 
-D-029 … D-033 are recorded in [[DECISION-REGISTER]] and are now reflected in [[SRS-EMPLOYEE]], [[PERMISSION-MATRIX]], [[API-CONTRACT]], `openapi.yaml`, and the architecture documents. Remaining gaps are tracked in §8.
+D-029, D-030, and D-031 are reflected in [[SRS-EMPLOYEE]] (D-029 also in [[PERMISSION-MATRIX]], [[API-CONTRACT]], and `openapi.yaml`); D-032 and D-033 are reflected in [[ADR-004-sys-security-parameters]] and the architecture/security/database documents; D-034 is recorded in [[DECISION-REGISTER]] and covered by the authentication scenarios (§5.9), not by the SRS-EMPLOYEE, PERMISSION-MATRIX, or provisioning API contract. Remaining gaps are tracked in §8.
+
+### 7.9 EMP API acceptance traceability (AC-EMP-API-001 … 018)
+
+Maps the canonical EMP contract in [[API-CONTRACT]] §13. Every criterion has at least one scenario; no orphan exists.
+
+| API AC | Test scenario(s) |
+|---|---|
+| AC-EMP-API-001 | TC-EMP-001, TC-EMP-016 |
+| AC-EMP-API-002 | TC-EMP-007, TC-EMP-008 |
+| AC-EMP-API-003 | TC-EMP-009 |
+| AC-EMP-API-004 | TC-EMP-002, TC-EMP-003 |
+| AC-EMP-API-005 | TC-EMP-005, TC-EMP-010, TC-EMP-013 |
+| AC-EMP-API-006 | TC-EMP-018, TC-EMP-019 |
+| AC-EMP-API-007 | TC-EMP-025 |
+| AC-EMP-API-008 | TC-EMP-027, TC-EMP-028 |
+| AC-EMP-API-009 | TC-EMP-011, TC-EMP-012 |
+| AC-EMP-API-010 | TC-EMP-033 |
+| AC-EMP-API-011 | TC-EMP-035, TC-EMP-036 |
+| AC-EMP-API-012 | TC-EMP-017, TC-EMP-021, TC-EMP-022, TC-EMP-023, TC-EMP-024 |
+| AC-EMP-API-013 | TC-EMP-010, TC-EMP-029 |
+| AC-EMP-API-014 | TC-EMP-029 |
+| AC-EMP-API-015 | TC-SYS-036 |
+| AC-EMP-API-016 | TC-SYS-037, TC-SYS-048 |
+| AC-EMP-API-017 | TC-SYS-039, TC-SYS-049 |
+| AC-EMP-API-018 | TC-SYS-044, TC-SYS-045 |
 
 ## 8. Untestable or blocked criteria
 
@@ -764,7 +807,6 @@ D-029 … D-033 are recorded in [[DECISION-REGISTER]] and are now reflected in [
 | Employee-management field validation | Partial | Employee SRS missing; API fields are TODO |
 | SYS parameter baseline (TTLs, grace, `kid`, cookie/CSRF, rate limits, lockout) | Approved baseline | [[ADR-004-sys-security-parameters]] values are approved as the MVP implementation baseline (D-032) and remain configurable; tests assert configured values, not literals |
 | Signing-key rotation | Testable with config | Active + previous key accepted, 90-day rotation (AUTH-P-04); an older `kid` must be rejected |
-| Session scope of a self-service password change | Blocked | AUTH §4.5 leaves "all sessions except current" open; ADR-004 does not resolve it |
 | Audit-log retention legal sufficiency | Untestable now | Production retention still requires legal/regulatory verification (D-026, D-032); the demo value is approved |
 | Audit-log retention value | Approved demo value | 365 days is approved for the MVP demo (D-026, D-032), not a claim of universal compliance |
 | Argon2id cost | Testable with benchmark | `AUTH-P-05` is the approved baseline; D-032 requires a benchmark before production release and a pass needs recorded evidence |
@@ -779,7 +821,7 @@ D-029 … D-033 are recorded in [[DECISION-REGISTER]] and are now reflected in [
 | `status` requiredness at create | Partial | SRS §10 makes it optional with default `ACTIVE`; API-CONTRACT §14 flags the SRS as marking it required (TC-EMP-002) |
 | Emergency contacts | Partial | Field validation and business behavior are TODO (OQ-EMP-06); only route existence and authorization are testable |
 | Web inactive-account message | Partial | UI copy is unspecified; assert non-disclosure, not exact text (TC-WEB-EMP-004) |
-| Password-change session scope | Blocked | AUTH §4.5 leaves the scope of revocation open (TC-SYS-013) |
+| Password-change session scope | Resolved | D-034: other families revoked, current family preserved; `AUTH_SESSION_REVOKED` for revoked families and the absolute cap (TC-AUTH-050 … TC-AUTH-053) |
 | `sessions.ip_hash` vs audit `ip_hash` | Resolved in contract | D-033 implemented: [[DATABASE-DESIGN]] uses `sessions.ip_hash` (no `ip_address`) and `audit_logs.ip_hash`, both keyed HMAC-SHA-256; the secret is deployment-held (TC-SYS-045) |
 | IP-hash specification | Specified | Keyed HMAC-SHA-256 with a server-held secret; same representation in sessions and audit; secret rotation makes older hashes non-correlatable by design (TC-SYS-044 … TC-SYS-047) |
 | `user:provision` contract | Resolved | D-029; `user:provision` and `POST /employees/{id}/account` are published in [[PERMISSION-MATRIX]], [[API-CONTRACT]], `openapi.yaml`, and [[SRS-EMPLOYEE]] (TC-SYS-036 … TC-SYS-040) |
@@ -821,7 +863,7 @@ Every run records command, environment, date, expected/actual result, and output
 11. No SYS implementation, harness, or environment exists, so all new SYS scenarios are `not-run`; a designed negative test is not proof that the system rejects the request.
 12. Concurrency scenarios need real PostgreSQL row locks and a controllable clock; they cannot be validated on SQLite or with mocked time only.
 13. The Slice 1 scenarios (TC-SYS, TC-EMP, TC-WEB-EMP) are designs; none has been executed, and no SYS, EMP, or web implementation exists.
-14. SRS-EMPLOYEE traceability is complete (19 FR, 26 AC), but some EMP assertions remain blocked: lifecycle transitions/rehire per D-030, update concurrency OQ-EMP-07, and the cross-tenant reference status conflict. See §8.
+14. SRS-EMPLOYEE traceability is complete (19 FR, 27 AC), but some EMP assertions remain blocked: lifecycle transitions/rehire per D-030, update concurrency OQ-EMP-07, and the cross-tenant reference status conflict. See §8.
 15. Web EMP E2E (TC-WEB-EMP) needs a running Next.js app and API against PostgreSQL; no harness or environment exists.
 16. IP privacy (D-033) is implemented in the contract: sessions and audit both store keyed HMAC-SHA-256 `ip_hash`, with no raw IP column. The deployment secret and rotation policy are operational responsibilities; tests assert non-reversibility and correlation behavior only.
 17. OQ-EMP-05 remains partially open only for whether employee creation and account provisioning can happen in one call; `user:provision` itself is published as `POST /employees/{id}/account`.
@@ -864,3 +906,8 @@ Every run records command, environment, date, expected/actual result, and output
 | 2026-12-18 | Slice 1 (SYS + EMP identity on web): added TC-SYS-001 … TC-SYS-035, TC-EMP-001 … TC-EMP-037, and TC-WEB-EMP-001 … TC-WEB-EMP-017; added SRS-EMPLOYEE traceability §7.6 and Slice 1 SYS acceptance traceability §7.7; reported zero SRS-EMPLOYEE orphans; recorded EMP contract conflicts and blocked cases in §8; re-confirmed 278 unique test IDs (189 before this revision). No test has been executed. | QA |
 | 2026-12-18 | Founder decisions D-029 … D-033: added TC-SYS-036 … TC-SYS-047 (`user:provision`, Manager detail-only, IP privacy), TC-EMP-038 (lifecycle blocked per D-030), TC-EMP-039 (`user_id` not accepted), and TC-WEB-EMP-018/019; added decision traceability §7.8; re-verified SRS-EMPLOYEE after the BA changes (16 FR, 21 AC, zero orphans); aligned SYS-default references to D-032; re-confirmed 294 unique test IDs. No test has been executed. | QA |
 | 2026-12-18 | Reconciliation with the finished SA/BA revisions (no scenario ID or count change): SRS-EMPLOYEE re-verified at **19 FR / 26 AC** with zero orphans (added FR-EMP-017..019 and AC-EMP-022..026 mappings); D-033 marked implemented (`sessions.ip_hash`, keyed HMAC-SHA-256, no raw IP); `user:provision` and `POST /employees/{id}/account` marked published, removing the contract-pending notes; lifecycle/rehire (D-030) and Manager list (D-031) remain blocked/deferred; 294 unique test IDs re-confirmed. No test has been executed. | QA |
+| 2026-12-18 | TASK-SYS-001 contract reconciliation (no scenario ID or count change): password-policy failures recorded as `400 AUTH_PASSWORD_POLICY`, with `422 VALIDATION_FAILED` restricted to non-policy request validation (missing/unknown field, wrong type, confirmation mismatch); refresh/session cases use `sid` = `sessions.family_id`, stable across rotation, and reuse outside grace revokes the family; verified AC-SYS-AUTH-01 … AC-SYS-AUTH-13 each have at least one test ID; 294 unique test IDs unchanged. No test has been executed. | QA |
+| 2026-12-18 | Closed the AC-SYS-AUTH traceability gaps: added TC-AUTH-047 (confirmation mismatch → `422 VALIDATION_FAILED`), TC-AUTH-048 (`absolute_expires_at` immutable across rotation), and TC-AUTH-049 (grace bounded by `rotated_at`); mapped AC-SYS-AUTH-14 … AC-SYS-AUTH-17 in §7.7 (14 → TC-AUTH-007; 15 → TC-AUTH-016/TC-SYS-006; 16 → TC-AUTH-047; 17 → TC-AUTH-022/048/049); documented the session timestamps in §5.9. 297 unique test IDs, zero orphans. No test has been executed. | QA |
+| 2026-12-18 | D-034 and error-code residual: added TC-AUTH-050 (self password change revokes other families, current family usable), TC-AUTH-051 (revoked family refresh → `401 AUTH_SESSION_REVOKED`), TC-AUTH-052 (audit records change and revocation count/reason without secrets), and TC-AUTH-053 (absolute expiry uses `AUTH_SESSION_REVOKED`, not `AUTH_SESSION_EXPIRED`); mapped AC-SYS-AUTH-18 in §7.7 and added D-034 to §7.8; updated TC-AUTH-042 and the §8 password-change row. 301 unique test IDs, AC-SYS-AUTH-01 … 18 with zero orphans. No test has been executed. | QA |
+| 2026-12-18 | Final governance cleanup: removed the stale "Blocked" row for self-service password-change session scope (D-034 resolves it; no contradictory statement remains in the file); moved TC-AUTH-053 to AC-SYS-AUTH-17 (absolute expiry) so AC-SYS-AUTH-18 covers D-034 family revocation only; strengthened AC-SYS-AUTH-13 coverage with TC-AUTH-014 and TC-AUTH-040 asserting Argon2id `m=19456, t=2, p=1`; recounted with a hyphenated-domain regex: 301 definition rows, 301 unique definitions, zero duplicates. No test has been executed. | QA |
+| 2026-12-18 | Final traceability cleanup: added TC-SYS-048 (Company Admin with `user:manage` but without `user:provision` → `403`) for AC-EMP-027 and TC-SYS-049 (already-linked account / duplicate login email → `409`); updated SRS-EMPLOYEE to **19 FR / 27 AC**; added EMP API traceability §7.9 for AC-EMP-API-001 … 018 and corrected the §5.15 reference; fixed the §5.14 slice intro to AC-SYS-AUTH-01 … 18 and AC-SLICE-01 … 09; narrowed the D-029 … D-034 propagation claim; aligned TC-AUTH-019/TC-AUTH-042 with D-034 (no fresh login). 303 unique scenario definitions, zero duplicates. No test has been executed. | QA |

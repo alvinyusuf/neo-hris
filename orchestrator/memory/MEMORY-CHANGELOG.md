@@ -3,11 +3,92 @@ id: MEMORY-CHANGELOG
 type: persistent-memory-log
 status: approved
 owner: orchestrator
-updated: 2026-12-17
+updated: 2026-12-19
 tags: [memory, changelog]
 ---
 
 # Memory Changelog
+
+## 2026-12-19 - Knowledge synchronization after commit 4b172a0
+- Reconciled Memory to the verified Git state: branch `feat/sys-foundation`, HEAD `4b172a0` (identical to origin); `.obsidian/workspace.json` is the only local modification.
+- Persisted the independent V4 audit, the session self-relation runtime verification, and the C5 alternative disposition into Knowledge; updated [[INDEX]].
+- D-019 Amendment V4 remains **conditional approval only**. The audit returned PASS WITH FINDINGS: 0 High, 5 Medium, 5 Low, all open. D-019 official is unchanged.
+- TASK-SYS-001 remains BLOCKED; Increment A has not started; implementation is not authorized.
+
+## 2026-12-19 - SYS-001 decision register entries D-038-D-048
+- Founder verified the reconciliation ("ya setuju"). Registered D-038–D-048 in [[DECISION-REGISTER]]: identity baseline, lockout Option A, company-code lifecycle, email normalization/enforcement, SYS-001 schema scope, auth dependencies, session retention, lockout DoS handling, IP throttling policy, timing-equivalence protocol, and MVP implementation authorization.
+- `DATABASE-DESIGN` aligned for `company_code` and `text` email with a planned functional unique index; `ADR-004` AUTH-P-11 interpretation documented (numbers unchanged).
+- D-019 remains **unmodified**; its amendment is a final draft pending separate approval. TASK-SYS-001 remains **BLOCKED** pending contract consistency and Prisma self-relation verification. Increment A has NOT started.
+
+## 2026-12-19 — SYS-001 remaining FF approvals
+- Founder explicitly approved FF-02 (mandatory company code, transition), FF-03 (immutable stored code; input-only aliases), FF-06 (30-day post-absolute retention; CLI + external scheduler), FF-07 (admin unlock + audit + monitoring), FF-10 (100/15-min coarse IP cap, configurable), FF-11 (IPv6 `/64`), and FF-12 (TOST; ±5 ms provisional after pilot).
+- Recorded in [[SYS001-FOUNDER-DECISION-RECONCILIATION]] and [[TASK-SYS-001]]. The D-019 amendment was updated with the approved identity inputs but remains unregistered; proposed decision-register entries (D-038…) are drafted and NOT inserted.
+- TASK-SYS-001 remains BLOCKED; Increment A has NOT started.
+
+## 2026-12-19 — SYS-001 founder decision reconciliation
+- Founder explicitly approved: FF-05 Option A (5 evaluations, attempts 6–10 counted and 429, 15-minute lock at the 10th); `company_code` as canonical login identity; application email normalization with functional unique index `(tenant_id, lower(email))` instead of `citext`; SYS-001 ownership of `tenants.status` and `auth_attempts` (Migrations B/C separate from KI-013); and auth dependencies (`@node-rs/argon2`, `@nestjs/jwt`, dev `supertest`, `@nestjs/testing`).
+- Still pending explicit confirmation: FF-02/03/06/07/10/11/12.
+- D-019 remains unchanged. Proposed decision-register entries are drafted but NOT inserted. TASK-SYS-001 remains BLOCKED; implementation has NOT started.
+- Added [[SYS001-FOUNDER-DECISION-RECONCILIATION]] and updated [[INDEX]] and [[TASK-SYS-001]] progress.
+
+## 2026-12-19 — SYS-001 consolidated founder review package
+- Added [[SYS001-FOUNDER-REVIEW-PACKAGE]] (consolidated decisions FF-01…FF-14, security assurance R1/R2/R3, dependency gates) and updated [[INDEX]].
+- No decision was registered or changed; D-019 remains unmodified; D-038 is not registered; SYS1-FD-11 is NOT APPROVED; TASK-SYS-001 remains BLOCKED; implementation is NOT AUTHORIZED.
+
+## 2026-12-19 — SYS-001 security gap closure
+- Added [[SYS001-SECURITY-GAP-CLOSURE]] (H-1 lockout identity/HMAC/atomic counters, H-2 timing protocol, H-3 IP throttling) and [[SYS001-FOUNDER-DECISION-MATRIX-V2]]; updated [[INDEX]].
+- No founder decision was changed or registered. Option B remains a direction only; D-019 is unchanged; D-038 is not registered; SYS1-FD-11 is NOT APPROVED; TASK-SYS-001 remains BLOCKED; implementation is NOT AUTHORIZED.
+
+## 2026-12-19 — SYS-001 Option B contract artifacts
+- Founder approved **Option B** (distinct per-tenant credentials) as the architectural direction **only**. D-019 is unchanged; no decision was registered; implementation is unauthorized; TASK-SYS-001 remains BLOCKED; SYS1-FD-11 remains NOT APPROVED.
+- Added durable Knowledge documents [[SYS001-OPTION-B-CONTRACT-CLOSURE]], [[SYS001-D019-AMENDMENT-PROPOSAL-V2]] (NOT YET FOUNDER-APPROVED), and [[SYS001-FOUNDER-DECISION-MATRIX]]; updated [[INDEX]].
+- Memory records only the confirmed direction and current status. Proposed contract details (canonicalization, normalization, lockout interpretation, retention numbers) are NOT recorded as approved decisions.
+
+## 2026-12-18 — TASK-DB-002 post-Gate 3 closeout
+- Reconciled actual state: `feat/sys-foundation` at `5b40a8d`, no upstream configured but `origin/feat/sys-foundation` identical; init migration unmodified; development DB has 8/8 validated tenant FKs, 7 composite FKs, 9 tables, unchanged row counts, up-to-date status, and clean drift.
+- Registered D-037 for the Gate 3 authorization exactly as granted; D-035 and D-036 unchanged.
+- Independent post-application QA and Reviewer verdicts: PASS WITH FINDINGS, zero Critical/High. Findings on evidence retention, test hardening, and memory freshness were recorded; memory freshness items were corrected and the rest remain open follow-ups.
+- Corrected memory decision ranges to D-037 and replaced the stale handoff "no test executed" statement with the actual Gate 3 results.
+
+## 2026-12-18 — TASK-DB-002 Gate 3 implementation
+- Added eight tenant relations and eight `Tenant` back-relations to `schema.prisma`; `prisma format`/`validate`/`generate` pass, and the semantic delta is exactly the eight tenant FKs.
+- Created two repository migrations: `20261218190000_tenant_integrity_add` (`NOT VALID`) and `20261218190100_tenant_integrity_validate` (`VALIDATE CONSTRAINT`).
+- Disposable verification: fresh replay, intermediate `8 | 0`, drift clean, `NOT VALID` write rejection, pre-existing-orphan validation failure, rollback convergence, eight-table valid/invalid references, NULL audit, RESTRICT, cross-tenant rejection, and an eight-table cascade regression (rolled back).
+- Added `apps/api/test/tenant-integrity.e2e-spec.ts` and `jest-e2e.config.js`; e2e 6/6, typecheck and build pass.
+- Independent pre-application QA and Reviewer both APPROVED with zero Critical/High. Applied both migrations to the development database: 8/8 tenant FKs validated, status up to date, no data change. AC-TEN-01…11 PASS. TASK-DB-002 is DONE.
+- Registered D-037: the Gate 3 implementation and gated development-database application authorization, exactly as granted; D-035 and D-036 unchanged.
+
+## 2026-12-18 — D-036 Gate 2 closeout
+- Registered D-036: founder authorization for TASK-DB-002 Gate 2 technical validation in isolated disposable environments only (development database excluded; no active schema/migration modification; no Gate 3 implementation).
+- Re-executed and captured failure-path recovery, unvalidated post-failure state, unchanged orphan row, migration history before/after recovery, rollback row-count comparison, and exact drift outputs. Non-retained evidence is labeled NOT PRESERVED.
+- AC-TEN-06 remains PARTIAL; active-schema and application-integration checks are Gate 3.
+- Final independent QA and Reviewer reassessments: PASS for Gate 2 closure, zero Critical/High. The redacted evidence transcript is stored at `orchestrator/tasks/TASK-DB-002-GATE2-EVIDENCE.txt`.
+
+## 2026-12-18 — D-035 and TASK-DB-002 Gate 2 validation
+- Registered D-035: narrow tenant-integrity baseline for TASK-DB-002 only (DATABASE-DESIGN §7/§4.4); the document remains `proposed` globally.
+- Gate 2 ran on disposable `neo_hris_test`/`neo_hris_shadow` only. Prisma 6.19.3 accepted eight tenant relations plus eight Tenant back-relations; generated SQL matched the eight documented constraints with RESTRICT/CASCADE; two-stage NOT VALID/VALIDATE, drift, validation-failure, and rollback convergence were verified. AC-TEN-01…11 PASS except AC-TEN-06 PARTIAL (temporary schema copy).
+- Independent QA and Reviewer both returned PARTIAL with zero Critical/High. Open items: canonical record of the Gate 2 authorization, durable evidence capture, and the AC-TEN-06 active-schema variant at Gate 3.
+- The active Prisma schema, repository migrations, application code, and development database `neo_hris` were unchanged. Gate 3 is not authorized.
+
+## 2026-12-18 — TASK-DB-002 documentation persisted (Gate 1)
+- Founder authorized a narrow baseline: DATABASE-DESIGN §7/§4.4 for TASK-DB-002 only. The document remains `proposed` globally; the decision register and ADR set are unchanged.
+- Created `orchestrator/tasks/TASK-DB-002.md` with the eight-FK matrix, referential actions, audit NULL and D-033 IP semantics, Prisma relation/back-relation requirements, two-stage `NOT VALID`/`VALIDATE` migration, rollback/drift consistency, dependency analysis, non-goals, risks, and reconstructed AC-TEN-01…11.
+- Added TASK-DB-002 to the Slice 1 work breakdown with a sequencing note that it does not block TASK-SYS-001.
+- Corrected the stale HEAD in CURRENT-STATE (`8584693` → `5b40a8d`).
+- No Prisma schema, migration, database, or application code was changed; no commit was created and nothing was pushed.
+
+## 2026-12-18 — Database foundation ready
+- Docker daemon became available; PostgreSQL 16.16 started via Docker Compose.
+- Initial Prisma migration `20261218081733_init` generated, reviewed (no destructive SQL), and applied; Prisma Client generated.
+- Independently verified by QA: 9 application tables, 7 composite tenant FKs, required unique indexes, and up-to-date migration status.
+- TASK-DB-001 marked DONE. TASK-SYS-001 remains BLOCKED pending explicit founder authorization.
+- Residual schema gaps recorded: unique refresh-token hash, `absolute_expires_at`, `rotated_at`.
+
+## 2026-12-18 — Slice 1 scaffold
+- Created `apps/api`, `apps/web`, `apps/mobile`, `packages/shared`, Prisma schema, Docker Compose, CI, and development documentation.
+- Node typecheck, lint, and build pass; Prisma schema validates.
+- Independent QA: 6 PASS, 1 PARTIAL (Prisma validate passes, connection blocked), 3 BLOCKED (Flutter analyze, PostgreSQL start, initial migration).
+- Next executable task is TASK-SYS-001; DB-backed evidence requires Docker/PostgreSQL, mobile evidence requires the Flutter SDK.
 
 ## 2026-12-18 — D-029–D-033 and Slice 1 authorization
 - Registered D-029–D-033: `user:provision` (HR Admin, Employee only), Slice 1 lifecycle scope, Manager detail-only, ADR-004 baseline approval, and IP privacy (`ip_hash` only).

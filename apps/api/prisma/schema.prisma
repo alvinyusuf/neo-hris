@@ -1,0 +1,507 @@
+// Neoprism HRIS - Slice 1 baseline schema.
+// Tenant isolation is enforced by the application (tenant_id on every
+// tenant-owned model + the Prisma tenant extension). Composite keys include
+// tenant_id so cross-tenant references can be rejected at the database.
+//
+// No attendance/leave models are defined in Slice 1.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EmployeeStatus {
+  ACTIVE
+  PROBATION
+  CONTRACT
+  RESIGNED
+  INACTIVE
+
+  @@map("employee_status")
+}
+
+enum LeaveRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+
+  @@map("leave_request_status")
+}
+
+enum BalanceComponent {
+  ENTITLEMENT
+  USED
+  PENDING
+
+  @@map("balance_component")
+}
+
+enum AttendanceEventType {
+  IN
+  OUT
+
+  @@map("attendance_event_type")
+}
+
+enum AttendanceSource {
+  GPS
+
+  @@map("attendance_source")
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+
+  @@map("tenant_status")
+}
+
+enum AuditActorType {
+  USER
+  SYSTEM
+
+  @@map("audit_actor_type")
+}
+
+/// Company/tenant. All company-owned data carries tenant_id.
+model Tenant {
+  id                           String       @id @default(uuid()) @db.Uuid
+  name                         String
+  companyCode                  String       @unique @map("company_code")
+  status                       TenantStatus @default(ACTIVE)
+  defaultTimezone              String       @default("Asia/Jakarta") @map("default_timezone")
+  defaultWorkStartTime         DateTime     @default(dbgenerated("'08:00:00'::time without time zone")) @map("default_work_start_time") @db.Time(6)
+  defaultWorkEndTime           DateTime     @default(dbgenerated("'17:00:00'::time without time zone")) @map("default_work_end_time") @db.Time(6)
+  defaultWorkingDays           Int[]        @default(dbgenerated("ARRAY[(1)::smallint, (2)::smallint, (3)::smallint, (4)::smallint, (5)::smallint]")) @map("default_working_days") @db.SmallInt
+  defaultLateGraceMinutes      Int          @default(15) @map("default_late_grace_minutes")
+  defaultGpsAccuracyThresholdM Decimal      @default(50) @map("default_gps_accuracy_threshold_m") @db.Decimal(6, 2)
+  defaultGpsRadiusM            Int          @default(100) @map("default_gps_radius_m")
+  annualLeaveEntitlementDays   Decimal      @default(12) @map("annual_leave_entitlement_days") @db.Decimal(5, 1)
+  createdAt                    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt                    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  users             User[]
+  sessions          Session[]
+  auditLogs         AuditLog[]
+  departments       Department[]
+  positions         Position[]
+  workLocations     WorkLocation[]
+  employees         Employee[]
+  emergencyContacts EmergencyContact[]
+  authAttempts      AuthAttempt[]
+  authAttemptEvents AuthAttemptEvent[]
+  attendanceEvents  AttendanceEvent[]
+  attendanceDays    AttendanceDay[]
+  leaveTypes        LeaveType[]
+  leaveBalances     LeaveBalance[]
+  leaveRequests     LeaveRequest[]
+  leaveTransactions LeaveBalanceTransaction[]
+  holidays          Holiday[]
+
+  @@map("tenants")
+}
+
+/// Login identity. users.employee_id is the authoritative employee link.
+/// status/role are strings in Slice 1; role normalization is owned by auth design.
+model User {
+  id                 String    @id @default(uuid()) @db.Uuid
+  tenantId           String    @map("tenant_id") @db.Uuid
+  employeeId         String?   @map("employee_id") @db.Uuid
+  email              String
+  passwordHash       String    @map("password_hash")
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
+  role               String    @default("EMPLOYEE")
+  status             String    @default("ACTIVE")
+  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  employee Employee? @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction)
+  sessions Session[]
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, email])
+  @@unique([tenantId, id])
+  @@unique([tenantId, employeeId])
+  @@map("users")
+}
+
+/// Rotating refresh-token sessions. Only a hash is stored; the raw IP is never stored.
+model Session {
+  id                  String    @id @default(uuid()) @db.Uuid
+  tenantId            String    @map("tenant_id") @db.Uuid
+  userId              String    @map("user_id") @db.Uuid
+  refreshTokenHash    String    @unique @map("refresh_token_hash")
+  familyId            String    @map("family_id") @db.Uuid
+  replacedBySessionId String?   @map("replaced_by_session_id") @db.Uuid
+  expiresAt           DateTime  @map("expires_at") @db.Timestamptz(6)
+  absoluteExpiresAt   DateTime  @map("absolute_expires_at") @db.Timestamptz(6)
+  rotatedAt           DateTime? @map("rotated_at") @db.Timestamptz(6)
+  revokedAt           DateTime? @map("revoked_at") @db.Timestamptz(6)
+  ipHash              String?   @map("ip_hash")
+  userAgent           String?   @map("user_agent")
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user   User   @relation(fields: [tenantId, userId], references: [tenantId, id], onDelete: Cascade, onUpdate: NoAction)
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, id])
+  @@index([tenantId, userId])
+  @@index([familyId])
+  @@map("sessions")
+}
+
+/// Append-only audit log. actor_user_id is a value without an FK so history survives.
+model AuditLog {
+  id          String         @id @default(uuid()) @db.Uuid
+  tenantId    String?        @map("tenant_id") @db.Uuid
+  actorUserId String?        @map("actor_user_id") @db.Uuid
+  actorType   AuditActorType @default(USER) @map("actor_type")
+  action      String
+  entityType  String         @map("entity_type")
+  entityId    String?        @map("entity_id") @db.Uuid
+  before      Json?
+  after       Json?
+  metadata    Json?
+  requestId   String?        @map("request_id") @db.Uuid
+  ipHash      String?        @map("ip_hash")
+  userAgent   String?        @map("user_agent")
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  tenant      Tenant?        @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([tenantId, createdAt])
+  @@index([actorUserId])
+  @@map("audit_logs")
+}
+
+model Department {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  name      String
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  employees Employee[]
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, name])
+  @@unique([tenantId, id])
+  @@map("departments")
+}
+
+model Position {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @map("tenant_id") @db.Uuid
+  name      String
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  employees Employee[]
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, name])
+  @@unique([tenantId, id])
+  @@map("positions")
+}
+
+model WorkLocation {
+  id                    String    @id @default(uuid()) @db.Uuid
+  tenantId              String    @map("tenant_id") @db.Uuid
+  name                  String
+  latitude              Decimal   @db.Decimal(9, 6)
+  longitude             Decimal   @db.Decimal(9, 6)
+  gpsRadiusM            Int       @map("gps_radius_m")
+  gpsAccuracyThresholdM Decimal?  @map("gps_accuracy_threshold_m") @db.Decimal(6, 2)
+  lateGraceMinutes      Int?      @map("late_grace_minutes")
+  workStartTime         DateTime? @map("work_start_time") @db.Time(6)
+  workEndTime           DateTime? @map("work_end_time") @db.Time(6)
+  workingDays           Int[]     @default([]) @map("working_days") @db.SmallInt
+  timezone              String
+  isActive              Boolean   @default(true) @map("is_active")
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  employees        Employee[]
+  attendanceEvents AttendanceEvent[]
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, name])
+  @@unique([tenantId, id])
+  @@map("work_locations")
+}
+
+/// Employee master data. No hard delete: RESIGNED/INACTIVE + deactivated_at.
+model Employee {
+  id             String         @id @default(uuid()) @db.Uuid
+  tenantId       String         @map("tenant_id") @db.Uuid
+  employeeNo     String         @map("employee_no")
+  fullName       String         @map("full_name")
+  email          String?
+  phone          String?
+  birthDate      DateTime?      @map("birth_date") @db.Date
+  address        String?
+  departmentId   String?        @map("department_id") @db.Uuid
+  positionId     String?        @map("position_id") @db.Uuid
+  workLocationId String?        @map("work_location_id") @db.Uuid
+  managerId      String?        @map("manager_id") @db.Uuid
+  joinDate       DateTime       @map("join_date") @db.Date
+  status         EmployeeStatus @default(ACTIVE)
+  deactivatedAt  DateTime?      @map("deactivated_at") @db.Timestamptz(6)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  department        Department?        @relation(fields: [tenantId, departmentId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction, map: "employees_department_id_fkey")
+  position          Position?          @relation(fields: [tenantId, positionId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction, map: "employees_position_id_fkey")
+  workLocation      WorkLocation?      @relation(fields: [tenantId, workLocationId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction, map: "employees_work_location_id_fkey")
+  manager           Employee?          @relation("EmployeeManager", fields: [tenantId, managerId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction, map: "employees_manager_id_fkey")
+  directReports     Employee[]         @relation("EmployeeManager")
+  user              User?
+  emergencyContacts EmergencyContact[]
+  attendanceEvents  AttendanceEvent[]
+  attendanceDays    AttendanceDay[]
+  leaveBalances     LeaveBalance[]
+  leaveRequests     LeaveRequest[]
+  approvedLeave     LeaveRequest[]     @relation("LeaveApprover")
+  tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, employeeNo])
+  @@unique([tenantId, email])
+  @@unique([tenantId, id])
+  @@index([tenantId, managerId])
+  @@index([tenantId, status])
+  @@index([tenantId, departmentId])
+  @@index([tenantId, workLocationId])
+  @@map("employees")
+}
+
+model EmergencyContact {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  employeeId   String   @map("employee_id") @db.Uuid
+  name         String
+  relationship String?
+  phone        String
+  isPrimary    Boolean  @default(false) @map("is_primary")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Cascade, onUpdate: NoAction)
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([tenantId, employeeId])
+  @@map("emergency_contacts")
+}
+
+/// Append-only GPS clock events (D-006). Precise coordinates are personal data.
+model AttendanceEvent {
+  id             String              @id @default(uuid()) @db.Uuid
+  tenantId       String              @map("tenant_id") @db.Uuid
+  employeeId     String              @map("employee_id") @db.Uuid
+  type           AttendanceEventType
+  occurredAt     DateTime            @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  source         AttendanceSource    @default(GPS)
+  latitude       Decimal?            @db.Decimal(9, 6)
+  longitude      Decimal?            @db.Decimal(9, 6)
+  accuracyM      Decimal?            @map("accuracy_m") @db.Decimal(6, 2)
+  workLocationId String?             @map("work_location_id") @db.Uuid
+  idempotencyKey String              @map("idempotency_key")
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  employee     Employee      @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction)
+  workLocation WorkLocation? @relation(fields: [tenantId, workLocationId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction)
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, employeeId, idempotencyKey])
+  @@index([tenantId, employeeId, occurredAt(sort: Desc)])
+  @@index([tenantId, occurredAt(sort: Desc)])
+  @@map("attendance_events")
+}
+
+/// Derived daily projection: first clock-in and last clock-out (D-006).
+model AttendanceDay {
+  id             String    @id @default(uuid()) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  employeeId     String    @map("employee_id") @db.Uuid
+  workDate       DateTime  @map("work_date") @db.Date
+  firstClockInAt DateTime? @map("first_clock_in_at") @db.Timestamptz(6)
+  lastClockOutAt DateTime? @map("last_clock_out_at") @db.Timestamptz(6)
+  isLate         Boolean   @default(false) @map("is_late")
+  lateMinutes    Int       @default(0) @map("late_minutes")
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  employee Employee @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction)
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, employeeId, workDate])
+  @@index([tenantId, workDate])
+  @@map("attendance_days")
+}
+
+/// Durable account-wide authentication attempt counters (D-051, D-053).
+/// tenant_id is NULL only before tenant resolution succeeds.
+model AuthAttempt {
+  id                     String    @id @default(uuid()) @db.Uuid
+  tenantId               String?   @map("tenant_id") @db.Uuid
+  identityHash           String    @unique @map("identity_hash")
+  identityKeyVersion     Int       @map("identity_key_version")
+  failureCount           Int       @default(0) @map("failure_count")
+  lockedUntil            DateTime? @map("locked_until") @db.Timestamptz(6)
+  windowStartedAt        DateTime  @default(now()) @map("window_started_at") @db.Timestamptz(6)
+  activeAttemptId        String?   @map("active_attempt_id") @db.Uuid
+  activeAttemptExpiresAt DateTime? @map("active_attempt_expires_at") @db.Timestamptz(6)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([tenantId])
+  @@index([lockedUntil])
+  @@index([updatedAt])
+  @@map("auth_attempts")
+}
+
+/// Append-only reservation/outcome ledger; attempt_id is server-issued.
+model AuthAttemptEvent {
+  attemptId    String    @id @map("attempt_id") @db.Uuid
+  tenantId     String?   @map("tenant_id") @db.Uuid
+  identityHash String    @map("identity_hash")
+  outcome      String
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  finalizedAt  DateTime? @map("finalized_at") @db.Timestamptz(6)
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([tenantId])
+  @@index([identityHash])
+  @@index([createdAt])
+  @@map("auth_attempt_events")
+}
+
+/// Durable IP counters (D-046, D-054). Stores only a keyed HMAC of the /64 bucket.
+model IpRateLimit {
+  keyHash         String   @map("key_hash")
+  kind            String
+  count           Int      @default(0)
+  windowStartedAt DateTime @map("window_started_at") @db.Timestamptz(6)
+  expiresAt       DateTime @map("expires_at") @db.Timestamptz(6)
+
+  @@id([keyHash, kind])
+  @@index([expiresAt])
+  @@map("ip_rate_limits")
+}
+
+/// Tenant holiday calendar. `type` (national vs company) stays open (OQ-LEV-08).
+model Holiday {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  holidayDate DateTime @map("holiday_date") @db.Date
+  name        String
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, holidayDate])
+  @@unique([tenantId, id])
+  @@map("holidays")
+}
+
+/// Leave category (D-007). Tenant-owned.
+model LeaveType {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  name           String
+  code           String
+  deductsBalance Boolean  @default(true) @map("deducts_balance")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tenant   Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  balances LeaveBalance[]
+  requests LeaveRequest[]
+
+  @@unique([tenantId, code])
+  @@unique([tenantId, id])
+  @@map("leave_types")
+}
+
+/// Per employee/type/year balance. available = entitlement - used - pending.
+model LeaveBalance {
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  employeeId      String   @map("employee_id") @db.Uuid
+  leaveTypeId     String   @map("leave_type_id") @db.Uuid
+  leaveYear       Int      @map("leave_year")
+  entitlementDays Decimal  @default(0) @map("entitlement_days") @db.Decimal(5, 1)
+  usedDays        Decimal  @default(0) @map("used_days") @db.Decimal(5, 1)
+  pendingDays     Decimal  @default(0) @map("pending_days") @db.Decimal(5, 1)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  employee     Employee                  @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction)
+  leaveType    LeaveType                 @relation(fields: [tenantId, leaveTypeId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction)
+  tenant       Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  transactions LeaveBalanceTransaction[]
+
+  @@unique([tenantId, employeeId, leaveTypeId, leaveYear])
+  @@unique([tenantId, id])
+  @@index([tenantId, employeeId])
+  @@map("leave_balances")
+}
+
+/// Append-only balance ledger. Unique idempotency key per tenant.
+model LeaveBalanceTransaction {
+  id             String           @id @default(uuid()) @db.Uuid
+  tenantId       String           @map("tenant_id") @db.Uuid
+  leaveBalanceId String           @map("leave_balance_id") @db.Uuid
+  component      BalanceComponent
+  deltaDays      Decimal          @map("delta_days") @db.Decimal(5, 1)
+  availableAfter Decimal          @map("available_after") @db.Decimal(5, 1)
+  referenceType  String?          @map("reference_type")
+  referenceId    String?          @map("reference_id") @db.Uuid
+  idempotencyKey String           @map("idempotency_key")
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  leaveBalance LeaveBalance @relation(fields: [tenantId, leaveBalanceId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction)
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, leaveBalanceId, createdAt])
+  @@map("leave_balance_transactions")
+}
+
+/// Leave request lifecycle (PENDING -> APPROVED/REJECTED/CANCELLED).
+model LeaveRequest {
+  id                 String             @id @default(uuid()) @db.Uuid
+  tenantId           String             @map("tenant_id") @db.Uuid
+  employeeId         String             @map("employee_id") @db.Uuid
+  leaveTypeId        String             @map("leave_type_id") @db.Uuid
+  startDate          DateTime           @map("start_date") @db.Date
+  endDate            DateTime           @map("end_date") @db.Date
+  workingDays        Decimal            @map("working_days") @db.Decimal(5, 1)
+  status             LeaveRequestStatus @default(PENDING)
+  reason             String?
+  approverEmployeeId String?            @map("approver_employee_id") @db.Uuid
+  decidedByUserId    String?            @map("decided_by_user_id") @db.Uuid
+  decidedAt          DateTime?          @map("decided_at") @db.Timestamptz(6)
+  decisionNote       String?            @map("decision_note")
+  cancelledAt        DateTime?          @map("cancelled_at") @db.Timestamptz(6)
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  employee  Employee  @relation(fields: [tenantId, employeeId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction)
+  leaveType LeaveType @relation(fields: [tenantId, leaveTypeId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction)
+  approver  Employee? @relation("LeaveApprover", fields: [tenantId, approverEmployeeId], references: [tenantId, id], onDelete: Restrict, onUpdate: NoAction)
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([tenantId, employeeId, startDate])
+  @@index([tenantId, status])
+  @@map("leave_requests")
+}

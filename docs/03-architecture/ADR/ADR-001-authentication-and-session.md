@@ -66,6 +66,7 @@ Adopt **Option C**:
 - Web refresh token is not readable by JavaScript; access token is short-lived.
 - Same API works for web and mobile with different storage adapters.
 - No new infrastructure.
+- Password change is scoped (D-034): a self-service change revokes all other active session families while the current authenticated family stays usable; other devices fail with `AUTH_SESSION_REVOKED`. Admin reset remains all-sessions. Revocations and `auth.password.changed` are audited with counts and reasons only.
 
 ### Negative / trade-offs
 - One session lookup per request (acceptable for the modular monolith).

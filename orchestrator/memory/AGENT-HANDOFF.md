@@ -3,47 +3,57 @@ id: AGENT-HANDOFF
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-18
+updated: 2026-12-23
 tags: [handoff, memory]
 ---
 
 # Latest Agent Handoff
 
+## Current acceptance handoff (2026-12-23)
+
+[[TASK-UAT-001]] is complete with 13/13 steps passed. Read-only SQL confirmed the correlated GPS daily projection, leave ledger, and approval audit in neo_hris_e2e. The working-tree changes are pending founder commit. The remaining sections describe the historical 2026-12-19 session.
+
 ## Session summary
-- **Date:** 2026-12-18
-- **Task:** D-029–D-033 registration, final SYS/EMP contract verification, and Slice 1 scaffold authorization.
-- **Status:** Decisions registered; H-1 (provisioning authority) and H-2 (account creation) resolved; independent re-check found no High. QA has 294 designed scenarios. Documentation checkpoint approved; Slice 1 scaffolding authorized.
+- **Date:** 2026-12-19
+- **Task:** TASK-SYS-001 Authentication — Phase 0 identity contract (Option B direction). TASK-SYS-001 remains BLOCKED.
+- **Status:** Option B (distinct per-tenant credentials) is the founder-approved architectural **direction**. The founder explicitly approved FF-05 Option A, `company_code` as canonical login identity, application email normalization with functional unique index `(tenant_id, lower(email))`, SYS-001 ownership of `tenants.status`/`auth_attempts`, and the auth dependencies. FF-02/03/06/07/10/11/12 were also explicitly approved on 2026-12-19 (mandatory code with transition, immutable stored code with input-only aliases, 30-day retention + CLI/scheduler, admin unlock for lockout DoS, 100/15-min coarse IP cap, IPv6 `/64`, TOST with provisional ±5 ms). D-019 is unchanged; its amendment and register entries still require verification. Strict account-wide lockout remains mandatory; C5 and SYS1-FD-19/20/21 are not approved. No implementation has started. TASK-DB-002 remains DONE.
 
 ## Repository state
-- `main` with 4 commits (`0f52ebd`, `4be4335`, `91e0bf1`, `c8d6f56`, then `878ddf6`); working tree was clean at task start.
-- Documentation changes from this task are pending the checkpoint commit.
-- No application source, package manifest, Prisma schema, test runner, or deployment exists yet.
+- Branch `feat/sys-foundation`, HEAD `4b172a0` (identical to `origin/feat/sys-foundation`; `origin/main` `4a42c36`). Working tree clean except the unrelated `.obsidian/workspace.json`.
+- No feature implementation exists; Slice 1 scaffold present.
+- Local `.env` created (gitignored, never committed; values not displayed).
 
 ## Changes
-- `DECISION-REGISTER`: D-029–D-033 registered; D-002/D-003 reconfirmed.
-- Business: `SRS-EMPLOYEE` extended for `user:provision`, lifecycle deferral, and Manager detail-only; `PERMISSION-MATRIX` updated.
-- Architecture: provisioning endpoint `POST /employees/{id}/account`, SYS baseline approval, `sessions.ip_hash` and audit `ip_hash`; OpenAPI 34 paths / 48 operations / 56 schemas.
-- Backend/frontend/mobile/test documents aligned.
-- QA: 294 unique scenarios; `SRS-EMPLOYEE` 19 FR / 26 AC with zero orphans.
+- Gate 1: created the durable TASK-DB-002 specification and added it to the Slice 1 work breakdown; corrected the stale HEAD. Gate 2: registered D-035/D-036; validated the Prisma relations, two-stage migration, referential behavior, validation-failure path, and rollback convergence on disposable databases. Gate 3: registered D-037; added the eight tenant relations and eight back-relations to `schema.prisma`, created the two migrations and the integration suite, and applied the migrations to the development database (8/8 validated).
+- PostgreSQL 16.16 started via Docker Compose (only the `postgres` service; unrelated `redis-local` untouched).
+- Migration `20261218081733_init` generated, reviewed (no destructive SQL), and applied.
+- Prisma Client generated.
+- TASK-DB-001 marked DONE; ACTIVE-WORK, CURRENT-STATE, KNOWN-ISSUES updated.
 
-## Evidence and limitations
-- Independent H-1 re-check: RESOLVED; no Critical/High remains.
-- **No test has been executed.** All 294 scenarios are `not-run`.
-- Docker daemon is not running; Flutter/Dart SDK is not installed; Argon2id benchmark and production security/legal review remain.
-- `sessions.ip_hash` uses a keyed HMAC-SHA-256; the secret is deployment-managed and never committed.
+## Verification
+- QA independently verified: `pg_isready` accepting connections; database `neo_hris` exists.
+- 9 application tables + `_prisma_migrations`; migration status "Database schema is up to date".
+- 7 foreign keys, all composite with `tenant_id`; 33 indexes; `tenant_id` NOT NULL on all tenant tables except nullable `audit_logs` (platform actions).
+- Unique indexes include employees `(tenant_id, employee_no)`, `(tenant_id, email)`, users `(tenant_id, email)`, `(tenant_id, employee_id)`.
+- No destructive SQL (`DROP/TRUNCATE/DELETE`) in the migration.
+- TASK-DB-002 Prisma Client integration suite: 6/6 passed; API typecheck and build exit 0. No authentication tests exist; auth is not implemented.
 
 ## Blockers / open
-- Docker daemon unavailable → PostgreSQL start, Prisma migration, and DB integration tests blocked.
-- Flutter SDK absent → `flutter analyze`/mobile scaffold acceptance blocked.
-- Production audit/location retention and security review pending.
-- OQ-EMP-04 (later lifecycle), OQ-EMP-12 (Manager list later), update concurrency, personal-field visibility.
+- TASK-DB-002: DONE (D-037). Residual follow-ups (not blockers): automated migration-stage regression tests and test-DB provisioning automation.
+- TASK-SYS-001: BLOCKED. Option B direction and the FF option choices are approved (2026-12-19), but the D-019 amendment text, register entries, final contract consistency, and implementation authorization remain pending. See [[SYS001-FOUNDER-DECISION-RECONCILIATION]].
+- Founder authorization for TASK-SYS-001 implementation.
+- Schema gaps for TASK-SYS-001: `sessions.refresh_token_hash` unique index; `absolute_expires_at` and `rotated_at` columns.
+- Flutter SDK absent (KI-012).
+- Production audit/location retention requires legal verification.
 
 ## Exact next actions
-1. Create the documentation checkpoint (commit, tag `v0.1-docs-approved`, branch `feat/sys-foundation`).
-2. Scaffold `apps/api`, `apps/web`, `apps/mobile`, `packages/shared`, Docker Compose, Prisma, CI, and environment templates.
-3. Install dependencies and build the Node apps; report the Docker/Flutter items as blocked.
-4. Create executable task records for SYS/EMP/WEB/QA work.
-5. QA verifies the scaffold independently before any feature implementation.
+1. Founder decides whether to authorize the next slice work.
+2. Founder authorizes authentication implementation (separate track).
+3. Add the session schema gaps inside TASK-SYS-001 (unique refresh hash, absolute anchor, rotated_at).
+4. Implement AC-SYS-AUTH-01…18 and run integration/negative tests against PostgreSQL.
+5. Independent QA and reviewer evidence before DONE.
+
+Follow-ups (not blockers): automated migration-stage regression tests, test-DB provisioning automation, a test-inclusive typecheck, and excluding `.obsidian/workspace.json` from future commits.
 
 ## Proposed memory updates from specialists
 - All proposals were verified and consolidated. No recommendation is recorded as an approved decision.

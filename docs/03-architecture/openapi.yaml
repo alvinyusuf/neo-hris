@@ -55,10 +55,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/LoginResponse'
+        '400':
+          description: COMPANY_CODE_REQUIRED (missing company_code) or BAD_REQUEST (malformed company_code).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          description: AUTH_ACCOUNT_DISABLED (credentials valid but user or tenant disabled).
+          description: AUTH_ACCOUNT_DISABLED (credentials valid but user or tenant disabled) or AUTH_PASSWORD_CHANGE_REQUIRED (authenticated, forced change pending).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: AUTH_ATTEMPT_IN_PROGRESS (a duplicate active authentication attempt exists).
           content:
             application/problem+json:
               schema:
@@ -108,7 +120,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/TokenResponse'
         '401':
-          $ref: '#/components/responses/Unauthorized'
+          description: AUTH_UNAUTHENTICATED, AUTH_TOKEN_REUSED, or AUTH_SESSION_REVOKED (including absolute session expiry).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '403':
           description: CSRF validation failed (AUTH_FORBIDDEN; missing or invalid X-CSRF-Token / Origin).
           content:
@@ -169,11 +185,19 @@ paths:
         '204':
           description: Password changed
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: AUTH_PASSWORD_POLICY (password-policy violation, e.g. too short or same as the old password).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '422':
-          $ref: '#/components/responses/ValidationError'
+          description: VALIDATION_FAILED (non-policy request validation only, e.g. missing field or confirmation mismatch).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
 
   /users/{userId}/password-reset:
     post:
@@ -197,7 +221,11 @@ paths:
         '204':
           description: Temporary password accepted; no content returned
         '400':
-          $ref: '#/components/responses/BadRequest'
+          description: AUTH_PASSWORD_POLICY (temporary password violates the approved policy).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -413,7 +441,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '422':
-          description: VALIDATION_FAILED or AUTH_PASSWORD_POLICY.
+          description: VALIDATION_FAILED (non-policy request validation only).
           content:
             application/problem+json:
               schema:
@@ -1601,7 +1629,7 @@ components:
     LoginRequest:
       type: object
       additionalProperties: false
-      required: [email, password]
+      required: [company_code, email, password]
       properties:
         email:
           type: string
@@ -1615,10 +1643,11 @@ components:
         company_code:
           type: string
           description: >-
-            Optional tenant code. Required only to disambiguate when the email
-            exists in more than one tenant; hosted clients send it. Resolution is
-            server-side and an ambiguous or unknown match returns the generic
-            AUTH_INVALID_CREDENTIALS.
+            Canonical tenant code (ASCII [a-z0-9-], 3–63 characters,
+            case-insensitive). Required for Web, Mobile, and API login. The tenant
+            is resolved from this code; client-supplied tenant IDs are never
+            trusted and the email is never searched across tenants. An unknown
+            code returns the generic AUTH_INVALID_CREDENTIALS.
 
     LoginResponse:
       type: object

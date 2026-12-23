@@ -1,0 +1,64 @@
+# Neo HRIS Mobile (ESS)
+
+Flutter/Dart employee self-service app for Neo HRIS. Employee-only; the web app
+(Next.js) serves HR Admin, Manager, and Company Admin flows.
+
+## Status
+
+Project skeleton only. Screens are shells; no API calls, business rules, or
+attendance/leave logic are implemented yet.
+
+> **Note:** The Flutter/Dart SDK is not installed in the environment where this
+> skeleton was created. `flutter pub get`, `flutter analyze`, and `flutter test`
+> have **not** been run. Treat dependency versions and the SDK constraint in
+> `pubspec.yaml` as unverified assumptions until validated locally.
+
+## Structure
+
+```
+lib/
+  main.dart
+  routing/app_router.dart
+  core/
+    config/app_config.dart          # API base URL from --dart-define
+    network/api_client.dart         # Dio + auth interceptor skeleton
+    storage/secure_token_store.dart # Keychain / Keystore refresh-token storage
+  features/
+    auth/presentation/login_page.dart
+    home/presentation/home_page.dart
+```
+
+## Requirements
+
+- Flutter stable (Dart 3.x).
+- An HTTPS endpoint for the API.
+
+## Setup
+
+```bash
+cd apps/mobile
+flutter pub get
+```
+
+## Run
+
+Pass the API base URL with `--dart-define` (no tenant id is configured on the
+client):
+
+```bash
+flutter run --dart-define=API_BASE_URL=https://<your-api-host>
+```
+
+## Device GPS testing
+
+- GPS clock-in testing requires a **physical device** and an **HTTPS** API
+  endpoint. Simulators/emulators and cleartext endpoints are not sufficient.
+- Location permission must be granted on the device.
+- Precise location is never logged or persisted locally beyond the in-flight
+  request.
+
+## Tokens
+
+- Access token: in memory only.
+- Refresh token: platform secure storage (iOS Keychain / Android Keystore).
+- Shared preferences must never be used for tokens or credentials.

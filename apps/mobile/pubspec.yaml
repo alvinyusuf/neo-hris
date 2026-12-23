@@ -1,0 +1,28 @@
+name: neo_hris_mobile
+description: Neo HRIS employee self-service (ESS) mobile app.
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  # Assumption: broad constraint compatible with current Flutter stable (Dart 3.x).
+  sdk: ">=3.5.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  dio: ^5.7.0
+  flutter_secure_storage: ^9.2.2
+  go_router: ^14.3.0
+  flutter_riverpod: ^2.6.1
+  geolocator: ^13.0.1
+  intl: ^0.19.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true

@@ -3,7 +3,7 @@ id: KNOWN-ISSUES
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-17
+updated: 2026-12-18
 tags: [issues, risks, memory]
 ---
 
@@ -21,6 +21,9 @@ A concise index of unresolved issues. Detailed issue/task records remain the sou
 | KI-005 | Review reconciliation | H-1 and H-2 resolved; independent re-check found no High; residual Low metadata items | Low | In review | orchestrator | Optional metadata cleanup | [[AGENT-HANDOFF]] |
 | KI-009 | Authorization decision | RESOLVED by D-029: HR Admin uses `user:provision` (Employee only); Company Admin keeps `user:manage` on separate surfaces | High | Resolved | founder/BA/SA | None | [[SRS-EMPLOYEE]] |
 | KI-010 | Business rule | D-030 defers status transitions/rehire; D-031 limits Manager to detail-only in Slice 1; later list scope remains open (OQ-EMP-12) | Medium | Deferred | BA/founder | Revisit after Slice 1 | [[SRS-EMPLOYEE]] |
+| KI-011 | Environment blocker | RESOLVED 2026-12-18: Docker daemon available; PostgreSQL 16.16 started; migration applied | High | Resolved | orchestrator/be | None | [[DEVELOPMENT]] |
+| KI-012 | Environment blocker | Flutter/Dart SDK is not installed; mobile analyze/test cannot execute | High | Open | mobile-engineer | Install Flutter SDK | [[DEVELOPMENT]] |
+| KI-013 | Schema gap | `sessions.refresh_token_hash` has no unique index; `absolute_expires_at`/`rotated_at` absent pending TASK-SYS-001 implementation | Medium | Open | be/sa | Add in TASK-SYS-001 migration | [[DATABASE-DESIGN]] |
 | KI-008 | Privacy consistency | RESOLVED by D-033: `sessions.ip_hash` and audit `ip_hash` use the same keyed HMAC-SHA-256; no raw IP persisted | Low | Resolved | SA | None | [[DATABASE-DESIGN]] |
 | KI-006 | Security contract conflict | Temporary-password delivery reconciled and independently verified (admin-supplied, 204, never returned/logged) | High | Resolved | SA/BE | None | [[AUTHENTICATION-ARCHITECTURE]] |
 | KI-007 | Business rule conflict | Pending release on rejection/cancellation reconciled and independently verified in SRS, backend, and database docs | High | Resolved | BA/BE/SA | None | [[SRS-LEAVE]] |
