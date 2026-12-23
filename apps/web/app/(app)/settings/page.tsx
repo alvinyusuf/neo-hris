@@ -21,9 +21,12 @@ type Holiday = { id: string; holiday_date: string; name: string };
 type WorkLocation = {
   id: string;
   name: string;
+  latitude: number;
+  longitude: number;
   timezone: string;
   is_active: boolean;
   gps_radius_m: number;
+  gps_accuracy_threshold_m: number | null;
 };
 
 export default function SettingsPage() {
@@ -31,6 +34,8 @@ export default function SettingsPage() {
   const canManageSettings =
     principal?.permissions.includes("company_settings:manage") ?? false;
   const canManageHolidays = principal?.permissions.includes("holiday:manage") ?? false;
+  const canEditLocation = principal?.permissions.includes("work_location:manage") ?? false;
+  const canEditPolicy = principal?.permissions.includes("attendance_config:manage") ?? false;
   const canReadLocations =
     principal?.permissions.some((permission) =>
       ["work_location:manage", "attendance_config:manage", "employee:manage"].includes(permission),
@@ -39,6 +44,9 @@ export default function SettingsPage() {
   const [settings, setSettings] = useState<CompanySettings | null>(null);
   const [holidays, setHolidays] = useState<Holiday[]>([]);
   const [locations, setLocations] = useState<WorkLocation[]>([]);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [savingLocation, setSavingLocation] = useState(false);
+  const editing = locations.find((location) => location.id === editingId);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -58,6 +66,35 @@ export default function SettingsPage() {
       }
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Gagal memuat pengaturan.");
+    }
+  }
+
+  async function saveLocation(event: FormEvent<HTMLFormElement>, policy: boolean) {
+    event.preventDefault();
+    if (!editing || savingLocation) return;
+    const form = new FormData(event.currentTarget);
+    const id = editing.id;
+    const accuracy = form.get("gps_accuracy_threshold_m");
+    const body = policy
+      ? {
+          gps_radius_m: Number(form.get("gps_radius_m")),
+          gps_accuracy_threshold_m: accuracy === "" ? null : Number(accuracy),
+        }
+      : { latitude: Number(form.get("latitude")), longitude: Number(form.get("longitude")) };
+    setSavingLocation(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const updated = await apiFetch<WorkLocation>(
+        `/work-locations/${id}${policy ? "/attendance-policy" : ""}`,
+        { method: "PATCH", body: JSON.stringify(body) },
+      );
+      setLocations((rows) => rows.map((row) => row.id === id ? updated : row));
+      setNotice(policy ? "Kebijakan GPS disimpan." : "Titik lokasi disimpan.");
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : "Gagal menyimpan lokasi kerja.");
+    } finally {
+      setSavingLocation(false);
     }
   }
 
@@ -246,6 +283,7 @@ export default function SettingsPage() {
                     <th scope="col">Zona waktu</th>
                     <th scope="col">Radius (m)</th>
                     <th scope="col">Aktif</th>
+                    {canEditLocation || canEditPolicy ? <th scope="col">Tindakan</th> : null}
                   </tr>
                 </thead>
                 <tbody>
@@ -255,12 +293,54 @@ export default function SettingsPage() {
                       <td>{location.timezone}</td>
                       <td>{location.gps_radius_m}</td>
                       <td>{location.is_active ? "Ya" : "Tidak"}</td>
+                      {canEditLocation || canEditPolicy ? (
+                        <td>
+                          <button type="button" disabled={savingLocation} onClick={() => {
+                            setEditingId(location.id);
+                            setError(null);
+                            setNotice(null);
+                          }}>Edit lokasi</button>
+                        </td>
+                      ) : null}
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
+          {editing ? (
+            <div className="stack" key={editing.id}>
+              <h3>{editing.name}</h3>
+              {canEditLocation ? (
+                <form className="stack" onSubmit={(event) => void saveLocation(event, false)}>
+                  <div className="form-field">
+                    <label htmlFor="latitude">Lintang</label>
+                    <input id="latitude" name="latitude" type="number" step="any" min={-90} max={90} defaultValue={editing.latitude} required />
+                  </div>
+                  <div className="form-field">
+                    <label htmlFor="longitude">Bujur</label>
+                    <input id="longitude" name="longitude" type="number" step="any" min={-180} max={180} defaultValue={editing.longitude} required />
+                  </div>
+                  <button disabled={savingLocation} type="submit">Simpan titik lokasi</button>
+                </form>
+              ) : null}
+              {canEditPolicy ? (
+                <form className="stack" onSubmit={(event) => void saveLocation(event, true)}>
+                  <div className="form-field">
+                    <label htmlFor="gps_radius_m">Radius GPS lokasi (m)</label>
+                    <input id="gps_radius_m" name="gps_radius_m" type="number" min={1} defaultValue={editing.gps_radius_m} required />
+                  </div>
+                  <div className="form-field">
+                    <label htmlFor="gps_accuracy_threshold_m">Ambang akurasi lokasi (m)</label>
+                    <input id="gps_accuracy_threshold_m" name="gps_accuracy_threshold_m" type="number" min={0.01} step="0.01" defaultValue={editing.gps_accuracy_threshold_m ?? ""} aria-describedby="accuracy-help" />
+                    <span className="hint" id="accuracy-help">Kosongkan untuk memakai ambang akurasi perusahaan.</span>
+                  </div>
+                  <button disabled={savingLocation} type="submit">Simpan kebijakan GPS</button>
+                </form>
+              ) : null}
+              <button type="button" disabled={savingLocation} onClick={() => setEditingId(null)}>Tutup</button>
+            </div>
+          ) : null}
         </section>
       ) : null}
     </div>

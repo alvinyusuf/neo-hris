@@ -31,6 +31,23 @@ type Contact = {
   is_primary: boolean;
 };
 
+type ManagerOption = Pick<Employee, "id" | "full_name" | "employee_no">;
+type LocationOption = { id: string; name: string };
+
+async function readOptions<T>(path: string) {
+  const options: T[] = [];
+  let cursor: string | null = null;
+  do {
+    const query = new URLSearchParams({ limit: "100" });
+    if (cursor) query.set("cursor", cursor);
+    const page: { data: T[]; pagination: { next_cursor: string | null } } =
+      await apiFetch(`${path}?${query}`);
+    options.push(...page.data);
+    cursor = page.pagination.next_cursor;
+  } while (cursor);
+  return options;
+}
+
 export default function EmployeeDetailPage() {
   const params = useParams<{ id: string }>();
   const id = params.id;
@@ -43,6 +60,10 @@ export default function EmployeeDetailPage() {
 
   const [employee, setEmployee] = useState<Employee | null>(null);
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [references, setReferences] = useState<{
+    managers: ManagerOption[];
+    locations: LocationOption[];
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -53,6 +74,13 @@ export default function EmployeeDetailPage() {
       setEmployee(detail);
       if (canSeeContacts) {
         setContacts(await apiFetch<Contact[]>(`/employees/${id}/emergency-contacts`));
+      }
+      if (canManage) {
+        const [managers, locations] = await Promise.all([
+          readOptions<ManagerOption>("/employees"),
+          readOptions<LocationOption>("/work-locations"),
+        ]);
+        setReferences({ managers, locations });
       }
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Gagal memuat karyawan.");
@@ -77,6 +105,12 @@ export default function EmployeeDetailPage() {
     payload.phone = phone || null;
     const address = String(form.get("address") ?? "").trim();
     payload.address = address || null;
+    for (const field of ["manager_id", "work_location_id"] as const) {
+      const selected = form.get(field);
+      if (typeof selected === "string" && (selected || null) !== employee?.[field]) {
+        payload[field] = selected || null;
+      }
+    }
 
     setError(null);
     setNotice(null);
@@ -211,7 +245,7 @@ export default function EmployeeDetailPage() {
       </section>
 
       {canManage ? (
-        <form className="card stack" onSubmit={handleUpdate}>
+        <form className="card stack" key={employee.id} onSubmit={handleUpdate}>
           <h2 style={{ marginBlockStart: 0 }}>Ubah data</h2>
           <div style={{ display: "grid", gap: "0.75rem", gridTemplateColumns: "repeat(auto-fit, minmax(12rem, 1fr))" }}>
             <div className="form-field">
@@ -230,6 +264,34 @@ export default function EmployeeDetailPage() {
               <label htmlFor="edit_address">Alamat</label>
               <input id="edit_address" name="address" defaultValue={employee.address ?? ""} />
             </div>
+            {references ? (
+              <>
+                <div className="form-field">
+                  <label htmlFor="manager_id">Manajer</label>
+                  <select id="manager_id" name="manager_id" defaultValue={employee.manager_id ?? ""}>
+                    <option value="">Tanpa manajer</option>
+                    {employee.manager_id && !references.managers.some((item) => item.id === employee.manager_id) ? (
+                      <option value={employee.manager_id}>Manajer saat ini ({employee.manager_id})</option>
+                    ) : null}
+                    {references.managers.filter((item) => item.id !== employee.id).map((item) => (
+                      <option key={item.id} value={item.id}>{item.full_name} ({item.employee_no})</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="form-field">
+                  <label htmlFor="work_location_id">Lokasi kerja</label>
+                  <select id="work_location_id" name="work_location_id" defaultValue={employee.work_location_id ?? ""}>
+                    <option value="">Tanpa lokasi kerja</option>
+                    {employee.work_location_id && !references.locations.some((item) => item.id === employee.work_location_id) ? (
+                      <option value={employee.work_location_id}>Lokasi saat ini ({employee.work_location_id})</option>
+                    ) : null}
+                    {references.locations.map((item) => (
+                      <option key={item.id} value={item.id}>{item.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </>
+            ) : null}
             <div className="form-field">
               <label htmlFor="edit_status">Status</label>
               <select id="edit_status" name="status" defaultValue={employee.status}>

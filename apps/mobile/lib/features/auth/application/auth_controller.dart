@@ -155,6 +155,10 @@ class AuthController extends StateNotifier<AuthState> {
         mustChangePassword: session.mustChangePassword,
         bootstrapping: false,
       );
+      if (session.mustChangePassword) {
+        // The restricted session can change the password before loading /auth/me.
+        return true;
+      }
       final me = await _api.me();
       if (!mounted || epoch != _epoch) {
         return false;

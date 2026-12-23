@@ -30,14 +30,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (auth.bootstrapping) {
         return null;
       }
+      if (auth.accessToken != null && auth.mustChangePassword) {
+        return location == '/change-password' ? null : '/change-password';
+      }
       if (!auth.isAuthenticated) {
         return onLogin ? null : '/login';
       }
       if (onLogin) {
-        return auth.mustChangePassword ? '/change-password' : '/home';
-      }
-      if (auth.mustChangePassword && location != '/change-password') {
-        return '/change-password';
+        return '/home';
       }
       return null;
     },

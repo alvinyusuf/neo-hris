@@ -33,6 +33,8 @@ class _FakeGateway implements AuthGateway {
   Completer<AuthSession>? refreshCompleter;
   Completer<void>? refreshCalled;
   int refreshCalls = 0;
+  int meCalls = 0;
+  bool requiresPasswordChange = false;
 
   @override
   Future<AuthSession> login({
@@ -40,10 +42,10 @@ class _FakeGateway implements AuthGateway {
     required String email,
     required String password,
   }) async {
-    return const AuthSession(
+    return AuthSession(
       accessToken: 'access-1',
       refreshToken: 'refresh-1',
-      mustChangePassword: false,
+      mustChangePassword: requiresPasswordChange,
     );
   }
 
@@ -55,10 +57,13 @@ class _FakeGateway implements AuthGateway {
   }
 
   @override
-  Future<Map<String, dynamic>> me() async => <String, dynamic>{
-        'user_id': 'u1',
-        'must_change_password': false,
-      };
+  Future<Map<String, dynamic>> me() async {
+    meCalls += 1;
+    if (requiresPasswordChange) {
+      throw StateError('A password change is required.');
+    }
+    return <String, dynamic>{'user_id': 'u1', 'must_change_password': false};
+  }
 
   @override
   Future<void> logout() async {}
@@ -67,10 +72,29 @@ class _FakeGateway implements AuthGateway {
   Future<void> changePassword({
     required String currentPassword,
     required String newPassword,
-  }) async {}
+  }) async {
+    requiresPasswordChange = false;
+  }
 }
 
 void main() {
+  test('first login defers profile loading until password change', () async {
+    final gateway = _FakeGateway()..requiresPasswordChange = true;
+    final runtime = AuthRuntime();
+    final controller = AuthController(gateway, _MemoryTokenStore(), runtime);
+
+    expect(await controller.login(companyCode: 'demo', email: 'a@b.c', password: 'x'), isTrue);
+    expect(controller.state.mustChangePassword, isTrue);
+    expect(controller.state.isAuthenticated, isFalse);
+    expect(runtime.accessToken, 'access-1');
+    expect(gateway.meCalls, 0);
+
+    expect(await controller.changePassword(currentPassword: 'x', newPassword: 'y'), isTrue);
+    expect(controller.state.mustChangePassword, isFalse);
+    expect(controller.state.isAuthenticated, isTrue);
+    expect(gateway.meCalls, 1);
+  });
+
   test('login synchronizes runtime token and secure storage', () async {
     final store = _MemoryTokenStore();
     final runtime = AuthRuntime();
