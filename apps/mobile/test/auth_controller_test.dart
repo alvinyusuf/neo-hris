@@ -8,6 +8,8 @@ import 'package:neo_hris_mobile/features/auth/domain/auth_contracts.dart';
 
 class _MemoryTokenStore implements TokenStore {
   String? token;
+  Completer<void>? saveGate;
+  Completer<void>? saveStarted;
 
   @override
   Future<void> clear() async {
@@ -19,12 +21,17 @@ class _MemoryTokenStore implements TokenStore {
 
   @override
   Future<void> saveRefreshToken(String value) async {
+    saveStarted?.complete();
+    if (saveGate != null) {
+      await saveGate!.future;
+    }
     token = value;
   }
 }
 
 class _FakeGateway implements AuthGateway {
   Completer<AuthSession>? refreshCompleter;
+  Completer<void>? refreshCalled;
   int refreshCalls = 0;
 
   @override
@@ -43,6 +50,7 @@ class _FakeGateway implements AuthGateway {
   @override
   Future<AuthSession> refresh(String refreshToken) {
     refreshCalls += 1;
+    refreshCalled?.complete();
     return (refreshCompleter ??= Completer<AuthSession>()).future;
   }
 
@@ -106,6 +114,106 @@ void main() {
     expect(runtime.accessToken, isNull);
     expect(store.token, isNull);
     expect(controller.state.accessToken, isNull);
+  });
+
+  test('logout during a secure-storage write does not restore the session', () async {
+    final store = _MemoryTokenStore()
+      ..token = 'refresh-0'
+      ..saveGate = Completer<void>()
+      ..saveStarted = Completer<void>();
+    final gateway = _FakeGateway()
+      ..refreshCompleter = (Completer<AuthSession>()
+        ..complete(const AuthSession(
+          accessToken: 'refreshed',
+          refreshToken: 'refresh-1',
+          mustChangePassword: false,
+        )));
+    final runtime = AuthRuntime();
+    final controller = AuthController(gateway, store, runtime);
+
+    final refreshing = controller.refreshAccessToken();
+    await store.saveStarted!.future;
+    final loggingOut = controller.logout();
+    store.saveGate!.complete();
+    await loggingOut;
+
+    expect(await refreshing, isNull);
+    expect(runtime.accessToken, isNull);
+    expect(store.token, isNull);
+  });
+
+  test('unauthorized handling during a secure-storage write wins', () async {
+    final store = _MemoryTokenStore()
+      ..token = 'refresh-0'
+      ..saveGate = Completer<void>()
+      ..saveStarted = Completer<void>();
+    final gateway = _FakeGateway()
+      ..refreshCompleter = (Completer<AuthSession>()
+        ..complete(const AuthSession(
+          accessToken: 'refreshed',
+          refreshToken: 'refresh-1',
+          mustChangePassword: false,
+        )));
+    final runtime = AuthRuntime();
+    final controller = AuthController(gateway, store, runtime);
+
+    final refreshing = controller.refreshAccessToken();
+    await store.saveStarted!.future;
+    final clearing = controller.handleUnauthorized();
+    store.saveGate!.complete();
+    await clearing;
+
+    expect(await refreshing, isNull);
+    expect(runtime.accessToken, isNull);
+    expect(store.token, isNull);
+  });
+
+  test('an old refresh completing after a newer login is ignored', () async {
+    final store = _MemoryTokenStore()..token = 'refresh-0';
+    final gateway = _FakeGateway()..refreshCalled = Completer<void>();
+    final runtime = AuthRuntime();
+    final controller = AuthController(gateway, store, runtime);
+
+    final staleRefresh = controller.refreshAccessToken();
+    await gateway.refreshCalled!.future;
+    await controller.login(companyCode: 'demo', email: 'a@b.c', password: 'x');
+
+    gateway.refreshCompleter!.complete(const AuthSession(
+      accessToken: 'stale',
+      refreshToken: 'stale-refresh',
+      mustChangePassword: false,
+    ));
+
+    expect(await staleRefresh, isNull);
+    expect(runtime.accessToken, 'access-1');
+    expect(controller.state.accessToken, 'access-1');
+    expect(store.token, 'refresh-1');
+  });
+
+  test('a pending refresh after provider disposal completes safely', () async {
+    final store = _MemoryTokenStore()..token = 'refresh-0';
+    final gateway = _FakeGateway();
+    final container = ProviderContainer(
+      overrides: [
+        secureTokenStoreProvider.overrideWithValue(store),
+        authApiProvider.overrideWithValue(gateway),
+      ],
+    );
+    final runtime = container.read(authRuntimeProvider);
+    final controller = container.read(authControllerProvider.notifier);
+
+    final refreshing = controller.refreshAccessToken();
+    await Future<void>.delayed(Duration.zero);
+    container.dispose();
+
+    gateway.refreshCompleter!.complete(const AuthSession(
+      accessToken: 'stale',
+      refreshToken: 'stale-refresh',
+      mustChangePassword: false,
+    ));
+
+    expect(await refreshing, isNull);
+    expect(runtime.accessToken, isNull);
   });
 
   test('provider disposal detaches runtime callbacks', () {

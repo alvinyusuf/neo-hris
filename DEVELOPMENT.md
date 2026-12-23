@@ -175,9 +175,12 @@ available and record the evidence.
   `--dart-define=API_BASE_URL=http://10.0.2.2:3001/api/v1`.
 - **Device integration test:**
   `flutter test integration_test/auth_flow_test.dart -d <device> --dart-define=API_BASE_URL=http://127.0.0.1:3001/api/v1`
-  against the API on the disposable `neo_hris_e2e` database. The simple login
-  test passed on 2026-12-23; the extended auth-lifecycle test later failed to
-  load ("Connection closed before test suite loaded") and is **NOT verified**.
+  against the API on the disposable `neo_hris_e2e` database. The extended auth
+  lifecycle test (invalid credentials, login, profile, logout) **PASSED** on
+  2026-12-23. The earlier "Connection closed before test suite loaded" run was a
+  transient harness/USB failure, not an application crash; a subsequent failure
+  was an application defect (the UI showed `DioException` text instead of the
+  backend problem detail), now fixed.
 - **Demo fixture:** `pnpm --filter @neo-hris/api seed:demo` (requires
   `ALLOW_DEMO_SEED=true` and a `DATABASE_URL` naming `neo_hris_test` or
   `neo_hris_e2e` on localhost; refuses anything else). Playwright's `globalSetup`
