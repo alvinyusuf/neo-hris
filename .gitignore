@@ -20,3 +20,5 @@ apps/mobile/android/.gradle/
 
 apps/web/test-results/
 apps/web/playwright-report/
+
+.local-acceptance/
