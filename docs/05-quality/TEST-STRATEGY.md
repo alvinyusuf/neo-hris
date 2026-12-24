@@ -4,13 +4,13 @@ type: test-strategy
 status: proposed
 owner: QA
 created: 2026-12-15
-updated: 2026-12-18
+updated: 2026-12-23
 tags: [hris, qa, testing]
 ---
 
 # Test Strategy
 
-> **Status: proposed (owner QA).** This revision adds the SYS contract scenarios (authentication, tenant isolation, audit, work-location/company settings permissions) and their concurrency/idempotency cases, re-verifies SRS traceability, and adds the Slice 1 (SYS + EMP identity on web) scenario set with SRS-EMPLOYEE traceability. **No test in this document has been executed**: no application source code exists yet. Every scenario is `not-run`. Designed scenarios are not evidence that any behavior passes.
+> **Status: proposed (owner QA).** This catalogue contains 303 designed scenarios. [[TASK-QA-001]] records post-merge execution and traceability. [[TASK-UAT-001]] records 13/13 historical acceptance steps for its correlated flow. Map observed results to PASS, FAIL, BLOCKED, NOT RUN or NOT APPLICABLE with justification. Assign PASS only with observed evidence for that scenario.
 
 ## 1. Objective
 
@@ -63,9 +63,9 @@ Each step has at least one failure-path scenario (§5.6, §5.7).
 
 | ID | Scenario | Layer | Expected outcome | Traces to |
 |---|---|---|---|---|
-| TC-AUTH-001 | Login with email + password; email maps to exactly one tenant; no company code | Integration | Success; access + refresh token; tenant from principal | D-019 |
+| TC-AUTH-001 | Login with email + password and canonical company code; email belongs to one tenant | Integration | Success; access + refresh token per transport; tenant from principal | D-019 amended by D-049 |
 | TC-AUTH-002 | Login with company code when the email matches multiple tenants | Integration | Success for the selected tenant | D-019 |
-| TC-AUTH-003 | Ambiguous email without company code | Integration | `401 AUTH_INVALID_CREDENTIALS`; no tenant names disclosed | D-019 |
+| TC-AUTH-003 | Omit company code with an email present in multiple tenants | Integration | `400 COMPANY_CODE_REQUIRED`; no tenant names disclosed | D-049 |
 | TC-AUTH-004 | Wrong password, unknown email, and unknown company code | Security negative | Identical generic error and timing shape; no tenant/user existence disclosure | D-019 |
 | TC-AUTH-005 | Burst of failed logins | Security negative | `429 AUTH_RATE_LIMITED`; threshold is configuration | D-022 |
 | TC-AUTH-006 | Disabled user or tenant | Integration | `403 AUTH_ACCOUNT_DISABLED` | D-005 |
@@ -327,13 +327,13 @@ These cases complete the concurrency subset referenced by §5.5 and §5.9. Authe
 
 ### 5.14 Slice 1 SYS contract (`TC-SYS-001`+)
 
-Acceptance-level scenarios for [[SLICE-001-SYS-EMP-WEB]] (AC-SLICE-01 … AC-SLICE-09, AC-SYS-AUTH-01 … AC-SYS-AUTH-18, AC-SYS-TEN-01 … AC-SYS-TEN-09). They are a slice view of the SYS contract already catalogued in §5.9–§5.12; the cross-referenced detailed case remains authoritative for expected values. Every scenario is `not-run`.
+Acceptance-level scenarios for [[SLICE-001-SYS-EMP-WEB]] (AC-SLICE-01 … AC-SLICE-09, AC-SYS-AUTH-01 … AC-SYS-AUTH-18, AC-SYS-TEN-01 … AC-SYS-TEN-09). They are a slice view of the SYS contract already catalogued in §5.9–§5.12. Use the cross-referenced cases and approved decisions for expected values, and [[TASK-QA-001]] for current results.
 
 | ID | Scenario | Layer | Expected outcome | Traces to |
 |---|---|---|---|---|
-| TC-SYS-001 | Web login without company code when the email maps to exactly one tenant | Integration + web | Success; access + refresh; tenant resolved from the principal | D-019; AUTH §4.3; TC-AUTH-001 |
+| TC-SYS-001 | Web login with canonical company code when the email belongs to one tenant | Integration + web | Success; Web session established; tenant resolved from the principal | D-049; D-050; TC-AUTH-001 |
 | TC-SYS-002 | Web login with company code when the email matches multiple tenants | Integration + web | Success for the selected tenant only | D-019; AUTH §4.3; TC-AUTH-002 |
-| TC-SYS-003 | Ambiguous email without company code | Security negative | `401 AUTH_INVALID_CREDENTIALS`; no tenant name or membership disclosed | D-019; TC-AUTH-003 |
+| TC-SYS-003 | Submit an email present in multiple tenants without company code | Security negative | `400 COMPANY_CODE_REQUIRED`; no tenant name or membership disclosed | D-049; TC-AUTH-003 |
 | TC-SYS-004 | Unknown email, wrong password, and unknown company code | Security negative | Identical generic `401` shape; no tenant/user existence disclosure | D-019; TC-AUTH-004, TC-AUTH-036 |
 | TC-SYS-005 | Access token after its configured lifetime | Integration | `401 AUTH_TOKEN_EXPIRED`; one refresh restores access; no silent extension | AC-SYS-AUTH-01; TC-AUTH-020 |
 | TC-SYS-006 | Refresh rotation | Integration | Old refresh token stops working; successor works; `sid` (= `sessions.family_id`) is unchanged; only the hash is stored | AC-SYS-AUTH-02; TC-AUTH-016, TC-AUTH-023 |
@@ -383,7 +383,7 @@ Acceptance-level scenarios for [[SLICE-001-SYS-EMP-WEB]] (AC-SLICE-01 … AC-SLI
 
 ### 5.15 Slice 1 EMP identity (`TC-EMP-001`+)
 
-Employee identity API for [[SRS-EMPLOYEE]] (`FR-EMP-001` … `FR-EMP-019`, `AC-EMP-001` … `AC-EMP-027`) and [[API-CONTRACT]] §13 (`AC-EMP-API-001` … `AC-EMP-API-018`), with two tenants (A, B) and synthetic data. Expected HTTP values follow the contract; where the SRS and contract disagree, the row says so and §8 records the conflict. Every scenario is `not-run`.
+Employee identity API for [[SRS-EMPLOYEE]] (`FR-EMP-001` … `FR-EMP-019`, `AC-EMP-001` … `AC-EMP-027`) and [[API-CONTRACT]] §13 (`AC-EMP-API-001` … `AC-EMP-API-018`), with two tenants (A, B) and synthetic data. Expected HTTP values follow the contract. Where the SRS and contract disagree, the row says so and §8 records the conflict.
 
 | ID | Scenario | Layer | Expected outcome | Traces to |
 |---|---|---|---|---|
@@ -429,13 +429,13 @@ Employee identity API for [[SRS-EMPLOYEE]] (`FR-EMP-001` … `FR-EMP-019`, `AC-E
 
 ### 5.16 Slice 1 web EMP identity (`TC-WEB-EMP-001`+)
 
-Next.js pages from [[FRONTEND-ARCHITECTURE]] §6.1. Permission gating in the UI is usability only; the backend remains authoritative. Every scenario is `not-run`.
+Next.js pages from [[FRONTEND-ARCHITECTURE]] §6.1. The backend remains authoritative for permissions. See [[TASK-QA-001]] for execution status.
 
 | ID | Scenario | Layer | Expected outcome | Traces to |
 |---|---|---|---|---|
 | TC-WEB-EMP-001 | Web login with company code | Web E2E | Session established; employee pages reachable for the selected tenant | AC-SLICE-01; D-019 |
-| TC-WEB-EMP-002 | Web login without company code (unique email) | Web E2E | Session established without asking for a tenant | AC-SLICE-01; D-019 |
-| TC-WEB-EMP-003 | Ambiguous login without company code | Web E2E/security | Generic error; the UI never lists tenants or confirms membership | D-019 |
+| TC-WEB-EMP-002 | Web login with unique email and omitted company code | Web E2E | Company code required; no session established | AC-SLICE-01; D-049 |
+| TC-WEB-EMP-003 | Web login with email present in multiple tenants and omitted company code | Web E2E/security | Company code required; UI does not list tenants or confirm membership | D-049 |
 | TC-WEB-EMP-004 | Inactive account login | Web E2E/security | Generic credential error, or the disabled message only after valid credentials; no existence disclosure | D-005; AC-SYS-AUTH-07/08 |
 | TC-WEB-EMP-005 | Forced change after admin reset | Web E2E | User lands on the change-password screen and cannot reach employee pages until the change completes | AC-SLICE-03; D-014, D-017 |
 | TC-WEB-EMP-006 | Logout | Web E2E | Session cleared; redirect to login; browser Back does not restore an authenticated page | AC-SLICE-02 |
@@ -844,14 +844,14 @@ Maps the canonical EMP contract in [[API-CONTRACT]] §13. Every criterion has at
 
 ## 11. Execution reporting
 
-Every run records command, environment, date, expected/actual result, and output. Distinguish `passed`, `failed`, `blocked`, and `not-run`. Never claim a test passed without evidence.
+Every run records command, environment, commit, date, expected/actual result, and output. Classify each case as PASS, FAIL, BLOCKED, NOT RUN or NOT APPLICABLE with justification. Report suite counts separately from scenario IDs mapped to observed evidence.
 
-**Current status: every scenario is `not-run`.** There is no application, build, or test harness in the repository, so no result can be reported.
+**Current phase:** Independent QA and MVP Stabilization. [[TASK-QA-001]] records regression on the merged baseline. Keep the completed [[TASK-UAT-001]] database separate from disposable regression data.
 
 ## 12. Residual gaps and risks
 
-1. All scenarios are designs; none have been executed.
-2. Mobile GPS evidence requires a physical device over HTTPS (D-011) and hardware availability is unconfirmed.
+1. The catalogue is the design inventory. Map observed evidence before reporting scenario-level results.
+2. Physical-device evidence for the local GPS acceptance flow is recorded in [[TASK-UAT-001]]. Hosted testing retains the TLS requirement from D-011.
 3. Five scenarios are blocked on open questions (OQ-ATT-03/04/05/07, OQ-LEV-02); OQ-LEV-05/06/07/08 affect assertions and data setup.
 4. 90-day retention is a demo configuration, not a compliance claim; legal verification is pending (D-023).
 5. Performance and availability have no targets, so they cannot be tested yet.
@@ -860,11 +860,11 @@ Every run records command, environment, date, expected/actual result, and output
 8. AC-ATT-008 is a client UX assertion; unit tests cannot prove it, so it needs widget and physical-device evidence.
 9. Dashboard metric definitions are only at MVP-summary level; TC-WEB-005 may need refinement when counts are specified.
 10. The SYS parameter baseline (token TTLs, rotation grace, HS256/`kid`, cookie/CSRF, rate limits, lockout, audit retention) is approved as the MVP implementation baseline in [[ADR-004-sys-security-parameters]] (D-032) and stays configurable. `AUD-P-04` retention is approved for the demo (D-026) but production legal verification is still pending. Tests may drift if the values change.
-11. No SYS implementation, harness, or environment exists, so all new SYS scenarios are `not-run`; a designed negative test is not proof that the system rejects the request.
+11. SYS negative scenarios require observed behavior of the merged backend or client in the appropriate environment.
 12. Concurrency scenarios need real PostgreSQL row locks and a controllable clock; they cannot be validated on SQLite or with mocked time only.
-13. The Slice 1 scenarios (TC-SYS, TC-EMP, TC-WEB-EMP) are designs; none has been executed, and no SYS, EMP, or web implementation exists.
+13. Map the Slice 1 scenario IDs (TC-SYS, TC-EMP, TC-WEB-EMP) to observable test assertions in the merged implementation.
 14. SRS-EMPLOYEE traceability is complete (19 FR, 27 AC), but some EMP assertions remain blocked: lifecycle transitions/rehire per D-030, update concurrency OQ-EMP-07, and the cross-tenant reference status conflict. See §8.
-15. Web EMP E2E (TC-WEB-EMP) needs a running Next.js app and API against PostgreSQL; no harness or environment exists.
+15. Web EMP E2E (TC-WEB-EMP) requires the running Next.js app and API on isolated PostgreSQL with authorized synthetic fixtures.
 16. IP privacy (D-033) is implemented in the contract: sessions and audit both store keyed HMAC-SHA-256 `ip_hash`, with no raw IP column. The deployment secret and rotation policy are operational responsibilities; tests assert non-reversibility and correlation behavior only.
 17. OQ-EMP-05 remains partially open only for whether employee creation and account provisioning can happen in one call; `user:provision` itself is published as `POST /employees/{id}/account`.
 
@@ -899,6 +899,7 @@ Every run records command, environment, date, expected/actual result, and output
 
 | Date | Change | Author |
 |---|---|---|
+| 2026-12-23 | Aligned six existing authentication cases with the D-049 mandatory company code and D-050 transport contract. Reconciled post-merge reporting status and linked regression and UAT evidence. | Orchestrator |
 | 2026-12-15 | Initial test strategy. | QA |
 | 2026-12-17 | Aligned with decisions D-006 … D-016; added tenant, role, GPS, leave-concurrency, contract, and mobile sections. | SA |
 | 2026-12-17 | QA revision: added the MVP scenario catalogue (AUTH/TEN/ATT/LEV/ROLE/WEB/MOB), mapped every FR/AC/BRULE of both SRS documents, reported zero orphans, recorded blocked/untestable items, and stated that no test has been executed. | QA |

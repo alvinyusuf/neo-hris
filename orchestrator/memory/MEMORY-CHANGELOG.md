@@ -3,11 +3,16 @@ id: MEMORY-CHANGELOG
 type: persistent-memory-log
 status: approved
 owner: orchestrator
-updated: 2026-12-19
+updated: 2026-12-23
 tags: [memory, changelog]
 ---
 
 # Memory Changelog
+
+## 2026-12-23 — Post-merge stabilization baseline
+
+- Reconciled [[CURRENT-STATE]], [[ACTIVE-WORK]], [[KNOWN-ISSUES]], [[AGENT-KNOWLEDGE]] and [[AGENT-HANDOFF]] with PR #1, the completed [[TASK-UAT-001]] record and the start of Independent QA and MVP Stabilization.
+- Updated [[TASK-QA-001]] and [[TEST-STRATEGY]] to distinguish approved D-049 login behavior, historical evidence and new regression execution. Founder decisions remain as recorded in [[DECISION-REGISTER]].
 
 ## 2026-12-19 - Knowledge synchronization after commit 4b172a0
 - Reconciled Memory to the verified Git state: branch `feat/sys-foundation`, HEAD `4b172a0` (identical to origin); `.obsidian/workspace.json` is the only local modification.

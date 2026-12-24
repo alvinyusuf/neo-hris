@@ -1,15 +1,60 @@
 ---
 id: TASK-QA-001
 type: task
-status: blocked
+status: in_progress
 owner: qa
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-24
 priority: high
 tags: [hris, task, qa]
 ---
 
 # TASK-QA-001 — Integration and Security Testing
+
+## Current checkpoint (2026-12-23)
+
+**Phase:** Independent QA and MVP Stabilization. Baseline is merged main commit `8ffe2d410acfc1b9c2737403a1b50f3fc2b2fdd9` on `qa/mvp-stabilization`. [[TASK-UAT-001]] remains complete, with 13/13 historical acceptance steps. Preserve its database. Run regression on an explicitly designated disposable PostgreSQL instance, preferably `neo_hris_test`.
+
+- Execute and record fresh migration replay, Prisma validation, backend typecheck/build/E2E, Web typecheck/production build/Playwright and Flutter analyze/unit tests. Use physical Android where necessary to resolve coverage gaps.
+- Map requirements and the existing 303 designed scenarios in [[TEST-STRATEGY]] to observed PASS, FAIL, BLOCKED, NOT RUN or justified NOT APPLICABLE. Keep suite counts, scenario counts and historical acceptance evidence separate.
+- Focus on authentication/session lifecycle, tenant/RBAC boundaries, GPS validation and idempotency, and leave permission and balance behavior. Reproduce F-11 through F-13, consider remaining F-14/F-15/F-18 limitations, and assess attendance identity display using existing authorized employee references.
+- Have an independent reviewer assess evidence and gaps. Stop at the evidence and prioritized-backlog checkpoint. Keep M2/M3 closed and M5 accepted unless new evidence warrants reconsideration under the approved decisions.
+
+## Post-merge CI evidence
+
+[GitHub Actions run 51284682431](https://github.com/alvinyusuf/neo-hris/actions/runs/51284682431) for the merge commit finished with failure. Flutter analyze and test passed. Node install and lint passed, typecheck failed with missing generated Prisma Client exports, and build was skipped. The workflow has no PostgreSQL service, migration replay, backend E2E or Playwright gate. Verify Prisma generation before typecheck on a clean runner before adding broader checks. These results are remote CI evidence.
+
+## Local baseline and focused findings (2026-12-24)
+
+Windows, Node 24.24.0, pnpm 12.9.1, Prisma 6.19.3, Docker 29.10.1, PostgreSQL 16, Flutter 3.50.4 and Dart 3.14.4 at merge commit `8ffe2d4`. Backend used a fresh loopback-only container `neo-hris-qa-checkpoint` and `neo_hris_test`. The completed UAT database was not used.
+
+| Command | Result |
+|---|---|
+| `pnpm --filter @neo-hris/api prisma:validate` and `prisma:generate` | PASS |
+| `pnpm --filter @neo-hris/api exec prisma migrate deploy --schema prisma/schema.prisma` | PASS, 13/13 migrations |
+| `pnpm --filter @neo-hris/api typecheck` and `build` | PASS |
+| `pnpm --filter @neo-hris/api test:e2e` | PASS, 13 suites and 96 tests with fixture configuration. Initial attempt without `IP_HASH_SECRET` produced 39 passes and 57 failures. The passing rerun supplied the local fixture secret. |
+| `pnpm --filter @neo-hris/web build` and `typecheck` | PASS, production Web build with local QA API URL |
+| `pnpm --filter @neo-hris/web test:e2e` | PASS, 6/6 (four Chromium flows and two date-helper cases). Seeded only `neo_hris_test` with `pnpm --filter @neo-hris/api seed:demo`, then ran against Web 3300 and API 3301 with Playwright reseed disabled. |
+| `flutter analyze` and `flutter test --reporter expanded` | PASS, 14 tests including forced-change login |
+| `flutter test test/qa_checkpoint_auth_session_test.dart --reporter expanded` | FAIL, 3/3 deterministic defect reproductions, separate from the baseline suite |
+
+| Finding | Reproduction and observed behavior | Expected behavior and bounded correction |
+|---|---|---|
+| F-11 | Suspend gateway logout, complete a newer login, release logout. `auth_controller.dart` clears the new state, runtime token and stored token in its logout completion. | Preserve the newer session. Guard logout completion by the session epoch. |
+| F-12 | Hold an old secure-storage write, dispose its controller, use a new controller to complete a newer login, then release the old write. Old refresh token replaces the new stored token. Controller-local serialization does not span controller instances. | Preserve the latest token across disposal and recreation. Serialize and scope token mutations across controllers that share storage. |
+| F-13 | Return tokens from regular login, then fail `/auth/me`. Login returns false but leaves runtime and stored tokens installed. | Failed profile initialization should leave no usable partial session. Clean up the same attempt without affecting a newer login. |
+| Attendance employee identity | As HR Admin, open Kehadiran after multiple employees have records. Both tables omit employee identity although their inputs contain `employee_id`. See UAT step 9 and Web `attendance/page.tsx`. | Show name/NIP from authorized, tenant-scoped employee references in both tables. Verify with multiple employees and preserve backend permission checks. |
+
+F-14/F-15/F-18 residual launcher checks and physical Android follow-up are NOT RUN in this checkpoint. The 303 designed cases are a separate catalogue. Automated suite totals do not establish a one-to-one scenario count. Scenario IDs without direct traceability remain NOT RUN for catalogue reporting, with policy-blocked cases retained in TEST-STRATEGY. No production operation was performed.
+
+Observed coverage includes tenant-scoped credentials, lockout thresholds and duplicate active attempts, refresh rotation/replay and revocation, forced change, attendance ownership, GPS bounds/accuracy/idempotency/server time/projection, and leave overlap/balance/manager scope/self-approval/concurrent approval/cancellation/calendar. Focused gaps include physical Android restart, GPS denial/unavailability, and a direct missing/invalid permission-metadata case. No contradictory evidence reopened M2/M3 or changed M5.
+
+Independent review rated F-11, F-12 and F-13 Medium based on their observed session integrity impact. No Critical/High product issue was established. Next batch: make Prisma generation and fixture setup explicit in CI, then fix F-13 and coordinate F-11/F-12 token ownership with all three probes as regression tests. Attendance identity is a separate Medium Web follow-up. The local repro source is retained as an ignored QA artifact outside the default Flutter suite.
+
+## Historical Slice 1 task definition (2026-12-18)
+
+The following original task definition and progress log record the pre-merge scope.
 
 ## Objective
 Execute the Slice 1 test suite against real PostgreSQL and report reproducible evidence.

@@ -3,11 +3,24 @@ id: KNOWN-ISSUES
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-18
+updated: 2026-12-24
 tags: [issues, risks, memory]
 ---
 
 # Known Issues and Open Investigations
+
+## Stabilization priorities (2026-12-23)
+
+| Finding | Disposition | Next evidence |
+|---|---|---|
+| CI Node typecheck | Confirmed failure in GitHub Actions with missing Prisma Client exports. | Verify generation order and rerun the quality gate. See [[TASK-QA-001#Post-merge CI evidence]]. |
+| Web attendance employee identity | Confirmed usability gap in [[TASK-UAT-001]]. | Verify a correction using authorized, tenant-scoped employee references. |
+| F-11 through F-13 | All three reproduced on the merged baseline. Medium session integrity defects. | Fix failed-login token cleanup, delayed logout ownership and storage write ordering across controller recreation. See [[TASK-QA-001#Local baseline and focused findings (2026-12-24)]]. |
+| F-14, F-15, F-18 | Residual launcher limitations pending focused verification. | Record reproducible results for the relevant launcher and platform paths. |
+
+## Historical issue index (2026-12-18)
+
+The Flutter SDK blocker KI-012 is superseded by physical Android UAT and a successful merged-commit Flutter CI job. The session schema fields and unique hash cited in KI-013 are present in the merged Prisma schema. Runtime assurance is tracked in [[TASK-QA-001]].
 
 A concise index of unresolved issues. Detailed issue/task records remain the source of truth.
 

@@ -3,15 +3,15 @@ id: AGENT-HANDOFF
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-23
+updated: 2026-12-24
 tags: [handoff, memory]
 ---
 
 # Latest Agent Handoff
 
-## Current acceptance handoff (2026-12-23)
+## Current post-merge handoff (2026-12-24)
 
-[[TASK-UAT-001]] is complete with 13/13 steps passed. Read-only SQL confirmed the correlated GPS daily projection, leave ledger, and approval audit in neo_hris_e2e. The working-tree changes are pending founder commit. The remaining sections describe the historical 2026-12-19 session.
+[[TASK-UAT-001]] is complete with 13/13 steps passed and merged in PR #1. The first Independent QA and MVP Stabilization checkpoint on `qa/mvp-stabilization` at `8ffe2d4` is recorded in [[TASK-QA-001]]. Local baseline suites passed with 96 backend, 6 Playwright, and 14 Flutter tests. Focused testing reproduced F-11 through F-13. Next batch: repair the CI Prisma generation gate and address the confirmed mobile session issues using their deterministic repros. Preserve the completed UAT database. The sections below record the historical 2026-12-19 session.
 
 ## Session summary
 - **Date:** 2026-12-19

@@ -3,11 +3,22 @@ id: ACTIVE-WORK
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-19
+updated: 2026-12-23
 tags: [active-work, memory]
 ---
 
 # Active Work
+
+## Current stabilization work (2026-12-23)
+
+| Task | Status | Next action |
+|---|---|---|
+| [[TASK-QA-001]] | IN_PROGRESS | Run merged regression on an isolated disposable database, classify results against [[TEST-STRATEGY]], independently review the evidence and prioritize stabilization. |
+| [[TASK-UAT-001]] | DONE | Preserve the completed correlated acceptance record and its database. |
+
+## Historical Slice 1 work (2026-12-19)
+
+The following task statuses and next actions describe the earlier checkpoint.
 
 ## Active tasks
 | Task ID | Objective | Status | Owner | Blocker | Next action | Source |
