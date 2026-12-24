@@ -51,7 +51,7 @@ class AuthApi implements AuthGateway {
   Future<Map<String, dynamic>> me({required String accessToken}) async {
     final response = await _dio.get<Map<String, dynamic>>(
       '/auth/me',
-      options: _authorization(accessToken),
+      options: _client.protectedOptions(accessToken),
     );
     return response.data!;
   }
@@ -61,7 +61,7 @@ class AuthApi implements AuthGateway {
     if (accessToken == null) return;
     await _dio.post<void>(
       '/auth/logout',
-      options: _authorization(accessToken),
+      options: Options(headers: {'Authorization': 'Bearer $accessToken'}),
     );
   }
 
@@ -73,14 +73,11 @@ class AuthApi implements AuthGateway {
   }) async {
     await _dio.post<void>(
       '/auth/change-password',
-      options: _authorization(accessToken),
+      options: _client.protectedOptions(accessToken),
       data: <String, dynamic>{
         'current_password': currentPassword,
         'new_password': newPassword,
       },
     );
   }
-
-  Options _authorization(String token) =>
-      Options(headers: {'Authorization': 'Bearer $token'});
 }

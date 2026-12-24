@@ -22,7 +22,8 @@ class ApiException implements Exception {
 
   factory ApiException.fromDio(DioException error) {
     final data = error.response?.data;
-    final problem = data is Map<String, dynamic> ? data : const <String, dynamic>{};
+    final problem =
+        data is Map<String, dynamic> ? data : const <String, dynamic>{};
     return ApiException(
       message: (problem['detail'] as String?) ??
           (problem['title'] as String?) ??
@@ -40,10 +41,12 @@ class ApiException implements Exception {
 class ApiClient {
   ApiClient({
     required AppConfig config,
+    required Object Function() sessionGenerationProvider,
     AccessTokenProvider? accessTokenProvider,
     RefreshCallback? onRefresh,
     UnauthorizedCallback? onUnauthorized,
-  })  : _accessTokenProvider = accessTokenProvider,
+  })  : _sessionGenerationProvider = sessionGenerationProvider,
+        _accessTokenProvider = accessTokenProvider,
         _onRefresh = onRefresh,
         _onUnauthorized = onUnauthorized,
         dio = Dio(
@@ -60,11 +63,28 @@ class ApiClient {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
+          final generation = _sessionGenerationProvider();
+          final originalGeneration =
+              options.extra.putIfAbsent(_generationKey, () => generation);
           final token = _accessTokenProvider?.call();
-          if (token != null &&
-              token.isNotEmpty &&
-              !options.headers.containsKey('Authorization')) {
-            options.headers['Authorization'] = 'Bearer $token';
+          final bearer =
+              token == null || token.isEmpty ? null : 'Bearer $token';
+          final explicitBearer = options.headers['Authorization'];
+          final retried = options.extra[_retriedKey] == true;
+          if (!identical(originalGeneration, generation) ||
+              (retried && bearer == null) ||
+              (!retried &&
+                  !_isSessionEndpoint(options.path) &&
+                  explicitBearer != null &&
+                  explicitBearer != bearer)) {
+            return handler.reject(DioException(
+              requestOptions: options,
+              type: DioExceptionType.cancel,
+              message: 'Authentication session was replaced.',
+            ));
+          }
+          if (bearer != null && (retried || explicitBearer == null)) {
+            options.headers['Authorization'] = bearer;
           }
           handler.next(options);
         },
@@ -72,37 +92,44 @@ class ApiClient {
           final options = error.requestOptions;
           final status = error.response?.statusCode;
           final code = _problemCode(error.response?.data);
-          final isAuthCall = options.path == '/auth/login' ||
-              options.path == '/auth/refresh' ||
-              options.path == '/auth/logout';
-          final retried = options.extra['retried'] == true;
+          final retried = options.extra[_retriedKey] == true;
+          final Object? generation = options.extra[_generationKey];
           final token = _accessTokenProvider?.call();
           final requestToken = options.headers['Authorization'];
-          if (status == 401 &&
-              requestToken != (token == null ? null : 'Bearer $token')) {
-            // A response from a superseded session must not refresh or clear
-            // the session that replaced it.
+          if (status != 401 ||
+              _isSessionEndpoint(options.path) ||
+              generation == null ||
+              !identical(generation, _sessionGenerationProvider()) ||
+              token == null ||
+              requestToken == null) {
             return handler.next(error);
           }
 
-          if (status == 401 &&
-              code == 'AUTH_TOKEN_EXPIRED' &&
-              !retried &&
-              !isAuthCall &&
-              _onRefresh != null) {
-            final token = await _refreshOnce();
-            if (token != null && token == _accessTokenProvider?.call()) {
-              options.extra['retried'] = true;
-              options.headers['Authorization'] = 'Bearer $token';
-              try {
+          if (code == 'AUTH_TOKEN_EXPIRED' && !retried) {
+            try {
+              // A delayed 401 may arrive after another request already
+              // rotated the bearer within this same session.
+              final refreshed = requestToken == 'Bearer $token'
+                  ? await _refreshOnce(generation)
+                  : token;
+              if (refreshed != null &&
+                  identical(generation, _sessionGenerationProvider())) {
+                final current = _accessTokenProvider?.call();
+                if (current == null) return handler.next(error);
+                options.extra[_retriedKey] = true;
+                options.headers['Authorization'] = 'Bearer $current';
                 final response = await dio.fetch<dynamic>(options);
                 return handler.resolve(response);
-              } catch (_) {
-                // Fall through to the original error.
               }
+            } catch (_) {
+              // Preserve the original HTTP failure.
             }
-          } else if (status == 401 && !isAuthCall && _onUnauthorized != null) {
-            await _onUnauthorized();
+          } else if (requestToken == 'Bearer $token') {
+            try {
+              await _onUnauthorized?.call();
+            } catch (_) {
+              // Keep the HTTP failure visible even if cleanup fails.
+            }
           }
           handler.next(error);
         },
@@ -111,30 +138,37 @@ class ApiClient {
   }
 
   final Dio dio;
+  static const _generationKey = 'hris.sessionGeneration';
+  static const _retriedKey = 'hris.sessionRetried';
+  final Object Function() _sessionGenerationProvider;
   final AccessTokenProvider? _accessTokenProvider;
   final RefreshCallback? _onRefresh;
   final UnauthorizedCallback? _onUnauthorized;
-  Future<String?>? _refreshFuture;
+  final _refreshFlights = Map<Object, Future<String?>>.identity();
+
+  /// Captures ownership synchronously for calls using an explicit bearer.
+  Options protectedOptions(String token) => Options(
+        headers: {'Authorization': 'Bearer $token'},
+        extra: {_generationKey: _sessionGenerationProvider()},
+      );
+
+  static bool _isSessionEndpoint(String path) =>
+      path == '/auth/login' ||
+      path == '/auth/refresh' ||
+      path == '/auth/logout';
 
   /// Single-flight refresh: concurrent 401s share one refresh call.
-  Future<String?> _refreshOnce() {
-    final existing = _refreshFuture;
-    if (existing != null) {
-      return existing;
-    }
+  Future<String?> _refreshOnce(Object generation) {
     final refresh = _onRefresh;
     if (refresh == null) {
       return Future<String?>.value(null);
     }
-    final future = () async {
-      try {
-        return await refresh();
-      } finally {
-        _refreshFuture = null;
-      }
-    }();
-    _refreshFuture = future;
-    return future;
+    return _refreshFlights.putIfAbsent(
+      generation,
+      () => Future<String?>.sync(refresh).whenComplete(() {
+        _refreshFlights.remove(generation);
+      }),
+    );
   }
 
   static String? _problemCode(dynamic data) {

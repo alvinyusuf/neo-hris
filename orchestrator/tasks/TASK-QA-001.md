@@ -63,6 +63,15 @@ Independent review rated F-11, F-12 and F-13 Medium based on their observed sess
 - F-13: completion checks and rollback clean up the failing login's own session without clearing a newer login. Tests cover credential rejection, a storage failure after mutation, a profile failure and a late profile failure after replacement.
 - Review found no unresolved Critical, High or Medium issue. Residual Low risks are platform deletion failures, custom backend instances targeting the same native key, and best-effort remote revocation if the old family is unreachable. Physical Android and remote CI were not rerun. Attendance identity remains the separate Web follow-up.
 
+## Mobile delayed-401 verification (2026-12-24)
+
+The checkout started clean on `qa/mvp-stabilization` at `a1cfc0a0ecc7e4b2c2d51acdece5518e0c864c80`, matching the origin tracking ref and GitHub branch for `alvinyusuf/neo-hris`. GitHub returned no push or pull request workflow runs for that SHA.
+
+- Red: the gated delayed-expiry test in `apps/mobile/test/api_client_test.dart` failed 0/1 on the baseline. After request A refreshed T1 to T2 and returned 200, request B's released 401 was propagated. Bearer inequality had been treated as session replacement.
+- Correction: distinguish opaque lifecycle generation from token rotation. A still-owned expiry may retry once using the current bearer, with refresh single-flight scoped to its generation. Superseded requests cannot retry or clear a replacement session. Explicit protected calls capture generation before dispatch. Batch 1 storage ownership and logout snapshots continue to apply.
+- Green: `flutter analyze` passed with no issues. `flutter test --reporter expanded` passed 28/28. The focused run of `api_client_test.dart`, `auth_controller_test.dart` and `qa_checkpoint_auth_session_test.dart` passed 25/25 (7 API client, 9 controller, 9 checkpoint). The gated delayed request recovered after exactly one refresh and four dispatches. Cross-session tests covered delayed unauthorized, matching bearer text across generations, and independent refresh of the replacement session.
+- Independent source review of the supplied diff excerpts found no unresolved Critical, High or Medium issue. A stale request may still return its original error by design. No device retest, UAT data operation or remote workflow was needed for local verification.
+
 ## Historical Slice 1 task definition (2026-12-18)
 
 The following original task definition and progress log record the pre-merge scope.

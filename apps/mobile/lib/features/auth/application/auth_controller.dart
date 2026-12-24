@@ -41,6 +41,14 @@ class AuthState {
 /// Breaks the provider cycle between the API client and the auth controller.
 class AuthRuntime {
   String? accessToken;
+  Object _sessionGeneration = Object();
+  Object get sessionGeneration => _sessionGeneration;
+
+  void invalidateSession() {
+    _sessionGeneration = Object();
+    accessToken = null;
+  }
+
   Future<String?> Function()? refresh;
   Future<void> Function()? unauthorized;
 }
@@ -73,7 +81,7 @@ class AuthController extends StateNotifier<AuthState> {
   AuthController(this._api, this._store, this._runtime)
       : _mutations = _SessionMutations.forStore(_store),
         super(const AuthState()) {
-    _mutations.runtime?.accessToken = null;
+    _mutations.runtime?.invalidateSession();
     _mutations.owner = _owner;
     _mutations.runtime = _runtime;
   }
@@ -95,7 +103,7 @@ class AuthController extends StateNotifier<AuthState> {
     if (_owns(_epoch)) {
       _mutations.owner = null;
       _mutations.runtime = null;
-      _runtime.accessToken = null;
+      _runtime.invalidateSession();
     }
     super.dispose();
   }
@@ -128,7 +136,7 @@ class AuthController extends StateNotifier<AuthState> {
   Future<void> _clearSession(int epoch, {String? error}) async {
     if (!_owns(epoch)) return;
     _refreshEnabled = false;
-    _runtime.accessToken = null;
+    _runtime.invalidateSession();
     // Enqueue before notifying listeners, which can initiate a new login.
     final clear = _mutations.enqueue(_store.clear);
     state = AuthState(bootstrapping: false, error: error);
@@ -191,7 +199,7 @@ class AuthController extends StateNotifier<AuthState> {
     _epoch += 1;
     final epoch = _epoch;
     _refreshEnabled = false;
-    _runtime.accessToken = null;
+    _runtime.invalidateSession();
     state = const AuthState(bootstrapping: false);
     try {
       final session = await _api.login(

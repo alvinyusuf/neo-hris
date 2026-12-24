@@ -17,6 +17,7 @@ final apiClientProvider = Provider<ApiClient>((ref) {
   final runtime = ref.watch(authRuntimeProvider);
   return ApiClient(
     config: ref.watch(appConfigProvider),
+    sessionGenerationProvider: () => runtime.sessionGeneration,
     accessTokenProvider: () => runtime.accessToken,
     onRefresh: () => runtime.refresh?.call() ?? Future<String?>.value(null),
     onUnauthorized: () => runtime.unauthorized?.call() ?? Future<void>.value(),

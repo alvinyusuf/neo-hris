@@ -9,7 +9,11 @@ tags: [handoff, memory]
 
 # Latest Agent Handoff
 
-## Current post-merge handoff (2026-12-24)
+## Current mobile regression handoff (2026-12-24)
+
+[[TASK-QA-001#Mobile delayed-401 verification (2026-12-24)]] records the red/green test and locally verified correction on baseline `a1cfc0a`. A delayed expiry from the same session can retry once with the rotated bearer. Superseded sessions cannot retry or clear the replacement, and refresh flights are scoped by generation. Verify GitHub Actions after founder commit/push. Attendance employee identity stays outside this batch.
+
+## Earlier post-merge checkpoint (2026-12-24)
 
 [[TASK-UAT-001]] is complete with 13/13 steps passed and merged in PR #1. The first Independent QA and MVP Stabilization checkpoint on `qa/mvp-stabilization` at `8ffe2d4` is recorded in [[TASK-QA-001]]. Local baseline suites passed with 96 backend, 6 Playwright, and 14 Flutter tests. Focused testing reproduced F-11 through F-13. Next batch: repair the CI Prisma generation gate and address the confirmed mobile session issues using their deterministic repros. Preserve the completed UAT database. The sections below record the historical 2026-12-19 session.
 
