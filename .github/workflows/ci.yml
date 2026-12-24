@@ -38,6 +38,9 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Generate Prisma Client
+        run: pnpm --filter @neo-hris/api prisma:generate
+
       - name: Typecheck
         run: pnpm typecheck
 

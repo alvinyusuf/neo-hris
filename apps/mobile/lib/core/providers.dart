@@ -32,11 +32,13 @@ final authControllerProvider = StateNotifierProvider<AuthController, AuthState>(
     ref.watch(authRuntimeProvider),
   );
   final runtime = ref.watch(authRuntimeProvider);
-  runtime.refresh = controller.refreshAccessToken;
-  runtime.unauthorized = controller.handleUnauthorized;
+  final refresh = controller.refreshAccessToken;
+  final unauthorized = controller.handleUnauthorized;
+  runtime.refresh = refresh;
+  runtime.unauthorized = unauthorized;
   ref.onDispose(() {
-    runtime.refresh = null;
-    runtime.unauthorized = null;
+    if (identical(runtime.refresh, refresh)) runtime.refresh = null;
+    if (identical(runtime.unauthorized, unauthorized)) runtime.unauthorized = null;
   });
   return controller;
 });

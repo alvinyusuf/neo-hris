@@ -52,6 +52,17 @@ Observed coverage includes tenant-scoped credentials, lockout thresholds and dup
 
 Independent review rated F-11, F-12 and F-13 Medium based on their observed session integrity impact. No Critical/High product issue was established. Next batch: make Prisma generation and fixture setup explicit in CI, then fix F-13 and coordinate F-11/F-12 token ownership with all three probes as regression tests. Attendance identity is a separate Medium Web follow-up. The local repro source is retained as an ignored QA artifact outside the default Flutter suite.
 
+## Stabilization batch 1 (2026-12-24)
+
+- Branch `qa/mvp-stabilization` began clean at `8b5fa5a9dd5253bfd87de117db980f7984d25a7c`, identical to the GitHub branch. Main remains `8ffe2d4`.
+- CI now runs `pnpm --filter @neo-hris/api prisma:generate` after lint and before typecheck/build. On the local checkout, `pnpm lint`, Prisma generation from `apps/api/prisma/schema.prisma`, `pnpm typecheck` and `pnpm build` all passed in that order. Generation required no `DATABASE_URL` or database startup. There is no remote workflow evidence for the uncommitted change.
+- The three original Flutter probes were rerun before the fix. All failed in the expected ways: logout discarded a newer session, a stale write replaced the newer refresh token, and failed profile initialization left access and refresh tokens installed.
+- The original reproductions are permanent in `apps/mobile/test/qa_checkpoint_auth_session_test.dart`. Flutter analyze passed, the full suite passed 25/25, and the focused session/controller/API-client run passed 22/22, including four API client tests.
+- F-11: logout clears its local session before waiting on the network and uses the original bearer. The 401 expiry fallback can revoke only the captured old family without installing its tokens.
+- F-12: ownership and writes are serialized for a canonical secure store. Stale in-flight writes roll back before the replacement can use the store, and takeover invalidates the prior runtime token.
+- F-13: completion checks and rollback clean up the failing login's own session without clearing a newer login. Tests cover credential rejection, a storage failure after mutation, a profile failure and a late profile failure after replacement.
+- Review found no unresolved Critical, High or Medium issue. Residual Low risks are platform deletion failures, custom backend instances targeting the same native key, and best-effort remote revocation if the old family is unreachable. Physical Android and remote CI were not rerun. Attendance identity remains the separate Web follow-up.
+
 ## Historical Slice 1 task definition (2026-12-18)
 
 The following original task definition and progress log record the pre-merge scope.

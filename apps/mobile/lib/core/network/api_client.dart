@@ -61,7 +61,9 @@ class ApiClient {
       InterceptorsWrapper(
         onRequest: (options, handler) {
           final token = _accessTokenProvider?.call();
-          if (token != null && token.isNotEmpty) {
+          if (token != null &&
+              token.isNotEmpty &&
+              !options.headers.containsKey('Authorization')) {
             options.headers['Authorization'] = 'Bearer $token';
           }
           handler.next(options);
@@ -70,9 +72,18 @@ class ApiClient {
           final options = error.requestOptions;
           final status = error.response?.statusCode;
           final code = _problemCode(error.response?.data);
-          final isAuthCall =
-              options.path.contains('/auth/login') || options.path.contains('/auth/refresh');
+          final isAuthCall = options.path == '/auth/login' ||
+              options.path == '/auth/refresh' ||
+              options.path == '/auth/logout';
           final retried = options.extra['retried'] == true;
+          final token = _accessTokenProvider?.call();
+          final requestToken = options.headers['Authorization'];
+          if (status == 401 &&
+              requestToken != (token == null ? null : 'Bearer $token')) {
+            // A response from a superseded session must not refresh or clear
+            // the session that replaced it.
+            return handler.next(error);
+          }
 
           if (status == 401 &&
               code == 'AUTH_TOKEN_EXPIRED' &&
@@ -80,7 +91,7 @@ class ApiClient {
               !isAuthCall &&
               _onRefresh != null) {
             final token = await _refreshOnce();
-            if (token != null) {
+            if (token != null && token == _accessTokenProvider?.call()) {
               options.extra['retried'] = true;
               options.headers['Authorization'] = 'Bearer $token';
               try {

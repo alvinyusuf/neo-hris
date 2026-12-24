@@ -57,7 +57,7 @@ class _FakeGateway implements AuthGateway {
   }
 
   @override
-  Future<Map<String, dynamic>> me() async {
+  Future<Map<String, dynamic>> me({required String accessToken}) async {
     meCalls += 1;
     if (requiresPasswordChange) {
       throw StateError('A password change is required.');
@@ -66,10 +66,11 @@ class _FakeGateway implements AuthGateway {
   }
 
   @override
-  Future<void> logout() async {}
+  Future<void> logout({required String? accessToken}) async {}
 
   @override
   Future<void> changePassword({
+    required String accessToken,
     required String currentPassword,
     required String newPassword,
   }) async {
@@ -120,10 +121,11 @@ void main() {
   test('a refresh completing after logout does not restore the session', () async {
     final store = _MemoryTokenStore()..token = 'refresh-0';
     final runtime = AuthRuntime();
-    final gateway = _FakeGateway();
+    final gateway = _FakeGateway()..refreshCalled = Completer<void>();
     final controller = AuthController(gateway, store, runtime);
 
     final refreshing = controller.refreshAccessToken();
+    await gateway.refreshCalled!.future;
     await controller.logout();
 
     gateway.refreshCompleter!.complete(
@@ -216,7 +218,7 @@ void main() {
 
   test('a pending refresh after provider disposal completes safely', () async {
     final store = _MemoryTokenStore()..token = 'refresh-0';
-    final gateway = _FakeGateway();
+    final gateway = _FakeGateway()..refreshCalled = Completer<void>();
     final container = ProviderContainer(
       overrides: [
         secureTokenStoreProvider.overrideWithValue(store),
@@ -227,7 +229,7 @@ void main() {
     final controller = container.read(authControllerProvider.notifier);
 
     final refreshing = controller.refreshAccessToken();
-    await Future<void>.delayed(Duration.zero);
+    await gateway.refreshCalled!.future;
     container.dispose();
 
     gateway.refreshCompleter!.complete(const AuthSession(

@@ -15,7 +15,7 @@ tags: [issues, risks, memory]
 |---|---|---|
 | CI Node typecheck | Confirmed failure in GitHub Actions with missing Prisma Client exports. | Verify generation order and rerun the quality gate. See [[TASK-QA-001#Post-merge CI evidence]]. |
 | Web attendance employee identity | Confirmed usability gap in [[TASK-UAT-001]]. | Verify a correction using authorized, tenant-scoped employee references. |
-| F-11 through F-13 | All three reproduced on the merged baseline. Medium session integrity defects. | Fix failed-login token cleanup, delayed logout ownership and storage write ordering across controller recreation. See [[TASK-QA-001#Local baseline and focused findings (2026-12-24)]]. |
+| F-11 through F-13 | Resolved locally in batch 1. All three reproduced before the fix and passed afterward. | Keep deterministic cases in the Flutter suite. See [[TASK-QA-001#Stabilization batch 1 (2026-12-24)]]. |
 | F-14, F-15, F-18 | Residual launcher limitations pending focused verification. | Record reproducible results for the relevant launcher and platform paths. |
 
 ## Historical issue index (2026-12-18)

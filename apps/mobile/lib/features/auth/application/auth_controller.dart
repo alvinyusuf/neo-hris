@@ -45,73 +45,128 @@ class AuthRuntime {
   Future<void> Function()? unauthorized;
 }
 
+/// Shared by controllers using the same token store. The weak key keeps this
+/// queue scoped to the storage instance, independent of controller lifetime.
+class _SessionMutations {
+  static final _stores = Expando<_SessionMutations>();
+
+  static _SessionMutations forStore(TokenStore store) =>
+      _stores[store] ??= _SessionMutations();
+
+  Object? owner;
+  AuthRuntime? runtime;
+  Future<void> _tail = Future<void>.value();
+
+  Future<T> enqueue<T>(Future<T> Function() action) {
+    final next = _tail.then((_) => action());
+    _tail = next.then<void>((_) {}, onError: (Object _, StackTrace __) {});
+    return next;
+  }
+}
+
 /// Owns the in-memory access token and the secure refresh token.
 ///
 /// Session mutations are serialized and guarded by an epoch. A refresh that
 /// completes after logout/unauthorized/newer login can neither restore the old
 /// session nor overwrite a newer one.
 class AuthController extends StateNotifier<AuthState> {
-  AuthController(this._api, this._store, this._runtime) : super(const AuthState());
+  AuthController(this._api, this._store, this._runtime)
+      : _mutations = _SessionMutations.forStore(_store),
+        super(const AuthState()) {
+    _mutations.runtime?.accessToken = null;
+    _mutations.owner = _owner;
+    _mutations.runtime = _runtime;
+  }
 
   final AuthGateway _api;
   final TokenStore _store;
   final AuthRuntime _runtime;
+  final _SessionMutations _mutations;
+  final Object _owner = Object();
 
   int _epoch = 0;
-  Future<void> _mutationQueue = Future<void>.value();
+  bool _refreshEnabled = true;
+
+  bool _owns(int epoch) =>
+      mounted && identical(_mutations.owner, _owner) && epoch == _epoch;
 
   @override
   void dispose() {
-    _epoch += 1;
+    if (_owns(_epoch)) {
+      _mutations.owner = null;
+      _mutations.runtime = null;
+      _runtime.accessToken = null;
+    }
     super.dispose();
   }
 
-  /// Serializes secure-storage mutations so a stale write cannot land after a
-  /// newer clear/login.
-  Future<void> _enqueue(Future<void> Function() action) {
-    final next = _mutationQueue.then((_) => action());
-    _mutationQueue = next.catchError((_) {});
-    return next;
-  }
-
-  Future<bool> _persistRefreshToken(String token, int epoch) async {
-    var applied = false;
-    await _enqueue(() async {
-      if (epoch != _epoch) {
-        return;
+  Future<bool> _persistRefreshToken(String token, int epoch) =>
+    _mutations.enqueue(() async {
+      if (!_owns(epoch)) {
+        return false;
       }
-      await _store.saveRefreshToken(token);
-      applied = epoch == _epoch;
+      try {
+        await _store.saveRefreshToken(token);
+      } catch (_) {
+        // A platform write can fail after applying its mutation. Roll it back
+        // before a replacement controller reads or writes this storage.
+        await _store.clear();
+        rethrow;
+      }
+      if (_owns(epoch)) {
+        return true;
+      }
+      // The write started before supersession. Remove it while still holding
+      // the queue, before a replacement controller can publish its own token.
+      await _store.clear();
+      return false;
     });
-    return applied;
-  }
 
-  Future<void> _clearStoredSession() => _enqueue(_store.clear);
+  Future<String?> _readRefreshToken(int epoch) => _mutations.enqueue(
+      () async => _owns(epoch) ? await _store.readRefreshToken() : null);
+
+  Future<void> _clearSession(int epoch, {String? error}) async {
+    if (!_owns(epoch)) return;
+    _refreshEnabled = false;
+    _runtime.accessToken = null;
+    // Enqueue before notifying listeners, which can initiate a new login.
+    final clear = _mutations.enqueue(_store.clear);
+    state = AuthState(bootstrapping: false, error: error);
+    try {
+      await clear;
+    } catch (_) {
+      if (_owns(epoch)) {
+        state = const AuthState(
+          bootstrapping: false,
+          error: 'Gagal menghapus sesi dari penyimpanan aman.',
+        );
+      }
+    }
+  }
 
   Future<void> bootstrap() async {
     final epoch = _epoch;
-    final refreshToken = await _store.readRefreshToken();
-    if (refreshToken == null) {
-      if (epoch == _epoch && mounted) {
-        state = const AuthState(bootstrapping: false);
-      }
-      return;
-    }
     try {
+      final refreshToken = await _readRefreshToken(epoch);
+      if (!_owns(epoch)) return;
+      if (refreshToken == null) {
+        state = const AuthState(bootstrapping: false);
+        return;
+      }
       final session = await _api.refresh(refreshToken);
-      if (epoch != _epoch) {
+      if (!_owns(epoch)) {
         return;
       }
       if (!await _persistRefreshToken(session.refreshToken, epoch)) {
         return;
       }
-      if (!mounted || epoch != _epoch) {
+      if (!_owns(epoch)) {
         return;
       }
       _runtime.accessToken = session.accessToken;
       state = AuthState(accessToken: session.accessToken, bootstrapping: false);
-      final me = await _api.me();
-      if (!mounted || epoch != _epoch) {
+      final me = await _api.me(accessToken: session.accessToken);
+      if (!_owns(epoch)) {
         return;
       }
       state = AuthState(
@@ -121,7 +176,7 @@ class AuthController extends StateNotifier<AuthState> {
         bootstrapping: false,
       );
     } catch (_) {
-      if (epoch == _epoch) {
+      if (_owns(epoch)) {
         await handleUnauthorized();
       }
     }
@@ -132,21 +187,25 @@ class AuthController extends StateNotifier<AuthState> {
     required String email,
     required String password,
   }) async {
+    if (!_owns(_epoch)) return false;
     _epoch += 1;
     final epoch = _epoch;
+    _refreshEnabled = false;
+    _runtime.accessToken = null;
+    state = const AuthState(bootstrapping: false);
     try {
       final session = await _api.login(
         companyCode: companyCode,
         email: email,
         password: password,
       );
-      if (epoch != _epoch) {
+      if (!_owns(epoch)) {
         return false;
       }
       if (!await _persistRefreshToken(session.refreshToken, epoch)) {
         return false;
       }
-      if (!mounted || epoch != _epoch) {
+      if (!_owns(epoch)) {
         return false;
       }
       _runtime.accessToken = session.accessToken;
@@ -157,12 +216,14 @@ class AuthController extends StateNotifier<AuthState> {
       );
       if (session.mustChangePassword) {
         // The restricted session can change the password before loading /auth/me.
+        _refreshEnabled = true;
         return true;
       }
-      final me = await _api.me();
-      if (!mounted || epoch != _epoch) {
+      final me = await _api.me(accessToken: session.accessToken);
+      if (!_owns(epoch)) {
         return false;
       }
+      _refreshEnabled = true;
       state = AuthState(
         accessToken: session.accessToken,
         principal: me,
@@ -171,35 +232,32 @@ class AuthController extends StateNotifier<AuthState> {
       );
       return true;
     } catch (error) {
-      if (mounted && epoch == _epoch) {
-        state = AuthState(bootstrapping: false, error: _messageFor(error));
-      }
+      await _clearSession(epoch, error: _messageFor(error));
       return false;
     }
   }
 
   Future<String?> refreshAccessToken() async {
     final epoch = _epoch;
-    final refreshToken = await _store.readRefreshToken();
-    if (refreshToken == null) {
-      return null;
-    }
     try {
+      if (!_refreshEnabled) return null;
+      final refreshToken = await _readRefreshToken(epoch);
+      if (!_owns(epoch) || refreshToken == null) return null;
       final session = await _api.refresh(refreshToken);
-      if (epoch != _epoch) {
+      if (!_owns(epoch)) {
         return null;
       }
       if (!await _persistRefreshToken(session.refreshToken, epoch)) {
         return null;
       }
-      if (!mounted || epoch != _epoch) {
+      if (!_owns(epoch)) {
         return null;
       }
       _runtime.accessToken = session.accessToken;
       state = state.copyWith(accessToken: session.accessToken);
       return session.accessToken;
     } catch (_) {
-      if (epoch == _epoch) {
+      if (_owns(epoch)) {
         await handleUnauthorized();
       }
       return null;
@@ -207,27 +265,43 @@ class AuthController extends StateNotifier<AuthState> {
   }
 
   Future<void> handleUnauthorized() async {
+    if (!_owns(_epoch)) return;
     _epoch += 1;
-    _runtime.accessToken = null;
-    if (mounted) {
-      state = const AuthState(bootstrapping: false);
-    }
-    await _clearStoredSession();
+    await _clearSession(_epoch);
   }
 
   Future<void> logout() async {
+    if (!_owns(_epoch)) return;
+    final token = _runtime.accessToken;
     _epoch += 1;
+    // Snapshot this session's storage before clear is queued. If remote logout
+    // reports an expired token, revocation may use only this session's refresh
+    // token, without publishing it or touching a replacement session.
+    final refreshToken = token == null
+        ? Future<String?>.value()
+        : _mutations.enqueue(_store.readRefreshToken).catchError(
+              (Object _) => null,
+            );
+    final clear = _clearSession(_epoch);
     try {
-      await _api.logout();
+      await _api.logout(accessToken: token);
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 401 &&
+          ApiException.fromDio(error).code == 'AUTH_TOKEN_EXPIRED') {
+        try {
+          final captured = await refreshToken;
+          if (captured != null) {
+            final rotated = await _api.refresh(captured);
+            await _api.logout(accessToken: rotated.accessToken);
+          }
+        } catch (_) {
+          // Local sign-out still applies if the remote session cannot be revoked.
+        }
+      }
     } catch (_) {
       // Local state is cleared even when the network call fails.
-    } finally {
-      _runtime.accessToken = null;
-      if (mounted) {
-        state = const AuthState(bootstrapping: false);
-      }
-      await _clearStoredSession();
     }
+    await clear;
   }
 
   Future<bool> changePassword({
@@ -235,13 +309,17 @@ class AuthController extends StateNotifier<AuthState> {
     required String newPassword,
   }) async {
     final epoch = _epoch;
+    final token = _runtime.accessToken;
+    if (!_owns(epoch) || token == null) return false;
     try {
       await _api.changePassword(
+        accessToken: token,
         currentPassword: currentPassword,
         newPassword: newPassword,
       );
-      final me = await _api.me();
-      if (!mounted || epoch != _epoch) {
+      if (!_owns(epoch)) return false;
+      final me = await _api.me(accessToken: _runtime.accessToken ?? token);
+      if (!_owns(epoch)) {
         return false;
       }
       state = state.copyWith(
@@ -250,7 +328,7 @@ class AuthController extends StateNotifier<AuthState> {
       );
       return true;
     } catch (error) {
-      if (mounted) {
+      if (_owns(epoch)) {
         state = state.copyWith(error: _messageFor(error));
       }
       return false;

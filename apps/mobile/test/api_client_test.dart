@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neo_hris_mobile/core/config/app_config.dart';
 import 'package:neo_hris_mobile/core/network/api_client.dart';
+import 'package:neo_hris_mobile/features/auth/data/auth_api.dart';
 
 class _FakeAdapter implements HttpClientAdapter {
   _FakeAdapter(this.handler);
@@ -88,5 +90,49 @@ void main() {
     await expectLater(client.dio.get<dynamic>('/me'), throwsA(isA<DioException>()));
     expect(refreshes, 0);
     expect(unauthorized, 1);
+  });
+
+  test('an old unauthorized response cannot clear the new session', () async {
+    var token = 'old-token';
+    var unauthorized = 0;
+    final requestStarted = Completer<void>();
+    final response = Completer<ResponseBody>();
+    final client = ApiClient(
+      config: const AppConfig(apiBaseUrl: 'http://localhost:3001/api/v1'),
+      accessTokenProvider: () => token,
+      onUnauthorized: () async { unauthorized++; },
+    );
+    client.dio.httpClientAdapter = _FakeAdapter((options) {
+      requestStarted.complete();
+      return response.future;
+    });
+
+    final request = client.dio.get<dynamic>('/auth/me');
+    final rejected = expectLater(request, throwsA(isA<DioException>()));
+    await requestStarted.future;
+    token = 'new-token';
+    response.complete(_json(401, '{"code":"AUTH_SESSION_REVOKED"}'));
+    await rejected;
+    expect(unauthorized, 0);
+  });
+
+  test('logout revokes the captured session without retrying against a newer one', () async {
+    var unauthorized = 0;
+    var refreshes = 0;
+    final client = ApiClient(
+      config: const AppConfig(apiBaseUrl: 'http://localhost:3001/api/v1'),
+      accessTokenProvider: () => 'new-token',
+      onUnauthorized: () async { unauthorized++; },
+      onRefresh: () async { refreshes++; return 'new-token'; },
+    );
+    client.dio.httpClientAdapter = _FakeAdapter((options) async {
+      expect(options.headers['Authorization'], 'Bearer old-token');
+      return _json(401, '{"code":"AUTH_TOKEN_EXPIRED"}');
+    });
+
+    await expectLater(AuthApi(client).logout(accessToken: 'old-token'),
+        throwsA(isA<DioException>()));
+    expect(unauthorized, 0);
+    expect(refreshes, 0);
   });
 }
