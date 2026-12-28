@@ -114,6 +114,26 @@ Independent source review found no unresolved Critical, High or Medium issue. Th
 
 Local verification used Windows, Node 24.22.2, pnpm 12.9.1, Docker 29.10.1, and installed Chromium. A fresh loopback-only `neo-hris-qa-web-gate` PostgreSQL 16 container was verified as `neo_hris_test`. Prisma generate/validate and migration replay (13/13) passed. API and Web typecheck/build passed. The insert-only fixture succeeded once and refused a repeat on the populated database. The original F-06 guard suite passed 5/5. API health and Web login both returned HTTP 200, then the full Playwright suite passed 7/7 in 8.9 seconds with reseeding disabled. Workflow YAML assertions and Bash syntax checks passed. No UAT database operation was performed.
 
+## Prioritized traceability and negative coverage (2026-12-28)
+
+Clean baseline `qa/mvp-stabilization` at `e6fdfc07570618f7cb8218e854f962bf5cf13d4a` matched origin and open draft PR #2. [GitHub Actions run 52211201323](https://github.com/alvinyusuf/neo-hris/actions/runs/52211201323) passed all four jobs: backend 97 tests across 13 suites, Flutter 28 tests, Playwright 7 tests, and migration replay 13/13. Batches 3A and 3B were accepted and closed. The workflow was not changed in this increment.
+
+[[QA-SCENARIO-TRACEABILITY]] maps all 303 unique catalogue IDs. Its dispositions are 52 PASS, 3 FAIL, 5 BLOCKED, 241 NOT RUN, and 2 NOT APPLICABLE. These are scenario counts, separate from automated assertions and [[TASK-UAT-001]] physical acceptance. Scope exclusions and governing decisions are recorded per row.
+
+| Finding | Evidence and disposition |
+|---|---|
+| Invalid permission metadata | Medium defensive defect. Baseline reflective guard test passed 6/11: four malformed combinations were admitted and one produced a TypeError instead of 403. No active route with a malformed declaration was identified. The server guard now rejects present declarations unless they are nonempty arrays of registered permissions. Missing both still denies, and valid role and all/any semantics are unchanged. Focused green run passed 13/13. |
+| Insert-only fixture safety | Permanent test invokes the actual CLI in a unique migrated schema within verified loopback `neo_hris_test`. The first invocation inserts the fixture, the second is rejected, the complete fixture snapshot is equal, and statement triggers guard against DELETE and TRUNCATE. Focused run including the existing F-06 cases passed 6/6 across two suites. |
+| Tenant status test isolation | The first full run passed 110/111. The old enum query picked up duplicate types from the new fixture schemas. The query now scopes to the current schema and retains the existing enum and invalid-value assertions. This is a test harness correction. |
+| D-031 Manager visibility | Catalogue TC-SYS-042 expects the approved detail-only rule. The existing suite asserts HTTP 200 with only the manager's own row. No cross-employee disclosure was observed. Hold the affected release assertion for founder adjudication of the manager self-list behavior. |
+| AUTH-P-10 refresh grace | TC-AUTH-024 and TC-SYS-007 expect exactly one successor and reuse inside grace. The existing suite asserts three family rows with one active tip. No revocation bypass was observed. Hold the affected release assertion for founder adjudication of the grace recovery behavior. |
+
+Prioritize remaining CSRF denial cases, session/principal invariants, cross-tenant mutation no-change, sensitive log assertions, and attendance/leave atomic rollback. Legal/production security review requirements remain separate from this MVP verification. Batch 3D, deferred half-day and transition rules, and other non-MVP work remain outside this increment. M2/M3 stay closed and M5 remains accepted.
+
+Local verification: replayed 13/13 migrations in each of two isolated loopback PostgreSQL 16 databases named `neo_hris_test`. API typecheck/build passed. After the schema-scope correction, `pnpm --filter @neo-hris/api test:e2e` passed 15 suites and 111/111 tests. The Web production build passed, both QA endpoints returned HTTP 200, and `pnpm --filter @neo-hris/web test:e2e` passed 7/7 with reseeding disabled. The UAT database was not accessed. The accepted remote Flutter result remains baseline evidence. The new changes have not run remotely.
+
+The independent source review found no unresolved Critical, High or Medium finding in the bounded guard and fixture work. Fixture tests require schema creation privileges, and repeated local runs leave their schemas in the disposable database. The two contract discrepancies remain open for adjudication.
+
 ## Historical Slice 1 task definition (2026-12-18)
 
 The following original task definition and progress log record the pre-merge scope.

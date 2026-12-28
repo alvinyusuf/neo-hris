@@ -48,7 +48,9 @@ describe('SYS-001 tenant status (integration)', () => {
       `SELECT e.enumlabel
          FROM pg_enum e
          JOIN pg_type t ON t.oid = e.enumtypid
+         JOIN pg_namespace n ON n.oid = t.typnamespace
         WHERE t.typname = 'tenant_status'
+          AND n.nspname = current_schema()
         ORDER BY e.enumsortorder`,
     );
     expect(values.map((row) => row.enumlabel)).toEqual(['ACTIVE', 'SUSPENDED']);

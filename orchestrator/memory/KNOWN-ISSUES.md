@@ -9,6 +9,11 @@ tags: [issues, risks, memory]
 
 # Known Issues and Open Investigations
 
+## Release adjudication (2026-12-28)
+
+- D-031 Manager detail-only scope and AUTH-P-10 concurrent refresh grace differ from existing tested behavior. See the precise assertions and impacted IDs in [[QA-SCENARIO-TRACEABILITY#Defects and contract differences]].
+- Malformed permission metadata was reproduced and fixed locally. Guard tests now verify fail-closed behavior, and the insert-only fixture path has permanent safety coverage. See [[TASK-QA-001#Prioritized traceability and negative coverage (2026-12-28)]].
+
 ## Stabilization priorities (2026-12-23)
 
 | Finding | Disposition | Next evidence |

@@ -9,7 +9,11 @@ tags: [handoff, memory]
 
 # Latest Agent Handoff
 
-## Current Web integration CI handoff (2026-12-28)
+## Current QA traceability handoff (2026-12-28)
+
+Batch 3A and Batch 3B are closed at `e6fdfc0`, with four green jobs in Actions run 52211201323. [[QA-SCENARIO-TRACEABILITY]] records all 303 catalogue scenarios. [[TASK-QA-001#Prioritized traceability and negative coverage (2026-12-28)]] records direct permission-metadata and insert-only seed regression evidence. D-031 Manager self-list behavior and AUTH-P-10 refresh successor behavior need founder adjudication before closing the affected release assertions. Batch 3D remains pending.
+
+## Earlier Web integration CI handoff (2026-12-28)
 
 Batch 3A is closed with baseline `a5e352f` and accepted Actions run 52209774356. The new isolated Web job passed local migration replay (13/13), insert-only fixture checks, application readiness and Playwright (7/7). Verify the Web integration job on draft PR #2 after founder commit and push. See [[TASK-QA-001#Web integration CI gate (2026-12-28)]].
 

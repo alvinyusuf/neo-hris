@@ -3,7 +3,7 @@ id: KNOWLEDGE-INDEX
 type: knowledge-index
 status: approved
 owner: orchestrator
-updated: 2026-12-19
+updated: 2026-12-28
 tags: [hris, knowledge-base, obsidian]
 ---
 
@@ -72,6 +72,7 @@ Entry point for project knowledge. Read this first, then follow only relevant li
 
 ## Quality
 - [[TEST-STRATEGY]] — testing approach and MVP demo coverage.
+- [[QA-SCENARIO-TRACEABILITY]] — scenario-level dispositions and execution evidence for the MVP QA catalogue.
 
 ## Templates
 All new Markdown docs must start from an appropriate template in `docs/99-templates/`.
@@ -88,3 +89,9 @@ All new Markdown docs must start from an appropriate template in `docs/99-templa
 - [[OBSIDIAN-SETUP]]
 
 A link marked TODO/planned is a forward reference, not proof the document exists. Create it from its template before using it as an implementation contract.
+
+## Change history
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-28 | Indexed the Batch 3C scenario-level QA traceability report. | qa |
