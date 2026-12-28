@@ -4,7 +4,7 @@ type: api-contract-index
 status: proposed
 owner: SA
 created: 2026-12-15
-updated: 2026-12-20
+updated: 2026-12-24
 tags: [hris, api, openapi, rest]
 ---
 
@@ -86,6 +86,13 @@ Legend: permission names follow [[PERMISSION-MATRIX]] (proposed naming). "Self/T
 | POST | `/holidays` | Create holiday | `holiday:manage` |
 | DELETE | `/holidays/{id}` | Delete holiday | `holiday:manage` |
 | GET | `/dashboard/summary` | HR dashboard counts | `dashboard:read:tenant` |
+
+For attendance events and daily summaries, `include_employee=true` optionally adds
+`employee: { full_name, employee_no }` for each row when the principal has both
+`attendance_event:read:tenant` and `employee:manage`. This projection uses employee
+references from the same tenant and returned page. The field is `null` when an
+authorized reference is unavailable and omitted unless requested and authorized.
+Filters, sorting, cursors, GPS field visibility, and clock responses are unchanged.
 
 Explicitly **not** in MVP: `DELETE /employees/{id}` (no hard delete), attendance correction/approval endpoints, multi-level leave approval, attachments, half-day leave (D-016), Super Admin endpoints (D-005).
 
@@ -323,6 +330,7 @@ Canonical EMP contract, 2026-12-18. These are design-level acceptance criteria; 
 
 | Date | Change | Author |
 |---|---|---|
+| 2026-12-24 | Documented optional name and NIP projection for authorized attendance list readers. | be |
 | 2026-12-18 | M-07: split work-location identity (`work_location:manage`) from attendance policy (`attendance_config:manage`), with reads accepting either; M-16: published company-settings GET/PATCH under `company_settings:manage`. Added identity/policy schemas and validation; noted the BA-owned matrix dependency. | SA |
 | 2026-12-18 | Final-review fixes: documented mobile refresh rotation in the response (H-1); finalized work-location reads to `work_location:manage`/`attendance_config:manage`/`employee:manage` (M-1) and `POST` to `work_location:manage` (M-2); published `is_active` under identity update and split create/update schemas (M-5, L-8); modeled the CSRF header (L-7). | SA |
 | 2026-12-18 | Finalized the EMP identity data/API contract: employee endpoint scoping (tenant/manager/self), `search`/`department_id`/`status` filters, `EmployeeCreateInput`/`EmployeeUpdateInput`, the `EMP_*` error codes, and AC-EMP-API-001..014. Flagged the canonical `400` validation status against the global `422` convention and left transition rules and the dual account link open. | SA |

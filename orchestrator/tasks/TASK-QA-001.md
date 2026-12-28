@@ -4,7 +4,7 @@ type: task
 status: in_progress
 owner: qa
 created: 2026-12-18
-updated: 2026-12-24
+updated: 2026-12-28
 priority: high
 tags: [hris, task, qa]
 ---
@@ -71,6 +71,26 @@ The checkout started clean on `qa/mvp-stabilization` at `a1cfc0a0ecc7e4b2c2d51ac
 - Correction: distinguish opaque lifecycle generation from token rotation. A still-owned expiry may retry once using the current bearer, with refresh single-flight scoped to its generation. Superseded requests cannot retry or clear a replacement session. Explicit protected calls capture generation before dispatch. Batch 1 storage ownership and logout snapshots continue to apply.
 - Green: `flutter analyze` passed with no issues. `flutter test --reporter expanded` passed 28/28. The focused run of `api_client_test.dart`, `auth_controller_test.dart` and `qa_checkpoint_auth_session_test.dart` passed 25/25 (7 API client, 9 controller, 9 checkpoint). The gated delayed request recovered after exactly one refresh and four dispatches. Cross-session tests covered delayed unauthorized, matching bearer text across generations, and independent refresh of the replacement session.
 - Independent source review of the supplied diff excerpts found no unresolved Critical, High or Medium issue. A stale request may still return its original error by design. No device retest, UAT data operation or remote workflow was needed for local verification.
+
+## Web attendance identity (2026-12-24)
+
+Started clean at `793e5340be66bc70a0b37cb9b38d166e5ae0cd4d` on `qa/mvp-stabilization`, matching the origin tracking reference. The GitHub connector returned no push or pull request workflow runs for this SHA.
+
+Both attendance tables previously received only `employee_id` and displayed no employee identity. Existing employee APIs had no bounded batch-by-ID lookup. The additive `include_employee=true` option on the event and daily list endpoints returns only name and NIP, keyed to each row, when the principal already has both tenant attendance read and employee management. The lookup is batched by unique employee IDs on the returned page and constrained to the principal's tenant. The existing page metadata, filters, GPS visibility and attendance behavior remain intact. The Web uses a matching own principal identity where applicable and displays a fallback when there is no authorized reference.
+
+Permanent tests: `apps/api/test/attendance.e2e-spec.ts` covers both endpoints, multiple employees, pagination, self permission, and distinct populated tenants. `apps/web/e2e/mvp.spec.ts` verifies row correlation and existing columns in both tables and uses deterministic response fixtures for null and omitted identity after a live authorized API call. Independent review of supplied source evidence found no unresolved Critical, High or Medium issue.
+
+Verification completed locally on 2026-12-28 using PostgreSQL 16 in loopback-only `neo-hris-qa-attendance`, database `neo_hris_test`, and QA API/Web ports 3301/3300. Migration replay applied 13 existing migrations. Browser fixture initialization used insert-only data and disabled Playwright reseeding. The UAT database was not used.
+
+| Check | Result |
+|---|---|
+| `pnpm --filter @neo-hris/api typecheck` and `build` | PASS |
+| `pnpm --filter @neo-hris/api test:e2e --runTestsByPath test/attendance.e2e-spec.ts` | PASS, 12/12 |
+| `pnpm --filter @neo-hris/web build` in production and `typecheck` | PASS |
+| `pnpm --filter @neo-hris/web test:e2e -g 'HR sees the matching employee name and NIP'` | PASS, 1/1 |
+| `pnpm --filter @neo-hris/web test:e2e` | PASS, 7/7 |
+
+The missing-reference state was exercised using browser fixtures; live database records retain their foreign-key integrity. This closes the attendance identity defect locally. Remote CI remains unverified.
 
 ## Historical Slice 1 task definition (2026-12-18)
 

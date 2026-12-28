@@ -25,6 +25,13 @@ export class AttRepository {
     return this.prisma.employee.findFirst({ where: { tenantId, id: employeeId } });
   }
 
+  listEmployeeIdentities(tenantId: string, employeeIds: string[]) {
+    return this.prisma.employee.findMany({
+      where: { tenantId, id: { in: employeeIds } },
+      select: { id: true, fullName: true, employeeNo: true },
+    });
+  }
+
   findTenant(tenantId: string): Promise<Tenant | null> {
     return this.prisma.tenant.findUnique({ where: { id: tenantId } });
   }

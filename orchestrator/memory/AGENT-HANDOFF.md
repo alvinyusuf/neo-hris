@@ -3,13 +3,17 @@ id: AGENT-HANDOFF
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-24
+updated: 2026-12-28
 tags: [handoff, memory]
 ---
 
 # Latest Agent Handoff
 
-## Current mobile regression handoff (2026-12-24)
+## Current Web attendance handoff (2026-12-28)
+
+[[TASK-QA-001#Web attendance identity (2026-12-24)]] records the correction on baseline `793e534`. Authorized readers now see name and NIP in the event and daily tables. Local attendance E2E passed 12/12 and Playwright passed 7/7. Verify the next GitHub Actions run after founder review, commit and push. UAT remains complete and its database was preserved.
+
+## Earlier mobile regression handoff (2026-12-24)
 
 [[TASK-QA-001#Mobile delayed-401 verification (2026-12-24)]] records the red/green test and locally verified correction on baseline `a1cfc0a`. A delayed expiry from the same session can retry once with the rotated bearer. Superseded sessions cannot retry or clear the replacement, and refresh flights are scoped by generation. Verify GitHub Actions after founder commit/push. Attendance employee identity stays outside this batch.
 

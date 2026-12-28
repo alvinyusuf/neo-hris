@@ -2,18 +2,24 @@
 
 import { useEffect, useState } from "react";
 import { ApiError, apiFetch } from "@/lib/api";
+import { usePrincipal } from "@/lib/use-session";
 
-type AttendanceEvent = {
-  id: string;
+type EmployeeIdentity = { full_name: string; employee_no: string };
+
+type AttendanceRecord = {
   employee_id: string;
+  employee?: EmployeeIdentity | null;
+};
+
+type AttendanceEvent = AttendanceRecord & {
+  id: string;
   type: "IN" | "OUT";
   occurred_at: string;
   work_location_id: string | null;
 };
 
-type AttendanceDay = {
+type AttendanceDay = AttendanceRecord & {
   id: string;
-  employee_id: string;
   work_date: string;
   first_clock_in_at: string | null;
   last_clock_out_at: string | null;
@@ -25,6 +31,11 @@ const formatDateTime = (value: string | null) =>
   value ? new Date(value).toLocaleString("id-ID") : "—";
 
 export default function AttendancePage() {
+  const principal = usePrincipal();
+  const includeEmployee =
+    principal?.permissions.includes("attendance_event:read:tenant") === true &&
+    principal.permissions.includes("employee:manage");
+  const ownEmployee = principal?.employee;
   const [events, setEvents] = useState<AttendanceEvent[]>([]);
   const [days, setDays] = useState<AttendanceDay[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -32,11 +43,13 @@ export default function AttendancePage() {
 
   useEffect(() => {
     let cancelled = false;
+    const query = new URLSearchParams({ limit: "50" });
+    if (includeEmployee) query.set("include_employee", "true");
     void (async () => {
       try {
         const [eventPage, dayPage] = await Promise.all([
-          apiFetch<{ data: AttendanceEvent[] }>("/attendance/events?limit=50"),
-          apiFetch<{ data: AttendanceDay[] }>("/attendance/days?limit=50"),
+          apiFetch<{ data: AttendanceEvent[] }>(`/attendance/events?${query}`),
+          apiFetch<{ data: AttendanceDay[] }>(`/attendance/days?${query}`),
         ]);
         if (!cancelled) {
           setEvents(eventPage.data);
@@ -55,7 +68,16 @@ export default function AttendancePage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [includeEmployee]);
+
+  function employeeLabel(record: AttendanceRecord) {
+    const identity =
+      (includeEmployee ? record.employee : null) ??
+      (ownEmployee?.id === record.employee_id ? ownEmployee : null);
+    return identity
+      ? `${identity.full_name} (${identity.employee_no})`
+      : "Identitas karyawan tidak tersedia";
+  }
 
   return (
     <div className="stack">
@@ -90,6 +112,7 @@ export default function AttendancePage() {
             <table>
               <thead>
                 <tr>
+                  <th scope="col">Karyawan (NIP)</th>
                   <th scope="col">Waktu</th>
                   <th scope="col">Tipe</th>
                   <th scope="col">Lokasi kerja</th>
@@ -98,6 +121,7 @@ export default function AttendancePage() {
               <tbody>
                 {events.map((event) => (
                   <tr key={event.id}>
+                    <td>{employeeLabel(event)}</td>
                     <td>{formatDateTime(event.occurred_at)}</td>
                     <td>{event.type}</td>
                     <td>{event.work_location_id ?? "—"}</td>
@@ -122,6 +146,7 @@ export default function AttendancePage() {
             <table>
               <thead>
                 <tr>
+                  <th scope="col">Karyawan (NIP)</th>
                   <th scope="col">Tanggal</th>
                   <th scope="col">Masuk pertama</th>
                   <th scope="col">Keluar terakhir</th>
@@ -131,6 +156,7 @@ export default function AttendancePage() {
               <tbody>
                 {days.map((day) => (
                   <tr key={day.id}>
+                    <td>{employeeLabel(day)}</td>
                     <td>{day.work_date}</td>
                     <td>{formatDateTime(day.first_clock_in_at)}</td>
                     <td>{formatDateTime(day.last_clock_out_at)}</td>
