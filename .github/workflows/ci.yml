@@ -110,6 +110,132 @@ jobs:
       - name: Run full backend E2E suite
         run: pnpm --filter @neo-hris/api test:e2e
 
+  web-integration:
+    name: Web integration (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: neo_hris_ci
+          POSTGRES_PASSWORD: ci-fixture-only
+          POSTGRES_DB: neo_hris_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U neo_hris_ci -d neo_hris_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      JWT_SECRET: ci-fixture-jwt-only
+      IP_HASH_SECRET: ci-fixture-ip-hash-only
+      AUTH_IDENTITY_KEYS: '{"1":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc="}'
+      AUTH_IDENTITY_KEY_ACTIVE_VERSION: '1'
+      ALLOW_DEMO_SEED: 'false'
+      E2E_SEED: '0'
+      API_PORT: '3301'
+      WEB_ORIGIN: http://127.0.0.1:3300
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:3301/api/v1
+      PLAYWRIGHT_BASE_URL: http://127.0.0.1:3300
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Enable pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.9.1
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify PostgreSQL service
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: |
+          target=$(docker exec -e PGPASSWORD=ci-fixture-only "$POSTGRES_CONTAINER" \
+            psql -X -h 127.0.0.1 -U neo_hris_ci -d neo_hris_test -Atc 'SELECT current_database()')
+          test "$target" = neo_hris_test
+          echo "DATABASE_URL=postgresql://neo_hris_ci:ci-fixture-only@127.0.0.1:${POSTGRES_PORT}/neo_hris_test" >> "$GITHUB_ENV"
+
+      - name: Generate Prisma Client
+        run: pnpm --filter @neo-hris/api prisma:generate
+
+      - name: Validate Prisma schema
+        run: pnpm --filter @neo-hris/api prisma:validate
+
+      - name: Replay migrations
+        run: pnpm --filter @neo-hris/api exec prisma migrate deploy --schema prisma/schema.prisma
+
+      - name: Initialize empty database fixtures
+        env:
+          NODE_ENV: test
+          ALLOW_DEMO_SEED: 'true'
+        run: pnpm --filter @neo-hris/api seed:demo --insert-only
+
+      - name: Install Chromium
+        run: pnpm --filter @neo-hris/web exec playwright install --with-deps chromium
+
+      - name: Build API and Web
+        run: |
+          pnpm --filter @neo-hris/api build
+          NODE_ENV=production pnpm --filter @neo-hris/web build
+
+      - name: Start applications and run Playwright
+        shell: bash
+        run: |
+          diagnostics=$(mktemp -d)
+          api_pid=
+          web_pid=
+          cleanup() {
+            for pid in "$web_pid" "$api_pid"; do
+              if [[ -n "$pid" ]]; then
+                kill "$pid" 2>/dev/null || true
+                wait "$pid" 2>/dev/null || true
+              fi
+            done
+          }
+          trap cleanup EXIT
+          trap 'exit 130' INT
+          trap 'exit 143' TERM
+
+          wait_for_http() {
+            local name=$1 url=$2 pid=$3 status=000 child_status=0
+            for ((attempt=1; attempt<=30; attempt++)); do
+              if ! kill -0 "$pid" 2>/dev/null; then
+                wait "$pid" || child_status=$?
+                echo "::error::$name exited before HTTP readiness (exit $child_status, last HTTP status $status)"
+                return 1
+              fi
+              status=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 2 "$url") || status=000
+              if [[ "$status" == 200 ]]; then
+                echo "$name ready (HTTP $status)"
+                return 0
+              fi
+              sleep 1
+            done
+            echo "::error::$name readiness timed out (last status $status)"
+            return 1
+          }
+
+          NODE_ENV=test node apps/api/dist/main.js >"$diagnostics/api.log" 2>&1 &
+          api_pid=$!
+          NODE_ENV=production node apps/web/node_modules/next/dist/bin/next start apps/web --hostname 127.0.0.1 --port 3300 >"$diagnostics/web.log" 2>&1 &
+          web_pid=$!
+
+          wait_for_http API "$NEXT_PUBLIC_API_URL/health" "$api_pid"
+          wait_for_http Web "$WEB_ORIGIN/login" "$web_pid"
+          pnpm --filter @neo-hris/web test:e2e
+
   flutter:
     name: Flutter (analyze, test)
     runs-on: ubuntu-latest

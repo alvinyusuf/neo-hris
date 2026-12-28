@@ -9,7 +9,11 @@ tags: [handoff, memory]
 
 # Latest Agent Handoff
 
-## Current backend integration CI handoff (2026-12-28)
+## Current Web integration CI handoff (2026-12-28)
+
+Batch 3A is closed with baseline `a5e352f` and accepted Actions run 52209774356. The new isolated Web job passed local migration replay (13/13), insert-only fixture checks, application readiness and Playwright (7/7). Verify the Web integration job on draft PR #2 after founder commit and push. See [[TASK-QA-001#Web integration CI gate (2026-12-28)]].
+
+## Earlier backend integration CI handoff (2026-12-28)
 
 Draft PR #2 baseline `481d218` passed the existing Node and Flutter jobs in GitHub Actions run 52208890415. The dedicated backend job uses ephemeral PostgreSQL 16 and the complete API E2E suite. See [[TASK-QA-001#Backend integration CI gate (2026-12-28)]]. Verify the added job on GitHub after founder review, commit and push.
 

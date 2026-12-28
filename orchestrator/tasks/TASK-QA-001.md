@@ -102,6 +102,18 @@ Independent static review found no unresolved Critical, High or Medium issue. A 
 
 Local verification used the already installed workspace dependencies on Windows with Node 24.22.2, pnpm 12.9.1, Docker 29.10.1, and a fresh `neo-hris-qa-ci-gate` container published only on loopback. After verifying `neo_hris_test`, API `prisma:generate`, `prisma:validate`, `exec prisma migrate deploy --schema prisma/schema.prisma` (13/13), `typecheck`, `build`, and `test:e2e` all passed in order. The complete E2E run passed 13 suites and 97 tests with no skipped tests. Workflow YAML checks confirmed that triggers and existing Node/Flutter jobs are unchanged, the fixture key is 32 bytes, and the integration steps are ordered correctly. No UAT database was accessed.
 
+## Web integration CI gate (2026-12-28)
+
+Started clean on `qa/mvp-stabilization` at `a5e352f819f5cee8221f7bdc97aa99654732d23c`, matching origin and the head of open draft PR #2. [Actions run 52209774356](https://github.com/alvinyusuf/neo-hris/actions/runs/52209774356) passed all three existing jobs. Backend integration replayed 13/13 migrations and passed 97/97 tests across 13 suites. The accepted Flutter suite passed 28/28. Batch 3A is closed.
+
+The new Web job uses Node 22, pnpm 12.9.1, frozen install and a distinct ephemeral PostgreSQL 16 service. Before exporting its loopback URL, it checks service health and verifies `current_database() = neo_hris_test`. It generates the Prisma client, validates the schema, and replays migrations. The existing synthetic demo definition is initialized with `seed:demo --insert-only`, which preserves the existing seed guard, checks that the test database has no tenants, and never calls cleanup. The explicit seed authorization is limited to that step. Playwright runs with `E2E_SEED=0`.
+
+The Web job installs Chromium and its Linux dependencies, builds the API and production Next.js Web with the explicit public API URL, then starts separate Node processes at QA ports 3300/3301. Origins use the same loopback host. Bounded HTTP 200 checks gate Playwright. Readiness failures report process exit and HTTP status without publishing raw application logs. Exit and cancellation cleanup is scoped to the started process IDs.
+
+Independent source review found no unresolved Critical, High or Medium issue. The new job still requires verification on Ubuntu/Node 22 after founder push, including the GitHub service-port mapping and Chromium system dependency installation.
+
+Local verification used Windows, Node 24.22.2, pnpm 12.9.1, Docker 29.10.1, and installed Chromium. A fresh loopback-only `neo-hris-qa-web-gate` PostgreSQL 16 container was verified as `neo_hris_test`. Prisma generate/validate and migration replay (13/13) passed. API and Web typecheck/build passed. The insert-only fixture succeeded once and refused a repeat on the populated database. The original F-06 guard suite passed 5/5. API health and Web login both returned HTTP 200, then the full Playwright suite passed 7/7 in 8.9 seconds with reseeding disabled. Workflow YAML assertions and Bash syntax checks passed. No UAT database operation was performed.
+
 ## Historical Slice 1 task definition (2026-12-18)
 
 The following original task definition and progress log record the pre-merge scope.

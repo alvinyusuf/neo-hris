@@ -5,6 +5,7 @@ import { assertSafeSeedTarget } from './seed-guard';
 /**
  * Deterministic local demo fixture. NON-PRODUCTION ONLY.
  * Requires ALLOW_DEMO_SEED=true and DATABASE_URL naming neo_hris_test/e2e.
+ * Use --insert-only for a newly migrated, empty neo_hris_test database.
  */
 const TENANT = '00000000-0000-4000-8000-000000000001';
 const LOCATION = '00000000-0000-4000-8000-000000000002';
@@ -54,9 +55,16 @@ async function main(): Promise<void> {
     nodeEnv: process.env.NODE_ENV,
   });
   const passwordHash = await hash(PASSWORD, { memoryCost: 19456, timeCost: 2, parallelism: 1 });
+  const insertOnly = process.argv.includes('--insert-only');
 
   await prisma.$transaction(async (tx) => {
-    await cleanup(tx);
+    if (insertOnly) {
+      if (target.databaseName !== 'neo_hris_test' || await tx.tenant.count() !== 0) {
+        throw new Error('Refusing insert-only seed: expected an empty neo_hris_test database.');
+      }
+    } else {
+      await cleanup(tx);
+    }
     const leaveYear = new Date().getUTCFullYear();
 
     await tx.tenant.create({ data: { id: TENANT, name: 'Demo Company', companyCode: 'demo' } });
