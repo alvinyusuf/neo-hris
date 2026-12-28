@@ -9,7 +9,11 @@ tags: [handoff, memory]
 
 # Latest Agent Handoff
 
-## Current Web attendance handoff (2026-12-28)
+## Current backend integration CI handoff (2026-12-28)
+
+Draft PR #2 baseline `481d218` passed the existing Node and Flutter jobs in GitHub Actions run 52208890415. The dedicated backend job uses ephemeral PostgreSQL 16 and the complete API E2E suite. See [[TASK-QA-001#Backend integration CI gate (2026-12-28)]]. Verify the added job on GitHub after founder review, commit and push.
+
+## Earlier Web attendance handoff (2026-12-28)
 
 [[TASK-QA-001#Web attendance identity (2026-12-24)]] records the correction on baseline `793e534`. Authorized readers now see name and NIP in the event and daily tables. Local attendance E2E passed 12/12 and Playwright passed 7/7. Verify the next GitHub Actions run after founder review, commit and push. UAT remains complete and its database was preserved.
 

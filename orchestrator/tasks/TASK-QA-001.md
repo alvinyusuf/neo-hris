@@ -92,6 +92,16 @@ Verification completed locally on 2026-12-28 using PostgreSQL 16 in loopback-onl
 
 The missing-reference state was exercised using browser fixtures; live database records retain their foreign-key integrity. This closes the attendance identity defect locally. Remote CI remains unverified.
 
+## Backend integration CI gate (2026-12-28)
+
+Started clean on `qa/mvp-stabilization` at `481d21808bc0fc001bbec8283ea9f16e72664db5`, matching the origin tracking ref and remote branch. Draft PR #2 targets `main`. [GitHub Actions run 52208890415](https://github.com/alvinyusuf/neo-hris/actions/runs/52208890415) completed successfully for that baseline. Node passed frozen install, lint, Prisma generation, typecheck and build. Flutter passed analyze and tests.
+
+The new job is separate from those two jobs and uses Node 22, pnpm 12.9.1 and an ephemeral `postgres:16-alpine` service. It checks service readiness, then verifies `current_database() = neo_hris_test` against the exact service container before exporting a loopback URL using its published port. It generates and validates Prisma Client against the committed schema, runs `migrate deploy`, and executes the unfiltered `test:e2e` script. Public synthetic job fixtures set `NODE_ENV=test`, `JWT_SECRET`, `IP_HASH_SECRET`, a 32-byte `AUTH_IDENTITY_KEYS` entry and `AUTH_IDENTITY_KEY_ACTIVE_VERSION`. Demo reseeding is disabled. No developer .env, UAT or production credentials are used.
+
+Independent static review found no unresolved Critical, High or Medium issue. A remote run of the added job is still required to verify service port mapping, clean install and execution on GitHub's Ubuntu runner with Node 22.
+
+Local verification used the already installed workspace dependencies on Windows with Node 24.22.2, pnpm 12.9.1, Docker 29.10.1, and a fresh `neo-hris-qa-ci-gate` container published only on loopback. After verifying `neo_hris_test`, API `prisma:generate`, `prisma:validate`, `exec prisma migrate deploy --schema prisma/schema.prisma` (13/13), `typecheck`, `build`, and `test:e2e` all passed in order. The complete E2E run passed 13 suites and 97 tests with no skipped tests. Workflow YAML checks confirmed that triggers and existing Node/Flutter jobs are unchanged, the fixture key is 32 bytes, and the integration steps are ordered correctly. No UAT database was accessed.
+
 ## Historical Slice 1 task definition (2026-12-18)
 
 The following original task definition and progress log record the pre-merge scope.

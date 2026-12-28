@@ -1,7 +1,5 @@
 name: CI
 
-# CI is a pipeline definition only. It is not executed in this environment
-# (no Docker daemon, no Flutter SDK, and no pnpm install has been run yet).
 on:
   push:
     branches: [main]
@@ -46,6 +44,71 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+  backend-integration:
+    name: Backend integration (PostgreSQL, migrations, E2E)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: neo_hris_ci
+          POSTGRES_PASSWORD: ci-fixture-only
+          POSTGRES_DB: neo_hris_test
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U neo_hris_ci -d neo_hris_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    # Public synthetic fixtures for this ephemeral job only.
+    env:
+      NODE_ENV: test
+      ALLOW_DEMO_SEED: 'false'
+      JWT_SECRET: ci-fixture-jwt-only
+      IP_HASH_SECRET: ci-fixture-ip-hash-only
+      AUTH_IDENTITY_KEYS: '{"1":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc="}'
+      AUTH_IDENTITY_KEY_ACTIVE_VERSION: '1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Enable pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.9.1
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify PostgreSQL service
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+        run: |
+          target=$(docker exec -e PGPASSWORD=ci-fixture-only "$POSTGRES_CONTAINER" \
+            psql -X -h 127.0.0.1 -U neo_hris_ci -d neo_hris_test -Atc 'SELECT current_database()')
+          test "$target" = neo_hris_test
+          echo "DATABASE_URL=postgresql://neo_hris_ci:ci-fixture-only@127.0.0.1:${POSTGRES_PORT}/neo_hris_test" >> "$GITHUB_ENV"
+
+      - name: Generate Prisma Client
+        run: pnpm --filter @neo-hris/api prisma:generate
+
+      - name: Validate Prisma schema
+        run: pnpm --filter @neo-hris/api prisma:validate
+
+      - name: Replay migrations
+        run: pnpm --filter @neo-hris/api exec prisma migrate deploy --schema prisma/schema.prisma
+
+      - name: Run full backend E2E suite
+        run: pnpm --filter @neo-hris/api test:e2e
 
   flutter:
     name: Flutter (analyze, test)
