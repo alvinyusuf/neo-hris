@@ -1,12 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { Employee, Prisma, Session, Tenant, User } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { AuditService } from '../audit/audit.service';
 
 export type SessionWithRelations = Session & { user: User; tenant: Tenant };
 
 @Injectable()
 export class AuthRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   findTenantByCompanyCode(companyCode: string): Promise<Tenant | null> {
     return this.prisma.tenant.findUnique({ where: { companyCode } });
@@ -42,6 +46,45 @@ export class AuthRepository {
     return this.prisma.session.findFirst({
       where: { familyId, revokedAt: null, rotatedAt: null },
       orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  findLiveSessionIdentity(familyId: string, now: Date) {
+    return this.prisma.session.findFirst({
+      where: {
+        familyId,
+        rotatedAt: null,
+        revokedAt: null,
+        expiresAt: { gt: now },
+        absoluteExpiresAt: { gt: now },
+      },
+      select: {
+        familyId: true,
+        tenantId: true,
+        userId: true,
+        user: { select: { tenantId: true, role: true, status: true, mustChangePassword: true } },
+        tenant: { select: { status: true } },
+      },
+    });
+  }
+
+  async revokeMismatchedFamily(session: Pick<Session, 'familyId' | 'tenantId' | 'userId'>): Promise<void> {
+    const { familyId, tenantId, userId } = session;
+    await this.prisma.$transaction(async (tx) => {
+      const revoked = await tx.session.updateMany({
+        where: { familyId, tenantId, userId, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      if (revoked.count > 0) {
+        await this.audit.record(tx, {
+          tenantId,
+          actorType: 'SYSTEM',
+          action: 'auth.session.revoked',
+          entityType: 'session_family',
+          entityId: familyId,
+          metadata: { userId, reason: 'principal_mismatch' },
+        });
+      }
     });
   }
 

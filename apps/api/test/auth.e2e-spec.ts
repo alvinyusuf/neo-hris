@@ -3,7 +3,6 @@ process.env.AUTH_IDENTITY_KEYS ??= JSON.stringify({ 1: Buffer.alloc(32, 7).toStr
 process.env.AUTH_IDENTITY_KEY_ACTIVE_VERSION ??= '1';
 
 import { INestApplication, ValidationPipe } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { hash as argon2Hash } from '@node-rs/argon2';
 import { createHash, randomUUID } from 'node:crypto';
@@ -437,19 +436,22 @@ describe('SYS-001 authentication core (e2e)', () => {
     expect(me.body.employee).toBeNull();
   });
 
-  it('denies an unknown role through the permission guard', async () => {
-    const jwt = app.get(JwtService);
-    const token = await jwt.signAsync({
-      sub: USER_A,
-      tid: TENANT_A,
-      sid: randomUUID(),
-      role: 'SUPER_ADMIN',
-    });
-    const response = await api()
-      .get('/api/v1/auth/me')
-      .set('Authorization', `Bearer ${token}`)
-      .expect(403);
-    expect(response.body.code).toBe('AUTH_FORBIDDEN');
+  it('denies an unknown persisted role through the permission guard', async () => {
+    const first = await login({
+      company_code: 'auth-a-test',
+      email: SHARED_EMAIL,
+      password: PASSWORD,
+    }).expect(200);
+    await prisma.user.update({ where: { id: USER_A }, data: { role: 'SUPER_ADMIN' } });
+    try {
+      const response = await api()
+        .get('/api/v1/auth/me')
+        .set('Authorization', `Bearer ${(first.body as TokenResponse).access_token}`)
+        .expect(403);
+      expect(response.body.code).toBe('AUTH_FORBIDDEN');
+    } finally {
+      await prisma.user.update({ where: { id: USER_A }, data: { role: 'EMPLOYEE' } });
+    }
   });
 
   it('rejects a wrong current password and a weak new password', async () => {

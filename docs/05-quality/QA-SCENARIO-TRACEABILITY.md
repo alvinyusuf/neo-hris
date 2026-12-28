@@ -442,6 +442,19 @@ No test suite was re-run to build the baseline record. The CI run executed the e
 
 Catalogue rows without a matched complete assertion remain NOT RUN. Green CI and historical UAT do not close the two observed contract differences or the untested sensitive-data and transaction cases. No architecture, schema, permissions, or founder decisions were changed by this traceability inventory.
 
+## Batch 3C.1 supplemental execution evidence
+
+Local checkpoint `9859c7b` followed the accepted four-job baseline on [Actions run 52246315030](https://github.com/alvinyusuf/neo-hris/actions/runs/52246315030). The following evidence supplements the 303-row baseline without treating partial assertions as full dispositions.
+
+| Scenario or contract | Local executed assertion | Disposition impact |
+|---|---|---|
+| TC-AUTH-017 and TC-SYS-010; D-008 | [Immediate access rejection after logout](../../apps/api/test/session-authorization.e2e-spec.ts#L98) | Adds a protected-access assertion. Browser cookie expiry remains separate. |
+| TC-AUTH-019 and TC-AUTH-050; D-034 | [Current family preserved and other family denied](../../apps/api/test/session-authorization.e2e-spec.ts#L108) | Adds access-token evidence to prior refresh and password evidence. |
+| TC-AUTH-026 and TC-SYS-008; D-008 | [Rotation and access rejection after reuse](../../apps/api/test/session-authorization.e2e-spec.ts#L116) | Protected-access assertion verified. Does not close the distinct reuse-audit assertion. |
+| AUTH §4.2; D-005 | [Signed identity mismatch, inactive accounts, live role and password status](../../apps/api/test/session-authorization.e2e-spec.ts#L142) | Baseline red and corrected green establish the bounded guard behavior. |
+| TC-AUTH-024 and TC-SYS-007; AUTH-P-10 | Sequential retry returned a different credential and three rows in a local probe, consistent with prior concurrent row-count evidence. Sliding expiry and disabled/suspended grace probes also failed. | FAIL retained. See [[TASK-QA-001#Batch 3C.1 session security and contract adjudication]]. |
+| TC-SYS-042; D-031 | Source confirmed intersection of own identity, tenant, and requested filters. Prior E2E still establishes 200 with one own row. | FAIL retained pending founder approval. |
+
 ## Recommendation
 
 Release-sensitive adjudication: hold a release approval that relies on Manager detail-only or refresh-grace behavior until the owner resolves the observed differences at the two contract boundaries. The cases are not evidence of data disclosure or a bypass. Prioritize direct assertions for identity/session invariants, tenant boundaries and transactional rollback. Keep Batch 3D, non-MVP features and deferred refinements outside this increment.
@@ -455,3 +468,4 @@ Release-sensitive adjudication: hold a release approval that relies on Manager d
 | Date | Change | Author |
 |---|---|---|
 | 2026-12-28 | Added initial 303-row evidence inventory for the accepted Batch 3B baseline. | qa |
+| 2026-12-28 | Added Batch 3C.1 session regressions and retained AUTH-P-10 and D-031 adjudication. | orchestrator |

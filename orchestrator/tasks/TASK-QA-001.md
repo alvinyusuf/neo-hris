@@ -134,6 +134,36 @@ Local verification: replayed 13/13 migrations in each of two isolated loopback P
 
 The independent source review found no unresolved Critical, High or Medium finding in the bounded guard and fixture work. Fixture tests require schema creation privileges, and repeated local runs leave their schemas in the disposable database. The two contract discrepancies remain open for adjudication.
 
+## Batch 3C.1 session security and contract adjudication
+
+The clean `qa/mvp-stabilization` checkout, origin tracking ref, GitHub branch and draft PR #2 all matched `9859c7b1b8a894d4841ed721e54e245cbea0327e`. [Actions run 52246315030](https://github.com/alvinyusuf/neo-hris/actions/runs/52246315030) succeeded on all four jobs. Baseline accepted counts: backend 111/111 across 15 suites, Flutter 28/28, Playwright 7/7, and PostgreSQL migrations 13/13. The new working-tree changes are separate from that run.
+
+**Confirmed High access-authorization defect.** The signature-only guard accepted unexpired tokens after logout, other-family revocation after self-service password change (D-034), and refresh reuse revocation. It also accepted stale administrator permissions and missed newly required password changes. All twelve baseline tests in `session-authorization.e2e-spec.ts` failed, returning HTTP 200 where the approved gate denies. Missing/expired families, disabled users, suspended tenants and signed identity mismatch cases were covered. Identity mismatch probes used trusted synthetic signatures and do not establish token forgery.
+
+The guard now requires a live unrotated family tip with valid sliding and absolute lifetimes, matches `sid`, `sub`, and `tid` with stored identity, and uses current user/tenant status and authoritative role/password state. A signed claim mismatch revokes only the verified stored family and writes a sanitized SYSTEM audit record in the same transaction. Normal rotation and D-034 current-family access remain usable. Focused auth/session regression passed 39/39 across two suites. The independent static review found no unresolved Critical/High/Medium finding in this correction. Requests that already passed authorization may finish during concurrent revocation. Database errors fail closed, with 503 mapping and existing JWT issuer/audience configuration outside this correction.
+
+### AUTH-P-10 release adjudication
+
+The approved 30-second grace, one successor, hash-only refresh storage, and immutable 30-day cap remain authoritative. In addition to the existing concurrent E2E assertion for three rows and one active tip, five isolated diagnostic expectations failed. A sequential retry returned a different refresh credential and created a third row. The API also returned 200 for an elapsed sliding lifetime on an unrotated token and a rotated predecessor, and for replay inside grace after disabling the user or suspending the tenant. These are release-relevant refresh issuance findings. The protected-route guard now checks live account and session state, while the confirmed refresh issuance paths remain open.
+
+Proposed follow-up:
+
+1. Enforce presented and successor sliding expiry and current account status before issuing credentials, including on the grace path and under the transaction's concurrency controls. Preserve the absolute family anchor and outside-grace revocation.
+2. For exact successor reuse with hash-only storage, assess a reviewed versioned server-keyed reconstruction design using an established primitive and committed successor context. Store the refresh hash only and verify reconstruction against that hash before returning it. One atomic predecessor transition creates one successor. An eligible retry returns the existing successor without extending either lifetime or moving the family tip.
+3. Obtain founder approval for key lifecycle, domain separation, migration metadata if needed, and rollout rules for already-random successors that cannot be recovered from hashes. An unavailable key or inconsistent row must fail closed. Durable recoverable refresh storage would require a separate change to the accepted policy. No new cryptographic design, migration or refresh change was implemented.
+4. Before closure require deterministic sequential and concurrent identity equality, exactly two family rows with one live tip, grace/expiry boundary tests, revoked and disabled/suspended cases, previous-key and missing-key rollout cases, outside-grace reuse, unchanged timestamps and Web-cookie/mobile-JSON transport parity.
+
+### D-031 founder clarification pending
+
+Recommendation: allow a Manager's employee listing to contain only their own employee record. Keep direct-report detail access and keep direct-report listing outside MVP. The current list intersects the authenticated tenant and own employee ID with status, department, search and cursor filters. A missing employee link returns an empty page. Detail checks tenant scope and the actual direct-report relationship. No permission or D-031 change was made. TC-SYS-042 remains FAIL against the current approved wording until the founder decides.
+
+### Local verification
+
+- Prisma Client generation and schema validation passed. Fresh PostgreSQL 16 migration replay applied 13/13 in separate loopback-only `neo_hris_test` instances for API and browser verification.
+- API typecheck/build and full backend E2E passed: 16 suites, 123/123 tests. The five deliberate AUTH-P-10 diagnostics remain separate from the passing regression suite.
+- Flutter analyze passed and the full unit suite passed 28/28. The Web production build passed, both HTTP readiness endpoints returned 200, and full Playwright passed 7/7 with reseeding disabled.
+- `git diff --check` passed. No UAT database operation or Git write was performed. The new changes have not run in GitHub Actions.
+
 ## Historical Slice 1 task definition (2026-12-18)
 
 The following original task definition and progress log record the pre-merge scope.

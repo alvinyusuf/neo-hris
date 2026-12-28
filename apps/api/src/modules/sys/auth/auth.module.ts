@@ -38,6 +38,7 @@ import { PermissionsGuard } from './permissions.guard';
   ],
   exports: [
     JwtModule,
+    AuthRepository,
     AuthGuard,
     IpThrottleService,
     IpThrottleGuard,

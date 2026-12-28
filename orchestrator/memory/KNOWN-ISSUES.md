@@ -11,6 +11,7 @@ tags: [issues, risks, memory]
 
 ## Release adjudication (2026-12-28)
 
+- Batch 3C.1 fixed the High protected-access defect locally. AUTH-P-10 refresh issuance remains release-relevant: five probes reproduced successor divergence, sliding expiry acceptance, and inactive user or tenant acceptance during grace. See [[TASK-QA-001#Batch 3C.1 session security and contract adjudication]].
 - D-031 Manager detail-only scope and AUTH-P-10 concurrent refresh grace differ from existing tested behavior. See the precise assertions and impacted IDs in [[QA-SCENARIO-TRACEABILITY#Defects and contract differences]].
 - Malformed permission metadata was reproduced and fixed locally. Guard tests now verify fail-closed behavior, and the insert-only fixture path has permanent safety coverage. See [[TASK-QA-001#Prioritized traceability and negative coverage (2026-12-28)]].
 

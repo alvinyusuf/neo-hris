@@ -9,7 +9,11 @@ tags: [handoff, memory]
 
 # Latest Agent Handoff
 
-## Current QA traceability handoff (2026-12-28)
+## Current session security handoff (2026-12-28)
+
+Batch 3C.1 started at `9859c7b` with four passing jobs in Actions run 52246315030. The live session guard correction passed focused regression. Five AUTH-P-10 diagnostic expectations failed and remain open for a separate refresh correction and founder design approval. D-031 self-listing clarification also awaits founder approval. See [[TASK-QA-001#Batch 3C.1 session security and contract adjudication]]. Preserve UAT and verify the next draft PR run after founder push.
+
+## Earlier QA traceability handoff (2026-12-28)
 
 Batch 3A and Batch 3B are closed at `e6fdfc0`, with four green jobs in Actions run 52211201323. [[QA-SCENARIO-TRACEABILITY]] records all 303 catalogue scenarios. [[TASK-QA-001#Prioritized traceability and negative coverage (2026-12-28)]] records direct permission-metadata and insert-only seed regression evidence. D-031 Manager self-list behavior and AUTH-P-10 refresh successor behavior need founder adjudication before closing the affected release assertions. Batch 3D remains pending.
 
