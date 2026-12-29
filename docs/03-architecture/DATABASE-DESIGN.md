@@ -4,7 +4,7 @@ type: database-design
 status: proposed
 owner: SA
 created: 2026-12-15
-updated: 2026-12-22
+updated: 2026-12-29
 tags: [hris, database, prisma, postgresql]
 ---
 
@@ -136,7 +136,8 @@ Note: policy values live in the database so they are configurable (BRULE-ATT-011
 | Column | Type | Nullable | Default | Notes |
 |---|---|---|---|---|
 | user_id | uuid | No | — | Composite FK `(tenant_id, user_id)` → `users(tenant_id, id)`. |
-| refresh_token_hash | text | No | — | Hash only; raw token never stored (D-008). |
+| refresh_token_hash | text | No | — | SHA-256 hash of the credential (D-008/D-057). |
+| refresh_derivation_key_version | integer | Yes | NULL | Positive version identifying the dedicated key used to derive this successor (D-057). NULL represents a random root or legacy row. Added without credential backfill. |
 | family_id | uuid | No | — | Rotation family used for reuse detection. |
 | replaced_by_session_id | uuid | Yes | — | Self FK to the rotated successor. |
 | expires_at | timestamptz | No | — | Sliding refresh expiry (AUTH-P-02); extended on rotation. |
@@ -581,3 +582,4 @@ Available is `entitlement_days - used_days - pending_days` (D-007). The reservat
 | 2026-12-20 | D-049: D-019 Amendment V4 approved; login uses the mandatory canonical `company_code`; DB-OQ-02 updated accordingly. No schema or migration change. | orchestrator |
 | 2026-12-21 | D-051/D-053/D-054: documented the durable auth-attempt tables and the PostgreSQL IP-throttle table (§4.17); Migration C and the IP-rate migration applied. `tenant_id` is nullable on the two auth tables (D-051 TEN-P-02 exception) and absent from `ip_rate_limits`. | orchestrator |
 | 2026-12-22 | D-055/D-056: attendance timezone fallback (work location → tenant → UTC) and authoritative server UTC timestamps recorded as resolved; OQ-ATT-05/07 updated. Attendance event/day tables added by the attendance foundation migration. | orchestrator |
+| 2026-12-29 | Documented nullable positive successor derivation key metadata approved by D-057. | SA |

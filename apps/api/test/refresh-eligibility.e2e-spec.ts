@@ -3,7 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { hash } from '@node-rs/argon2';
 import type { Prisma } from '@prisma/client';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { AuthRepository } from '../src/modules/sys/auth/auth.repository';
@@ -49,8 +49,8 @@ describe('refresh issuance eligibility', () => {
   };
   const me = (access: string) =>
     api().get('/api/v1/auth/me').set('Authorization', `Bearer ${access}`);
-  const refresh = (token: string) =>
-    api().post('/api/v1/auth/refresh').set('X-Auth-Transport', 'api')
+  const refresh = (token: string, instance = app) =>
+    request(instance.getHttpServer()).post('/api/v1/auth/refresh').set('X-Auth-Transport', 'api')
       .send({ refresh_token: token });
   const tokenClaims = async (access: string): Promise<AuthPrincipal> => {
     const { sub, tid, sid, role } = await jwt.verifyAsync<AuthPrincipal>(access);
@@ -61,12 +61,37 @@ describe('refresh issuance eligibility', () => {
     expect(response.body.code).toBe('AUTH_SESSION_REVOKED');
   };
 
-  beforeAll(async () => {
+  async function createApp(): Promise<INestApplication> {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication();
-    app.setGlobalPrefix('api/v1');
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
-    await app.init();
+    const instance = moduleRef.createNestApplication();
+    instance.setGlobalPrefix('api/v1');
+    instance.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+    await instance.init();
+    return instance;
+  }
+
+  async function openReader(versions: readonly number[], activeVersion: number) {
+    const previousKeys = process.env.AUTH_REFRESH_SUCCESSOR_KEYS;
+    const previousVersion = process.env.AUTH_REFRESH_SUCCESSOR_KEY_ACTIVE_VERSION;
+    try {
+      process.env.AUTH_REFRESH_SUCCESSOR_KEYS = JSON.stringify(
+        versions.map((version) => [version, fixtureKeys.get(version)]),
+      );
+      process.env.AUTH_REFRESH_SUCCESSOR_KEY_ACTIVE_VERSION = String(activeVersion);
+      return await createApp();
+    } finally {
+      if (previousKeys === undefined) delete process.env.AUTH_REFRESH_SUCCESSOR_KEYS;
+      else process.env.AUTH_REFRESH_SUCCESSOR_KEYS = previousKeys;
+      if (previousVersion === undefined) delete process.env.AUTH_REFRESH_SUCCESSOR_KEY_ACTIVE_VERSION;
+      else process.env.AUTH_REFRESH_SUCCESSOR_KEY_ACTIVE_VERSION = previousVersion;
+    }
+  }
+
+  const fixtureKeys = new Map([1, 2].map((version) =>
+    [version, randomBytes(32).toString('base64')] as const));
+
+  beforeAll(async () => {
+    app = await createApp();
     prisma = app.get(PrismaService);
     jwt = app.get(JwtService);
     repository = app.get(AuthRepository);
@@ -92,6 +117,10 @@ describe('refresh issuance eligibility', () => {
 
   const rowFor = (token: string) => prisma.session.findUniqueOrThrow({
     where: { refreshTokenHash: createHash('sha256').update(token).digest('hex') },
+  });
+  const snapshot = (familyId: string) => prisma.session.findMany({
+    where: { familyId },
+    orderBy: { id: 'asc' },
   });
 
   async function rejectsRefresh(token: string) {
@@ -125,6 +154,142 @@ describe('refresh issuance eligibility', () => {
   }
 
   afterEach(() => jest.restoreAllMocks());
+
+  it('recovers the exact immediate successor without changing persisted session state', async () => {
+    const first = await login();
+    const { sid } = await tokenClaims(first.access_token);
+    const root = await rowFor(first.refresh_token);
+    expect(root.refreshDerivationKeyVersion).toBeNull();
+    const successor = await rotate(first);
+    const successorRow = await rowFor(successor.refresh_token);
+    expect(successorRow.refreshDerivationKeyVersion).toBeGreaterThan(0);
+    expect(successorRow.absoluteExpiresAt).toEqual(root.absoluteExpiresAt);
+
+    const beforeRetry = await snapshot(sid);
+    const retry = await rotate(first);
+    expect(retry.refresh_token === successor.refresh_token).toBe(true);
+    expect((await tokenClaims(retry.access_token)).sid).toBe(sid);
+    expect(await snapshot(sid)).toEqual(beforeRetry);
+
+    const tip = await rotate(successor);
+    const afterNextRotation = await snapshot(sid);
+    expect(afterNextRotation).toHaveLength(3);
+    expect((await rotate(first)).refresh_token === successor.refresh_token).toBe(true);
+    expect((await rotate(successor)).refresh_token === tip.refresh_token).toBe(true);
+    expect(await snapshot(sid)).toEqual(afterNextRotation);
+  });
+
+  it('recovers across independent readers and restart with staged key version changes', async () => {
+    const first = await login();
+    const { sid } = await tokenClaims(first.access_token);
+    const writer = await openReader([1, 2], 1);
+    const reader = await openReader([1, 2], 2);
+    let successor: SessionTokens;
+    try {
+      const issued = await refresh(first.refresh_token, writer).expect(200);
+      successor = issued.body as SessionTokens;
+      expect((await rowFor(successor.refresh_token)).refreshDerivationKeyVersion).toBe(1);
+      const recovered = await refresh(first.refresh_token, reader).expect(200);
+      expect(recovered.body.refresh_token === successor.refresh_token).toBe(true);
+      expect(await snapshot(sid)).toHaveLength(2);
+    } finally {
+      await Promise.all([writer.close(), reader.close()]);
+    }
+    const beforeRestart = await snapshot(sid);
+    const restarted = await openReader([1, 2], 2);
+    try {
+      const result = await refresh(first.refresh_token, restarted).expect(200);
+      expect(result.body.refresh_token === successor.refresh_token).toBe(true);
+      expect(await snapshot(sid)).toEqual(beforeRestart);
+      const current = await refresh(successor.refresh_token, restarted).expect(200);
+      expect((await rowFor(current.body.refresh_token)).refreshDerivationKeyVersion).toBe(2);
+      const retry = await refresh(successor.refresh_token, restarted).expect(200);
+      expect(retry.body.refresh_token === current.body.refresh_token).toBe(true);
+    } finally {
+      await restarted.close();
+    }
+  });
+
+  it('returns a temporary service error for missing key material without changing the family', async () => {
+    const first = await login();
+    const { sid } = await tokenClaims(first.access_token);
+    const writer = await openReader([1], 1);
+    const reader = await openReader([2], 2);
+    try {
+      const successor = await refresh(first.refresh_token, writer).expect(200);
+      const before = await snapshot(sid);
+      const error = await refresh(first.refresh_token, reader).expect(503);
+      expect(error.body.code).toBe('AUTH_REFRESH_UNAVAILABLE');
+      expect(error.body.access_token).toBeUndefined();
+      expect(error.body.refresh_token).toBeUndefined();
+      expect(error.headers['set-cookie']).toBeUndefined();
+      const csrf = randomBytes(32).toString('base64url');
+      const webError = await request(reader.getHttpServer()).post('/api/v1/auth/refresh')
+        .set('X-Auth-Transport', 'web')
+        .set('Origin', 'http://127.0.0.1')
+        .set('X-CSRF-Token', csrf)
+        .set('Cookie', `refresh_token=${first.refresh_token}; csrf_token=${csrf}`)
+        .expect(503);
+      expect(webError.body.code).toBe('AUTH_REFRESH_UNAVAILABLE');
+      expect(webError.headers['set-cookie']).toBeUndefined();
+      expect(await snapshot(sid)).toEqual(before);
+      await me(successor.body.access_token).expect(200);
+      const recovered = await refresh(first.refresh_token, writer).expect(200);
+      expect(recovered.body.refresh_token === successor.body.refresh_token).toBe(true);
+    } finally {
+      await Promise.all([writer.close(), reader.close()]);
+    }
+  });
+
+  it.each(['legacy successor', 'corrupted hash', 'future rotation'] as const)('fails closed for a %s within grace', async (state) => {
+    const first = await login();
+    const unrelated = await login();
+    const { sid } = await tokenClaims(first.access_token);
+    const successor = await rotate(first);
+    const row = await rowFor(successor.refresh_token);
+    if (state === 'future rotation') {
+      await prisma.session.update({
+        where: { id: (await rowFor(first.refresh_token)).id },
+        data: { rotatedAt: new Date(Date.now() + 60_000) },
+      });
+    } else {
+      await prisma.session.update({
+        where: { id: row.id },
+        data: state === 'legacy successor'
+          ? { refreshDerivationKeyVersion: null }
+          : { refreshTokenHash: randomBytes(32).toString('hex') },
+      });
+    }
+    await rejectsRefresh(first.refresh_token);
+    const family = await snapshot(sid);
+    expect(family).toHaveLength(2);
+    expect(family.every((session) => session.revokedAt !== null)).toBe(true);
+    const audit = await prisma.auditLog.findFirstOrThrow({
+      where: { tenantId, entityId: sid, entityType: 'session_family', action: 'auth.session.revoked' },
+    });
+    expect(audit.metadata).toEqual({
+      reason: state === 'legacy successor' ? 'legacy_successor' : 'refresh_integrity_mismatch',
+    });
+    await expectRevoked(successor.access_token);
+    await me(unrelated.access_token).expect(200);
+  });
+
+  it('rejects a rotated successor whose chain no longer reaches the same-family tip', async () => {
+    const first = await login();
+    const unrelated = await login();
+    const { sid } = await tokenClaims(first.access_token);
+    const successor = await rotate(first);
+    await rotate(successor);
+    await prisma.session.update({
+      where: { id: (await rowFor(successor.refresh_token)).id },
+      data: { replacedBySessionId: (await rowFor(unrelated.refresh_token)).id },
+    });
+    await rejectsRefresh(first.refresh_token);
+    const family = await snapshot(sid);
+    expect(family).toHaveLength(3);
+    expect(family.every((session) => session.revokedAt !== null)).toBe(true);
+    await me(unrelated.access_token).expect(200);
+  });
 
   it.each(['unrotated', 'rotated'] as const)('rejects an expired sliding lifetime on a %s token', async (state) => {
     const first = await login();

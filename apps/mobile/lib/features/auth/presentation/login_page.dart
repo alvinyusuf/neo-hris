@@ -49,8 +49,20 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     }
   }
 
+  Future<void> _restoreSession() async {
+    setState(() => _pending = true);
+    try {
+      await ref.read(authControllerProvider.notifier).bootstrap();
+    } finally {
+      if (mounted) setState(() => _pending = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final restoreUnavailable = ref.watch(
+      authControllerProvider.select((auth) => auth.restoreUnavailable),
+    );
     return Scaffold(
       appBar: AppBar(title: const Text('Masuk')),
       body: SafeArea(
@@ -62,6 +74,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (restoreUnavailable) ...[
+                    const Text('Layanan sesi sementara tidak tersedia.'),
+                    TextButton(
+                      onPressed: _pending ? null : _restoreSession,
+                      child: const Text('Coba pulihkan sesi'),
+                    ),
+                  ],
                   TextFormField(
                     controller: _companyCodeController,
                     decoration: const InputDecoration(labelText: 'Kode perusahaan'),

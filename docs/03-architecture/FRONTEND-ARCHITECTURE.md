@@ -4,7 +4,7 @@ type: system-design
 status: draft
 owner: FE
 created: 2026-12-17
-updated: 2026-12-18
+updated: 2026-12-29
 tags: [hris, frontend, nextjs, architecture, web]
 ---
 
@@ -71,7 +71,7 @@ MVP roles are Company Admin, HR Admin, Manager, Employee (D-005). Super Admin is
 | D-023 | Do not display precise coordinates or raw location data; show only derived attendance facts the API returns. |
 | D-029 | HR Admin with `user:provision` may provision an Employee login account for an existing employee, Employee role only; Company Admin keeps full user management. The provisioning UI is permission-gated, tenant-scoped, and its action is audited. |
 | D-030 | Status/rehire UI stays at basic profile management. Complex transitions and rehire rules are deferred: unavailable options are hidden or shown disabled, never invented. |
-| D-031 | Manager employee access is detail-only for direct reports; no Manager employee list. |
+| D-031/D-058 | Manager may list their own employee record and read direct-report detail. |
 | D-032 | ADR-004 defaults are the approved baseline; no UI behavior change beyond the existing session handling (§4.3). |
 | D-033 | Raw IP addresses are never displayed; there is no IP field or screen in the web UI. |
 
@@ -153,8 +153,8 @@ Rules:
 1. **Login:** the user submits email, password, and (for hosted deployments) an optional company code to the backend (D-019). Backend sets the refresh token as an `httpOnly`, `Secure`, `SameSite` cookie and returns a short-lived access token plus the principal (user, roles, permissions).
 2. **Access token:** kept **in memory** (React context/store). Never in `localStorage`/`sessionStorage`. It is short-lived: **15 minutes**, the adopted default in [[ADR-004-sys-security-parameters]] (AUTH-P-01, configurable).
 3. **Authenticated requests:** API client attaches `Authorization: Bearer <access>`.
-4. **Silent refresh:** the client refreshes proactively shortly before expiry, and reactively on `401 AUTH_TOKEN_EXPIRED`, by calling `POST /auth/refresh`; the browser sends the `httpOnly` refresh cookie automatically. The backend rotates the refresh token and detects reuse (D-008).
-5. **Single-flight refresh:** refresh calls are de-duplicated. Concurrent requests that need a new token await the same in-flight refresh promise and then retry **once** with the new token. There is no retry loop and no parallel refresh storm; the server also keeps a 30-second grace window that returns the successor token (AUTH-P-10 in [[ADR-004-sys-security-parameters]]).
+4. **Silent refresh:** the client refreshes proactively shortly before expiry, and reactively on `401 AUTH_TOKEN_EXPIRED`, by calling `POST /auth/refresh`; the browser sends the `httpOnly` refresh cookie automatically. The backend rotates on first use, returns the existing successor on an eligible grace retry, and revokes the family on reuse outside grace (D-008/D-057).
+5. **Single-flight refresh:** refresh calls are de-duplicated. Concurrent requests that need a new token await the same in-flight refresh promise and then retry **once** with the new token. There is no retry loop and no parallel refresh storm; the server keeps a 30-second grace window that returns the same immediate successor (AUTH-P-10 in [[ADR-004-sys-security-parameters]]). `503 AUTH_REFRESH_UNAVAILABLE` preserves the session cookie and is surfaced as a transient error, allowing explicit retry without an automatic refresh loop.
 6. **Refresh outcomes:** `AUTH_UNAUTHENTICATED`, `AUTH_SESSION_REVOKED`, or `AUTH_TOKEN_REUSED` clear the in-memory session and route to login. `AUTH_TOKEN_REUSED` is treated as a security event and is never retried. Any other refresh failure falls back to the same login redirect.
 7. **Logout:** call the logout endpoint (revokes session) and clear in-memory state and any cached principal.
 8. **Forced password change (D-014):** if login returns `must_change_password` (or a protected call returns `403 AUTH_PASSWORD_CHANGE_REQUIRED`), redirect to the change-password screen and block the shell until changed. Only change-password and logout are available in that state; the change flow is described in 4.3.3.
@@ -281,7 +281,7 @@ Status change is a confirmation dialog launched from detail/edit. There is **no 
 |---|---|---|
 | Company Admin | `employee:manage` | Karyawan nav item; list, detail, create, edit, status change. |
 | HR Admin | `employee:manage`; `user:provision` | Same as Company Admin for EMP. May provision an **Employee** login account for an existing employee (D-029, §6.1.11); cannot assign any other role. General user administration and password reset stay behind `user:manage` (Company Admin). |
-| Manager | `employee:read:team` | Read-only direct reports, **detail-only** (D-031). The Manager employee list is not implemented; no Karyawan list, no create/edit/status controls. |
+| Manager | `employee:read:own`, `employee:read:team` | Karyawan shows the Manager's own record (D-058). Direct-report detail is read-only (D-031). Create, edit and status controls are absent. |
 | Employee | `employee:read:own` | No web Karyawan surface; own profile is ESS/mobile. |
 
 Gating is centralized in `lib/permissions` and is usability only; the backend enforces every request (D-005, D-009).
@@ -311,7 +311,7 @@ A new employee defaults to `ACTIVE` when `status` is omitted; the create form of
 - **Cursor handling:** `cursor` is opaque and the response is `{data, pagination: {next_cursor, has_more}}`. Keep a cursor stack (push on "next", pop on "back"), never parse or synthesize a cursor, and reset the stack whenever a filter or search changes. No offset or page-number math.
 - **Filters:** status select limited to `EmployeeStatus` values; department select loaded from `GET /departments` (requires `employee:manage`). Filter changes are debounced and refetch from the first page.
 - **Table columns:** `employee_no`, `full_name`, department, position, `status`, `join_date`. No birth date, address, or other personal data in the list. Rows link to detail.
-- **Manager scope:** `employee:read:team` is **detail-only** (D-031). No Manager employee list is rendered; direct-report detail is reached only through authorized links. The backend scopes any authorized read to direct reports.
+- **Manager scope:** The Karyawan list uses `employee:read:own` and displays the server-scoped own record (D-058). Direct-report detail uses `employee:read:team` and is reached through an authorized detail link (D-031).
 
 #### 6.1.5 Detail page
 
@@ -370,7 +370,7 @@ Accessibility: labeled form controls, field-level error associations (`aria-desc
 |---|---|
 | Status transition matrix (for example reactivation from `RESIGNED`) | Deferred by D-030 beyond basic profile management. The UI renders server results only, hides or disables unavailable options, offers no client-side transition logic, and surfaces `409 EMP_INVALID_STATUS_TRANSITION`. |
 | Optimistic concurrency / ETag | TODO ([[API-CONTRACT]] §13); the UI stays pessimistic until decided (OQ-FE-13). |
-| Manager employee list | Decided out (D-031): detail-only for direct reports; revisit only if business requirements are approved later. |
+| Manager direct-report list | Deferred. D-058 permits only the Manager's own record in Karyawan. |
 | Status display labels and i18n | TODO (OQ-FE-05): enum values are canonical, localized labels are not defined. |
 | Manager option source for `manager_id` | TODO: the employee-picker endpoint/source is not confirmed; do not free-type a UUID. |
 | Whether `POST /employees` can create an account, not just link `user_id` | Account administration stays under `user:manage` and the D-029 provisioning flow; the EMP form treats `user_id` as derived/read-only. |
@@ -453,7 +453,7 @@ Route-level `error.tsx` boundaries prevent a single failing region from breaking
 | Forced change password (D-014, D-022) | All | `POST /auth/change-password`; `403 AUTH_PASSWORD_CHANGE_REQUIRED` gate; no generated password |
 | Admin password reset | Company Admin (`user:manage`) | `POST /users/{userId}/password-reset`; admin supplies temporary password + reason; 204; no password displayed (D-017) |
 | Dashboard (summary) | HR Admin, Company Admin | TODO — dashboard endpoints |
-| Karyawan list / detail / form | HR Admin, Company Admin (manage); Manager (direct-report read) | `GET/POST /employees`, `GET/PATCH /employees/{id}`; integration contract in §6.1. Manager is detail-only, no list (D-031) |
+| Karyawan list / detail / form | HR Admin, Company Admin (manage); Manager (direct-report read) | `GET/POST /employees`, `GET/PATCH /employees/{id}`; integration contract in §6.1. Manager has a read-only self-list and direct-report detail (D-031/D-058) |
 | Organisasi (departments, positions, work locations) | Company Admin, HR Admin (per matrix) | Departments/positions: TODO. Work locations: `GET /work-locations`; identity `PATCH /work-locations/{id}` (`work_location:manage`); policy `PATCH /work-locations/{id}/attendance-policy` (`attendance_config:manage`) — M-07 |
 | Kehadiran (attendance recap/read) | HR Admin, Company Admin | TODO — attendance read endpoints; Manager/Employee self views are mobile ESS |
 | Cuti: submission | Employee, Manager (self, per matrix); MVP §5 web | TODO — leave endpoints; split from mobile ESS pending OQ-FE-10 |
@@ -554,3 +554,4 @@ Aligned with [[TEST-STRATEGY]].
 | 2026-12-18 | Aligned §6.1 with the final EMP contract: `employee_no`, `EmployeeCreateInput`/`EmployeeUpdateInput`/`EmployeeStatus`, five-value status with `ACTIVE` default, required `join_date`, declared `409` codes, `employee:read:team` for Manager and `employee:read:own` for ESS (web ESS out of MVP), and `users.employee_id` as the authoritative account link (`user_id` read-only/derived). Removed the resolved EMP contract conflicts from the TODOs; OQ-FE-13 now covers only update concurrency and OQ-FE-14 only Manager list-vs-detail scope. | FE |
 | 2026-12-18 | Applied founder decisions D-029–D-033: added the `user:provision` Employee-account provisioning flow on employee detail with a fixed Employee role, permission gating, states, and audit note (§6.1.11, endpoint TODO); limited status/rehire UI to basic profile management with deferred transitions hidden or disabled (D-030); made Manager access detail-only with no employee list (D-031); recorded ADR-004 defaults as the baseline with no UI change (D-032); and confirmed no raw IP display (D-033). Removed OQ-FE-14 and added OQ-FE-15 for the unpublished provisioning contract. | FE |
 | 2026-12-18 | Reconciled §6.1.11 with the published provisioning contract `POST /employees/{id}/account` (`user:provision`): `email` + admin-supplied `temporary_password`, server-fixed Employee role, `201` with the Employee account and no plaintext password, `403` for other roles, cross-tenant `404`, duplicate-link `409`. Removed OQ-FE-15 as resolved. | FE |
+| 2026-12-29 | Aligned Manager Karyawan navigation and existing read-only scopes with the D-031 clarification in D-058. | FE |

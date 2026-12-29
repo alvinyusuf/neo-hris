@@ -20,6 +20,9 @@ class ApiException implements Exception {
   final int? statusCode;
   final String? code;
 
+  bool get isRefreshUnavailable =>
+      statusCode == 503 && code == 'AUTH_REFRESH_UNAVAILABLE';
+
   factory ApiException.fromDio(DioException error) {
     final data = error.response?.data;
     final problem =
@@ -120,6 +123,10 @@ class ApiClient {
                 options.headers['Authorization'] = 'Bearer $current';
                 final response = await dio.fetch<dynamic>(options);
                 return handler.resolve(response);
+              }
+            } on DioException catch (refreshError) {
+              if (ApiException.fromDio(refreshError).isRefreshUnavailable) {
+                return handler.next(refreshError);
               }
             } catch (_) {
               // Preserve the original HTTP failure.

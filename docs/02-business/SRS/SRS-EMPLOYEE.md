@@ -4,7 +4,7 @@ type: srs
 status: proposed
 owner: BA
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-29
 tags: [hris, employee, functional-specification]
 ---
 
@@ -33,7 +33,7 @@ Dokumen ini menjabarkan perilaku fungsional modul identitas karyawan (`EMP`) pad
 ## 2. References
 
 - [[HRIS-MVP-demo]] — batas MVP, alur demo, tabel awal.
-- [[DECISION-REGISTER]] — D-005 (empat peran), D-009 (isolasi tenant), D-012 (organisasi demo ~50 karyawan), D-013 (bahasa), D-015 (akses manager), D-025 (rekonfirmasi peran), D-027 (vertical slice pertama mencakup employee identity CRUD), D-028 (arsitektur), D-029 (`user:provision`), D-030 (Slice 1: basic employee), D-031 (Manager detail-only), D-032 (baseline ADR-004), D-033 (hash IP).
+- [[DECISION-REGISTER]] — D-005 (empat peran), D-009 (isolasi tenant), D-012 (organisasi demo ~50 karyawan), D-013 (bahasa), D-015 (akses manager), D-025 (rekonfirmasi peran), D-027 (vertical slice pertama mencakup employee identity CRUD), D-028 (arsitektur), D-029 (`user:provision`), D-030 (Slice 1: basic employee), D-031/D-058 (daftar data sendiri dan detail bawahan langsung), D-032 (baseline ADR-004), D-033 (hash IP).
 - [[PERMISSION-MATRIX]] — izin dan aturan tingkat objek.
 - [[API-CONTRACT]] — endpoint `/employees`, konvensi paginasi, dan error envelope.
 - [[DATABASE-DESIGN]] §4.8 dan §6–§7 — skema `employees`, constraint, FK, dan soft state.
@@ -48,13 +48,13 @@ Tidak ada `BRD-EMPLOYEE` pada saat dokumen ini dibuat. Karena itu setiap FR dita
 |---|---|---|
 | Company Admin | `employee:manage`; `user:manage` | Mengelola data karyawan tenant-wide dan mengelola akun/peran pengguna melalui `user:manage` pada permukaan administrasi pengguna terpisah; **tidak** memakai `POST /employees/{id}/account`. |
 | HR Admin | `employee:manage`; `user:provision` | Mengelola data karyawan tenant-wide (create/read/update, tanpa delete) dan menyediakan akun login **Employee** untuk karyawan yang sudah ada. Tidak memiliki `user:manage` dan tidak dapat menetapkan peran Company Admin, HR Admin, atau Manager (D-029). |
-| Manager | `employee:read:team`; `employee:read:own` | Membaca detail bawahan langsung dan dirinya sendiri; tidak mengubah data karyawan dan tidak memiliki daftar karyawan (D-031). |
+| Manager | `employee:read:team`; `employee:read:own` | Membaca detail bawahan langsung dan data sendiri. Daftar untuk Manager hanya berisi data dirinya sendiri (D-058). |
 | Employee | `employee:read:own` | Membaca data karyawannya sendiri. |
 
 Catatan:
 
 - Setiap pengguna terautentikasi dapat membaca data karyawannya sendiri bila memiliki relasi karyawan; izin `employee:read:own` tidak memberi akses ke karyawan lain.
-- Manager memiliki `employee:read:team` untuk bawahan langsung dan `employee:read:own` untuk dirinya sendiri; Manager **tidak** memiliki akses baca tenant-wide atau `employee:manage` (D-015). Pada Slice 1 akses Manager bersifat **detail-only**, tanpa daftar karyawan (D-031).
+- Manager memiliki `employee:read:team` untuk bawahan langsung dan `employee:read:own` untuk dirinya sendiri; Manager **tidak** memiliki akses baca tenant-wide atau `employee:manage` (D-015). D-058 mengizinkan Manager membuka daftar dengan cakupan data sendiri melalui `employee:read:own`.
 - Empat peran tetap: Company Admin, HR Admin, Manager, Employee (D-005, D-025). Tidak ada Super Admin di MVP.
 - Tenant selalu berasal dari principal terautentikasi; `tenant_id` dari body, query, atau header klien tidak dipercaya (D-009).
 - `employee:manage` tidak mencakup hak atas akun atau peran pengguna. `user:manage` (Company Admin) mencakup akun, peran apa pun, penautan akun–karyawan, dan reset password pada **permukaan administrasi pengguna terpisah**; Company Admin tidak memakai `POST /employees/{id}/account`. `user:provision` (HR Admin) adalah satu-satunya guard untuk `POST /employees/{id}/account`, yang selalu membuat akun Employee untuk karyawan yang sudah ada; bukan `user:manage` tak terbatas (D-029).
@@ -90,7 +90,7 @@ Catatan:
 | FR-EMP-005 | Pemegang `employee:manage` dapat memperbarui field identitas karyawan yang diizinkan. | Wajib | [[HRIS-MVP-demo]] §3; D-027 |
 | FR-EMP-006 | Pemegang `employee:manage` dapat mengubah status karyawan pada lifecycle dasar; transisi status kompleks dan rehire ditunda untuk Slice 1 dan belum diputuskan (D-030, OQ-EMP-04). Tidak ada operasi hard delete. | Wajib | [[HRIS-MVP-demo]] §3; [[DATABASE-DESIGN]] §7; D-030 |
 | FR-EMP-007 | Karyawan dapat membaca data karyawannya sendiri. | Wajib | [[PERMISSION-MATRIX]]; D-015 |
-| FR-EMP-008 | Manager hanya dapat membaca **detail** karyawan bawahan langsung; tidak ada daftar karyawan untuk Manager pada Slice 1 (D-031). | Wajib | D-015; D-031; [[PERMISSION-MATRIX]] |
+| FR-EMP-008 | Manager dapat membaca detail bawahan langsung dan membuka daftar yang hanya mencakup data dirinya sendiri (D-031/D-058). | Wajib | D-015; D-031/D-058; [[PERMISSION-MATRIX]] |
 | FR-EMP-009 | Sistem menampilkan proyeksi baca akun pengguna per karyawan; penautan akun karyawan melalui `POST /employees/{id}/account` dikelola oleh `user:provision`, sedangkan `user:manage` mengelola akun pada permukaan administrasi pengguna terpisah. Akun tidak wajib dimiliki karyawan; `user_id` tidak diterima pada create/update karyawan. | Wajib | [[DATABASE-DESIGN]] §4.2, §6.1; D-008; D-029 |
 | FR-EMP-010 | Sistem memvalidasi `manager_id`: harus karyawan pada tenant yang sama, tidak boleh menunjuk dirinya sendiri, dan tidak boleh membentuk siklus pelaporan. | Wajib | [[DATABASE-DESIGN]] §4.8; [[API-CONTRACT]] §7 |
 | FR-EMP-011 | Sistem memvalidasi referensi `department_id`, `position_id`, dan `work_location_id` berada pada tenant yang sama. | Wajib | D-009; [[DATABASE-DESIGN]] §5 |
@@ -118,9 +118,9 @@ Catatan:
 
 ### 6.2 List and detail
 
-1. Pengguna dengan `employee:manage` membuka daftar karyawan. Manager tidak memiliki daftar karyawan pada Slice 1 (D-031).
+1. Pengguna dengan `employee:manage` membuka daftar karyawan. Manager dengan `employee:read:own` dapat membuka daftar data sendiri. Pencarian, filter, dan cursor diterapkan dalam cakupan tenant dan relasi akun–karyawan miliknya (D-058).
 2. Server memfilter `tenant_id` principal, menerapkan pencarian/filter, dan mengembalikan halaman cursor.
-3. Pengguna membuka detail; server memeriksa `employee:manage`, atau scope self/team (Manager detail-only).
+3. Pengguna membuka detail; server memeriksa `employee:manage`, atau scope self/team (team hanya untuk detail bawahan langsung).
 4. Server mengembalikan detail bila target berada dalam scope; jika tidak, menolak atau mengembalikan tidak ditemukan sesuai kontrak API.
 
 ### 6.3 Update employee
@@ -189,7 +189,7 @@ Kode error final milik [[API-CONTRACT]]; kode pada §11 bersifat `proposed`.
 - **BRULE-EMP-003 Identitas unik:** `employee_no` unik per tenant.
 - **BRULE-EMP-004 Enum status:** `ACTIVE`, `PROBATION`, `CONTRACT`, `RESIGNED`, `INACTIVE`. Saat create, `status` opsional dengan default `ACTIVE`; bila diisi hanya `ACTIVE`, `PROBATION`, atau `CONTRACT`. `RESIGNED` dan `INACTIVE` adalah status non-aktif. Transisi status kompleks dan rehire **ditunda** untuk Slice 1 dan belum diputuskan (D-030, OQ-EMP-04).
 - **BRULE-EMP-005 Akun opsional dan tunggal:** satu karyawan memiliki paling banyak satu akun pengguna; satu akun paling banyak tertaut ke satu karyawan; akun tidak wajib (partial unique `(tenant_id, employee_id)`).
-- **BRULE-EMP-006 Manager:** `manager_id` adalah self-FK; tidak boleh sama dengan `id` dan tidak boleh membentuk siklus pelaporan; manager hanya melihat **detail** bawahan langsung dan tidak memiliki daftar karyawan pada Slice 1 (D-015, D-031).
+- **BRULE-EMP-006 Manager:** `manager_id` adalah self-FK; tidak boleh sama dengan `id` dan tidak boleh membentuk siklus pelaporan; manager dapat melihat detail bawahan langsung dan membuka daftar yang hanya mencakup data dirinya sendiri (D-015, D-031/D-058).
 - **BRULE-EMP-007 Referensi yang dipakai:** departemen, jabatan, lokasi kerja, manager, dan akun tidak boleh dihapus bila masih direferensikan; gunakan deaktivasi/reassign ([[DATABASE-DESIGN]] §7).
 - **BRULE-EMP-008 Minimasi data pribadi:** hanya kumpulkan field yang tercantum pada §10; audit log menyimpan snapshot yang diredaksi tanpa data pribadi berlebih.
 - **BRULE-EMP-009 Otorisasi berlapis:** guard menegakkan izin; service menegakkan scope objek (self/team/tenant) dan tenant.
@@ -295,7 +295,7 @@ Prinsip: penolakan tidak boleh menyimpan sebagian data. Pesan error tidak mengun
 | AC-EMP-023 | HR Admin dengan `user:provision` | Meminta peran Company Admin, HR Admin, atau Manager | Ditolak (`AUTH_FORBIDDEN`); tidak ada akun atau perubahan peran. |
 | AC-EMP-024 | Karyawan milik tenant B | HR Admin tenant A menyediakan akun | Tidak ditemukan (`NOT_FOUND`); tidak ada akun dibuat. |
 | AC-EMP-025 | HR Admin tanpa `user:manage` | Mencoba reset password/ubah peran pengguna lain di luar provisioning Employee | Ditolak (`AUTH_FORBIDDEN`). |
-| AC-EMP-026 | Manager M dengan bawahan B | Membuka daftar karyawan | Ditolak; hanya detail B yang diizinkan (D-031). |
+| AC-EMP-026 | Manager M dan karyawan lain dalam tenant yang sama dan berbeda | Membuka daftar karyawan dengan dan tanpa filter serta cursor | `200` dengan data M saja bila cocok. Filter dan cursor tidak mengembalikan karyawan lain. Manager tanpa tautan karyawan menerima halaman kosong (D-058). |
 | AC-EMP-027 | Company Admin dengan `user:manage` tetapi tanpa `user:provision` | Memanggil `POST /employees/{id}/account` | Ditolak (`AUTH_FORBIDDEN`); Company Admin memakai permukaan administrasi pengguna terpisah. |
 
 ## 14. Traceability
@@ -311,7 +311,7 @@ Tidak ada `BRD-EMPLOYEE`; kolom sumber memakai scope MVP dan keputusan yang ters
 | FR-EMP-005 | [[HRIS-MVP-demo]] §3; D-027 | AC-EMP-006 |
 | FR-EMP-006 | [[HRIS-MVP-demo]] §3; [[DATABASE-DESIGN]] §7; D-030 | AC-EMP-007, 008, 014 |
 | FR-EMP-007 | [[PERMISSION-MATRIX]]; D-015 | AC-EMP-009 |
-| FR-EMP-008 | D-015; D-031; [[PERMISSION-MATRIX]] | AC-EMP-010, 011, 026 |
+| FR-EMP-008 | D-015; D-031/D-058; [[PERMISSION-MATRIX]] | AC-EMP-010, 011, 026 |
 | FR-EMP-009 | [[DATABASE-DESIGN]] §4.2, §6.1 | AC-EMP-012 |
 | FR-EMP-010 | [[DATABASE-DESIGN]] §4.8; [[API-CONTRACT]] §7 | AC-EMP-013 |
 | FR-EMP-011 | D-009; [[DATABASE-DESIGN]] §5 | AC-EMP-005 |
@@ -337,7 +337,7 @@ Tidak ada `BRD-EMPLOYEE`; kolom sumber memakai scope MVP dan keputusan yang ters
 - **OQ-EMP-09** Apakah karyawan dapat mengubah data profilnya sendiri dari ESS, atau hanya membaca (API saat ini: `PATCH` memerlukan `employee:manage`).
 - **OQ-EMP-10** Daftar field pencarian/filter final dan ukuran halaman untuk list karyawan.
 - **OQ-EMP-11** Retensi data pribadi karyawan setelah resign (riwayat bisnis dipertahankan, tetapi masa simpan data pribadi belum ditetapkan).
-- **OQ-EMP-12** Slice 1: Manager detail-only, tanpa daftar karyawan (D-031). Apakah daftar bawahan ditambahkan pada iterasi berikutnya tetap terbuka.
+- **OQ-EMP-12** D-058 mengizinkan daftar data sendiri dan mempertahankan detail bawahan langsung sesuai D-031. Daftar bawahan ditunda.
 
 ## 16. Related documents
 
@@ -361,3 +361,4 @@ Tidak ada `BRD-EMPLOYEE`; kolom sumber memakai scope MVP dan keputusan yang ters
 | 2026-12-18 | Review final SYS/EMP: H-1 `EMP_MANAGER_SELF`/`EMP_MANAGER_CYCLE`/`EMP_INVALID_REFERENCE` → `422`; referensi lintas tenant di body `422` vs path id `404`; M-4 cursor malformed `400 BAD_REQUEST`, limit di luar rentang `422 VALIDATION_FAILED`; L-2 OQ-EMP-02 ditutup dan `end_date` dibersihkan; L-3 `users.employee_id` otoritatif, `user_id` proyeksi baca dan tidak diterima create/update. | BA |
 | 2026-12-18 | Keputusan founder D-029..D-033: menambahkan `user:provision` (HR Admin, akun login Employee untuk karyawan existing, hanya peran Employee, tenant-scoped, audited; bukan `user:manage`), FR-EMP-017..019, AC-EMP-022..026, alur 6.5, aturan BRULE-EMP-012/013, validasi V-EMP-16..19; D-030 menunda transisi status kompleks/rehire (OQ-EMP-04); D-031 menetapkan Manager detail-only (OQ-EMP-12 tetap terbuka untuk daftar); D-032/D-033 dicatat sebagai baseline parameter dan hash IP. | BA |
 | 2026-12-18 | Review H-1: `POST /employees/{id}/account` dijaga **hanya** `user:provision` dan selalu membuat akun EMPLOYEE; Company Admin tidak memakai endpoint ini dan tetap `user:manage` pada permukaan administrasi pengguna terpisah; HR Admin tidak pernah memperoleh `user:manage`. Menyesuaikan §3, §4, FR-EMP-009/017/018/019, alur 6.1/6.5, A1, BRULE-EMP-010, V-EMP-10, §12, AC-EMP-012/027, dan OQ-EMP-05. | BA |
+| 2026-12-29 | Mencatat D-058 pada cakupan daftar Manager, FR-EMP-008, BRULE-EMP-006 dan AC-EMP-026. | BA |

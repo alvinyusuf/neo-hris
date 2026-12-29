@@ -3,17 +3,17 @@ id: ACTIVE-WORK
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-23
+updated: 2026-12-29
 tags: [active-work, memory]
 ---
 
 # Active Work
 
-## Current stabilization work (2026-12-23)
+## Current stabilization work (2026-12-29)
 
 | Task | Status | Next action |
 |---|---|---|
-| [[TASK-QA-001]] | IN_PROGRESS | Run merged regression on an isolated disposable database, classify results against [[TEST-STRATEGY]], independently review the evidence and prioritize stabilization. |
+| [[TASK-QA-001]] | IN_PROGRESS | Batch 3C.1c implements D-057 and D-058 and passes the affected local scenario assertions. Verify all four Actions jobs on the founder-pushed SHA. Batch 3D remains pending. |
 | [[TASK-UAT-001]] | DONE | Preserve the completed correlated acceptance record and its database. |
 
 ## Historical Slice 1 work (2026-12-19)

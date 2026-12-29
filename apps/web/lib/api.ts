@@ -35,6 +35,11 @@ export class ApiError extends Error {
   }
 }
 
+export function isRefreshUnavailable(error: unknown): error is ApiError {
+  return error instanceof ApiError && error.status === 503 &&
+    error.code === "AUTH_REFRESH_UNAVAILABLE";
+}
+
 export function readCookie(name: string): string | null {
   if (typeof document === "undefined") {
     return null;
@@ -98,13 +103,19 @@ export function refreshSession(): Promise<string | null> {
         body: "{}",
       });
       if (!response.ok) {
+        if (response.status === 503) {
+          throw new ApiError(response.status, await readProblem(response));
+        }
         clearSession();
         return null;
       }
       const body = (await response.json()) as { access_token: string };
       setAccessToken(body.access_token);
       return body.access_token;
-    } catch {
+    } catch (error) {
+      if (isRefreshUnavailable(error)) {
+        throw error;
+      }
       clearSession();
       return null;
     } finally {
@@ -176,27 +187,22 @@ export async function bootstrapSession(): Promise<Principal | null> {
   }
   try {
     return await fetchMe();
-  } catch {
+  } catch (error) {
+    if (isRefreshUnavailable(error)) {
+      throw error;
+    }
     clearSession();
     return null;
   }
 }
 
 export async function logout(): Promise<void> {
-  try {
-    const csrf = readCookie("csrf_token");
-    const headers: Record<string, string> = { ...TRANSPORT };
-    if (csrf) {
-      headers["X-CSRF-Token"] = csrf;
-    }
-    await fetch(`${API_URL}/auth/logout`, {
-      method: "POST",
-      credentials: "include",
-      headers,
-    });
-  } finally {
-    clearSession();
-  }
+  const csrf = readCookie("csrf_token");
+  await apiFetch<void>("/auth/logout", {
+    method: "POST",
+    headers: csrf ? { "X-CSRF-Token": csrf } : undefined,
+  });
+  clearSession();
 }
 
 export async function changePassword(input: {

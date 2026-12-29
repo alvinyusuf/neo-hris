@@ -188,6 +188,51 @@ The fresh `neo_hris_test` rerun passed `pnpm --filter @neo-hris/api test:e2e` wi
 6. **Immediate successor already rotated.** Within the predecessor's grace and eligibility checks, return the same immediate successor credential, rather than deriving or issuing the current tip. Require the successor to remain unrevoked and unexpired, and a live eligible tip in the same family. The immediate successor may itself recover its own successor within its separate grace window without another rotation. An older Web response can overwrite the cookie with this historical credential. Test this with gated out-of-order responses and cross-instance requests. A policy to suppress such responses or change client behavior requires explicit approval before altering the same-successor result. Reject invalid historical links without silently falling back to access-only success.
 7. **Transport and verification.** Keep Web's HttpOnly cookie and CSRF/Origin checks, and return the same value via the existing mobile/API JSON field on those transports. Use only independently distinct synthetic CI fixture keys and never print them or derived values. Gate release on exact credential equality, exactly one successor and one active tip under concurrency, two instances and restart, window/expiry boundaries, revocation and account-state transitions, already-rotated successor and out-of-order delivery, legacy and missing/retired keys, hash-only persistence, and immutable absolute expiry. A security review and founder approval are required for the design, rollout/error behavior and metadata migration before production implementation.
 
+### Post-push Actions evidence (2026-12-29)
+
+The clean local checkout, origin tracking ref, GitHub branch and open draft PR #2 targeting `main` matched `d3386c5723b261a462207a4bf40b3aaf90201a50`. [Actions run 52434784398](https://github.com/alvinyusuf/neo-hris/actions/runs/52434784398), attempt 1, completed successfully for that PR head.
+
+| Job | Verified Actions result |
+|---|---|
+| Node | Lint, Prisma generation, typecheck and build succeeded. |
+| Backend integration | PostgreSQL 16, isolated `neo_hris_test`, 13/13 migrations applied and 135/135 E2E tests passed across 17 suites, including refresh eligibility. |
+| Web integration | PostgreSQL 16, isolated `neo_hris_test`, 13/13 migrations applied, insert-only fixtures initialized, `E2E_SEED=0` and Chromium Playwright 7/7 passed. |
+| Flutter | Analyze reported no issues and tests passed 28/28. |
+
+These are remote CI results. The local Batch 3C.1b verification and the historical 13/13 [[TASK-UAT-001]] evidence retain their original scope. At this checkpoint the catalogue retained three FAIL dispositions. Batch 3C.1c records the subsequent decisions and verification below.
+
+## Batch 3C.1c AUTH-P-10 and Manager scope
+
+The local and origin-tracking HEAD, GitHub branch and open draft PR #2 to `main` matched `d3386c5723b261a462207a4bf40b3aaf90201a50` at entry. The working tree contained six pre-existing documentation changes for the previous Actions checkpoint. The four jobs of run 52434784398 were rechecked as successful. The counts in that checkpoint are baseline CI evidence only.
+
+### Decisions and implementation
+
+- D-057 approves deterministic immediate-successor recovery and `503 AUTH_REFRESH_UNAVAILABLE`. D-058 amends the list restriction in D-031 and retains direct-report detail access. See [[DECISION-REGISTER]] and [[AUTHENTICATION-ARCHITECTURE#Successor derivation and recovery]].
+- Refresh binds the versioned derivation context to the tenant, user, family and both session rows under the existing transaction lock order. It verifies the stored hash against the reconstructed credential and only returns after commit. An eligible retry preserves the persisted session state. The new migration adds nullable positive `sessions.refresh_derivation_key_version`. Login credentials remain random and persistence remains hash-only.
+- The dedicated key ring is configured at startup. Readers receive keys before writers activate a new version. Temporary key unavailability preserves the family and cookies. Legacy recovery failures and integrity failures require reauthentication for the affected family. Integrity diagnostics record only a scoped reason.
+- Web applies the committed successor cookie expiry and retains HttpOnly and CSRF. Web and mobile preserve session state on canonical 503. Bootstrap offers manual retry. Web logout allows one expiry recovery and retry, and reports a failed logout without claiming success.
+- Manager list scope uses the existing own-record permission. Search, status, department and cursor restrictions intersect that scope. Direct-report detail continues to use the existing permission. Direct-report listing remains outside MVP.
+
+### Local verification and review
+
+- The earlier reproducible divergence was three family rows after a grace retry. The corrected concurrent test returns two successful responses with the same credential and family ID, two family rows and one active tip. Independent API readers and a restarted reader recover the same committed credential. The focused run passed 70/70 in four suites on a fresh isolated database. It also covered preserved session timestamps, key lifecycle, missing-key 503 on API and Web, malformed chain and hash state, legacy, account state, revocation, and Manager list and detail scope. Startup and derivation unit tests passed 23/23.
+- Prisma generate and validate passed. The fresh focused, backend and Web databases each replayed 14/14 migrations. The compatibility check compared two populated legacy rows before and after upgrade from the 13-migration baseline. Existing row values matched, both key versions remained null, and the new constraint rejected zero.
+- Full backend E2E passed 142/142 across 17 suites on a fresh database separate from the focused run. API typecheck and build, Web production build, and Flutter analyze passed. Full Flutter tests passed 31/31.
+- Full Chromium Playwright passed 9/9 against the built API and Web, with insert-only fixtures and `E2E_SEED=0`. One browser test held a committed response while a later response advanced the cookie, then recovered the newer successor after release. It also verified expiry retry on logout and denied access tokens from the response held across logout. The second test verified canonical 503 with the cookie preserved and a single user-initiated restore. The first full browser run exposed a shared demo login identity collision across workers and an ambiguous alert locator. A single worker and a locator scoped to the page content fixed the harness. The final run used a fresh database.
+- Independent security review covered derivation, key lifecycle, transaction atomicity, migration, legacy behavior and the transport. It identified one Medium Web logout issue when the bearer had expired and one cookie contract wording mismatch. Both were corrected. The reviewer found no unresolved Critical, High or Medium finding on re-review.
+
+The three affected catalogue scenarios pass on local evidence. [[QA-SCENARIO-TRACEABILITY]] holds the scenario-level dispositions. Historical UAT remains 13/13 on its own environment. No UAT database access occurred in this batch.
+
+TASK-QA-001 stays IN_PROGRESS. Verify the next Actions run for the exact founder-pushed SHA. A delayed HttpOnly response can restore a historical cookie. Recovery works while the relevant predecessor remains eligible inside grace. Beyond that window, existing reuse detection can revoke the family and require sign-in again. Batch 3D remains pending.
+
+### Changed files
+
+- Configuration: `.env.example`, `.github/workflows/ci.yml`, `apps/api/jest-e2e.config.js`, `apps/api/test/refresh-successor-fixture-env.js`.
+- Backend: Prisma schema and `20261229090000_refresh_successor_key_version/migration.sql`. The auth module updates `auth.controller.ts`, `auth.errors.ts`, `auth.module.ts`, `auth.repository.ts`, `auth.service.ts`, `auth.transport.ts` and adds `refresh-successor-key.service.ts` plus its spec. E2E changes are in `auth.e2e-spec.ts`, `emp.e2e-spec.ts` and `refresh-eligibility.e2e-spec.ts`.
+- Web: `app/(app)/layout.tsx`, `lib/api.ts`, `playwright.config.ts`, `e2e/refresh.spec.ts`. Mobile: `api_client.dart`, `auth_controller.dart`, `login_page.dart`, `api_client_test.dart`, `auth_controller_test.dart`.
+- Contracts: [[DECISION-REGISTER]], [[HRIS-MVP-demo]], [[PERMISSION-MATRIX]], [[SRS-EMPLOYEE]], [[ADR-004-sys-security-parameters]], [[API-CONTRACT]], [[AUTHENTICATION-ARCHITECTURE]], [[BACKEND-ARCHITECTURE]], [[DATABASE-DESIGN]], [[FRONTEND-ARCHITECTURE]], [[MOBILE-ARCHITECTURE]], [[SECURITY-DESIGN]], [[SLICE-001-SYS-EMP-WEB]], `docs/03-architecture/openapi.yaml` and [[TEST-STRATEGY]].
+- Evidence: this task, [[QA-SCENARIO-TRACEABILITY]], [[CURRENT-STATE]], [[ACTIVE-WORK]], [[KNOWN-ISSUES]], [[AGENT-HANDOFF]] and [[MEMORY-CHANGELOG]].
+
 ## Historical Slice 1 task definition (2026-12-18)
 
 The following original task definition and progress log record the pre-merge scope.

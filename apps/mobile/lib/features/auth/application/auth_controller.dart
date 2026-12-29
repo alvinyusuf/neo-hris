@@ -10,6 +10,7 @@ class AuthState {
     this.principal,
     this.mustChangePassword = false,
     this.bootstrapping = true,
+    this.restoreUnavailable = false,
     this.error,
   });
 
@@ -17,6 +18,7 @@ class AuthState {
   final Map<String, dynamic>? principal;
   final bool mustChangePassword;
   final bool bootstrapping;
+  final bool restoreUnavailable;
   final String? error;
 
   bool get isAuthenticated => accessToken != null && principal != null;
@@ -26,6 +28,7 @@ class AuthState {
     Map<String, dynamic>? principal,
     bool? mustChangePassword,
     bool? bootstrapping,
+    bool? restoreUnavailable,
     String? error,
   }) {
     return AuthState(
@@ -33,6 +36,7 @@ class AuthState {
       principal: principal ?? this.principal,
       mustChangePassword: mustChangePassword ?? this.mustChangePassword,
       bootstrapping: bootstrapping ?? this.bootstrapping,
+      restoreUnavailable: restoreUnavailable ?? this.restoreUnavailable,
       error: error,
     );
   }
@@ -183,8 +187,15 @@ class AuthController extends StateNotifier<AuthState> {
         mustChangePassword: me['must_change_password'] == true,
         bootstrapping: false,
       );
-    } catch (_) {
+    } catch (error) {
       if (_owns(epoch)) {
+        if (_isRefreshUnavailable(error)) {
+          state = state.copyWith(
+            bootstrapping: false,
+            restoreUnavailable: true,
+          );
+          return;
+        }
         await handleUnauthorized();
       }
     }
@@ -264,7 +275,8 @@ class AuthController extends StateNotifier<AuthState> {
       _runtime.accessToken = session.accessToken;
       state = state.copyWith(accessToken: session.accessToken);
       return session.accessToken;
-    } catch (_) {
+    } catch (error) {
+      if (_isRefreshUnavailable(error)) rethrow;
       if (_owns(epoch)) {
         await handleUnauthorized();
       }
@@ -277,6 +289,9 @@ class AuthController extends StateNotifier<AuthState> {
     _epoch += 1;
     await _clearSession(_epoch);
   }
+
+  static bool _isRefreshUnavailable(Object error) =>
+      error is DioException && ApiException.fromDio(error).isRefreshUnavailable;
 
   Future<void> logout() async {
     if (!_owns(_epoch)) return;

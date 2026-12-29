@@ -4,7 +4,7 @@ type: system-design
 status: proposed
 owner: SA
 created: 2026-12-17
-updated: 2026-12-20
+updated: 2026-12-29
 tags: [hris, architecture, authentication, session, security]
 ---
 
@@ -199,26 +199,46 @@ sequenceDiagram
 
     C->>A: POST /auth/refresh (cookie on web / body on mobile)
     A->>S: Hash presented token, look up refresh row
-    alt Not found or expired
-        A-->>C: 401 AUTH_UNAUTHENTICATED (clear cookie)
-    else Already rotated within the 30-second grace window
-        A-->>C: 200 successor access token (+ successor refresh_token for mobile; no second rotation)
-    else Already rotated outside grace (reuse) or revoked
-        A->>D: Revoke entire token family and session
-        A->>D: Audit token.reuse_detected (security event)
-        A-->>C: 401 AUTH_TOKEN_REUSED (reuse) or AUTH_SESSION_REVOKED (clear cookie; force login)
-    else Active
-        A->>D: Validate session not revoked, user/tenant active
-        A->>S: Mark old token rotated
-        A->>S: Issue new refresh token in same family + new access JWT
-        A->>D: Persist rotation; audit token.refreshed
-        A-->>C: 200 { accessToken, expiresIn } + Set-Cookie(new refresh) for web / refresh_token for mobile
+    A->>D: Lock tenant then user, and reread current session state
+    alt Invalid, expired, revoked, or inactive
+        A-->>C: 401 with canonical auth code
+    else Valid predecessor reused outside grace
+        A->>D: Revoke affected family and commit
+        A-->>C: 401 AUTH_TOKEN_REUSED
+    else Eligible predecessor within grace
+        A->>D: Read committed immediate successor and its key version
+        alt Required derivation key unavailable
+            A-->>C: 503 AUTH_REFRESH_UNAVAILABLE
+        else Legacy successor or confirmed integrity mismatch
+            A->>D: Revoke affected family and commit
+            A-->>C: 401 AUTH_SESSION_REVOKED
+        else Reconstruction verified
+            A-->>C: 200 access token and same successor credential
+        end
+    else Eligible unrotated credential
+        A->>S: Derive immediate successor and sign access token
+        A->>D: Commit successor hash, key version and predecessor transition
+        A-->>C: 200 access token and successor credential
     end
 ```
 
-Reuse detection is the core theft signal: a correctly rotated token must never be presented twice. The response to reuse is to invalidate the whole family and session, not just the presented token.
+Reuse detection treats presentation outside the grace window as a theft signal and revokes the affected family.
 
 Concurrency (AUTH-P-10): clients serialize refreshes (single-flight). If a retry presents a token that was already rotated **within 30 seconds**, the server returns the existing successor rather than treating it as theft; a presentation **outside** that window is reuse and revokes the family. The grace window does not extend the token's own expiry. `sid` in the access token is the refresh-token **family id** (`sessions.family_id`), which stays stable across rotation; individual rotated rows are chained by `sessions.replaced_by_session_id`.
+
+#### Successor derivation and recovery
+
+D-057 approves deterministic recovery of the immediate successor under AUTH-P-10. Login credentials remain random 32-byte values. Before deriving a successor, require canonical unpadded base64url for the 32-byte presented credential and match the SHA-256 hash of that canonical wire representation to the predecessor.
+
+The HMAC-SHA-256 input is the ASCII label `neoprism.hr.refresh.successor.v1`, one NUL byte, the key version as a 32-bit big-endian integer, and the canonical binary UUIDs for tenant, user, family, predecessor row and immediate successor row, in that order, followed by the 32 credential bytes. Encode the 32-byte result as unpadded base64url. The dedicated versioned key is selected from the successor row on recovery.
+
+Under the tenant → user → session transaction order, recheck current account, tenant, family, revocation and expiry. First rotation commits the predecessor's rotation timestamp and successor pointer together with the successor hash, key version and bounded expiry. Wait for commit before returning credentials. A concurrent request or later retry inside grace reads the committed immediate successor, reconstructs its credential and compares the SHA-256 hash of its canonical wire representation to the stored hash in constant time. The PostgreSQL clock supplies the grace and expiry checks across instances. Eligible recovery writes no session row or timestamp and preserves the family tip. An already-rotated immediate successor may be returned while it remains eligible and the family has a live eligible tip. Outside grace, reuse revokes that family.
+
+**Key configuration and rotation.** `AUTH_REFRESH_SUCCESSOR_KEYS` is a JSON array of `[version, base64Key]` pairs. Each version is a positive signed 32-bit integer and each key is a canonical padded base64 encoding of 32 bytes. `AUTH_REFRESH_SUCCESSOR_KEY_ACTIVE_VERSION` selects a configured version using its canonical decimal representation. Startup rejects missing or invalid configuration, duplicate versions or key material, and recognized reuse of other authentication secrets. Use independently generated keys backed by secret management and independent synthetic keys in tests. Install new keys on every reader before activating writes with the new version. Keep a previous key until all grace windows referencing it and the deployment and clock-skew margins have elapsed.
+
+**Legacy and invalid state.** Drain old writers and their grace windows during rollout. An unrotated legacy token can rotate into the new format. A retry referencing a legacy successor without derivation metadata requires reauthentication of that family. Legacy recovery failure and confirmed integrity failure revoke only the affected family. Audit records use fixed reason codes `legacy_successor` or `refresh_integrity_mismatch` without credential material. Temporary key unavailability uses `503 AUTH_REFRESH_UNAVAILABLE` and leaves credential storage and family state intact. Clients preserve authentication state on this transient response and avoid automatic refresh loops. See [[API-CONTRACT]] for error mappings. The rollout adds one nullable positive version column with no credential backfill. Avoid rollback to a writer that can create a second successor.
+
+**Transport ordering.** The Web successor uses the existing HttpOnly cookie and CSRF defenses. The refresh cookie expiry is the committed successor expiry. Mobile and API responses return the same successor in JSON. A late Web response can replace a newer cookie with an older immediate successor. Inside that credential's own grace window, a subsequent eligible refresh recovers its immediate successor. Outside grace, reuse revokes the affected family and the user must sign in again. Grace and revocation checks apply to every refresh, including retries from another instance or after restart.
 
 **Absolute session anchor and grace (H-1).** Each family has one `absolute_expires_at` (login time + 30 days, AUTH-P-03). It is immutable for the family and copied unchanged to every successor row; it is never recomputed from retained rows. Refresh is refused once `absolute_expires_at` has passed, regardless of how much sliding `expires_at` remains. `rotated_at` is set on the predecessor when it is rotated and bounds the 30-second concurrent-refresh grace (AUTH-P-10): a retry within the grace is served from the successor, and a replay after it is reuse.
 
@@ -301,18 +321,18 @@ The temporary password is supplied by the administrator in the request body. The
 
 ## 5. Data flow
 
-Session state is server-side in PostgreSQL. The canonical **proposed** schema is the `sessions` table in [[DATABASE-DESIGN]] §4.3 (not yet approved): one row per refresh token, with `tenant_id`, `user_id`, `refresh_token_hash`, `family_id`, `replaced_by_session_id`, `expires_at`, `absolute_expires_at`, `rotated_at`, `revoked_at`, `ip_hash`, `user_agent`, and `created_at`. `ip_hash` is a keyed HMAC-SHA-256 of the client IP using a server-held secret; the raw IP is never stored (D-033, AUTH-P-13).
+Session state is server-side in PostgreSQL. The session schema is documented in the `sessions` table in [[DATABASE-DESIGN]] §4.3: one row per refresh token, with `tenant_id`, `user_id`, `refresh_token_hash`, `refresh_derivation_key_version`, `family_id`, `replaced_by_session_id`, `expires_at`, `absolute_expires_at`, `rotated_at`, `revoked_at`, `ip_hash`, `user_agent`, and `created_at`. `ip_hash` is a keyed HMAC-SHA-256 of the client IP using a server-held secret; the raw IP is never stored (D-033, AUTH-P-13).
 
 Semantics this architecture assumes:
 
 - A login creates the first row of a new rotation family (`family_id`) and sets `absolute_expires_at = now() + 30 days`.
-- Each successful refresh sets `rotated_at` on the presented row, marks it rotated (via `replaced_by_session_id`), and inserts a successor row in the same family with the **same** `absolute_expires_at`.
-- Presenting a row that already has a successor, or that is revoked, is theft evidence: revoke every row in the family.
+- The first successful rotation sets `rotated_at` and `replaced_by_session_id` and inserts exactly one successor with the same `absolute_expires_at`. Eligible grace retries recover that successor.
+- Reusing a predecessor outside grace revokes every row in that family. Revoked credentials are rejected.
 - The access-token `sid` identifies the refresh-token **family** (`sessions.family_id`, stable across rotation), so the per-request revocation check is a simple lookup. A row id is never used as `sid`; rotated rows are chained by `replaced_by_session_id`.
 - Logout revokes the family. Self-service password change revokes all **other** families but preserves the current one (D-034); admin reset revokes all families of the target user.
 - Only the hash is stored; the raw refresh token never touches the database or logs.
 
-Indexes, unique constraints, and referential actions are recorded in [[DATABASE-DESIGN]]. Retention of expired/revoked rows for audit is **open**, but constrained: at least one anchor-bearing row per family must be retained until `absolute_expires_at`, so cleanup can never erase the 30-day cap. The Prisma schema change for `absolute_expires_at`/`rotated_at` is TASK-SYS-001 implementation, not this documentation task.
+Indexes, unique constraints, and referential actions are recorded in [[DATABASE-DESIGN]]. Retention of expired/revoked rows for audit is **open**, but constrained: at least one anchor-bearing row per family must be retained until `absolute_expires_at`, so cleanup can never erase the 30-day cap. D-057 approves additive successor key-version metadata as documented in [[DATABASE-DESIGN]] §4.3.
 
 Cross-document assumption: `sessions` rows are tenant-scoped and are accessed before authentication only through the narrowly-scoped auth repository described in [[TENANT-ISOLATION-ARCHITECTURE]] §4.3.
 
@@ -323,7 +343,7 @@ Endpoint names, payloads, and error codes below are **proposed**; the final cont
 | Method | Path | Purpose | Success | Proposed errors |
 |---|---|---|---|---|
 | POST | `/auth/login` | Authenticate, create session. | 200 access token (+ cookie/refresh body) | `COMPANY_CODE_REQUIRED`, `BAD_REQUEST`, `VALIDATION_FAILED`, `AUTH_INVALID_CREDENTIALS`, `AUTH_ACCOUNT_DISABLED`, `AUTH_PASSWORD_CHANGE_REQUIRED`, `AUTH_RATE_LIMITED` |
-| POST | `/auth/refresh` | Rotate refresh token, issue access token. | 200 access token (+ rotated refresh) | `AUTH_UNAUTHENTICATED`, `AUTH_TOKEN_REUSED`, `AUTH_SESSION_REVOKED` |
+| POST | `/auth/refresh` | Rotate refresh token or recover the immediate successor, then issue access token. | 200 access token (+ successor) | `AUTH_UNAUTHENTICATED`, `AUTH_TOKEN_REUSED`, `AUTH_SESSION_REVOKED`, `AUTH_REFRESH_UNAVAILABLE` |
 | POST | `/auth/logout` | Revoke current session. | 204 | `AUTH_UNAUTHENTICATED` |
 | POST | `/auth/change-password` | Change own password (including forced change); other families revoked, current family preserved (D-034). | 204 | `AUTH_INVALID_CREDENTIALS`; `400 AUTH_PASSWORD_POLICY`; `422 VALIDATION_FAILED` (non-policy only) |
 | POST | `/users/{userId}/password-reset` | Admin sets a temporary password (D-014, D-017). | 204 (no body) | `400 AUTH_PASSWORD_POLICY`; `AUTH_FORBIDDEN`; `NOT_FOUND` |
@@ -368,7 +388,7 @@ Contract rules:
 
 ### 8.1 Web cookie and CSRF
 
-- Refresh cookie attributes (AUTH-P-07): `HttpOnly`, `Secure` (relaxed only for localhost development), `SameSite=Lax`, `Path=/auth` (covers refresh and logout), no `Domain` (host-only), `Max-Age` equal to the refresh TTL.
+- Refresh cookie attributes (AUTH-P-07): `HttpOnly`, `Secure` (relaxed only for localhost development), `SameSite=Lax`, `Path=/auth` (covers refresh and logout), and no `Domain` (host-only). Login uses `Max-Age` equal to the refresh TTL. Refresh uses `Expires` equal to the committed successor expiry so a late response or a grace retry cannot extend its cookie lifetime.
 - Normal API calls use `Authorization: Bearer`, which is not sent automatically by browsers and is therefore not CSRF-susceptible.
 - The refresh/logout endpoints *are* cookie-driven and require CSRF defense (AUTH-P-08): Origin/Referer validation **plus** a double-submit `X-CSRF-Token` header. SameSite=Lax alone is not treated as sufficient. Mobile body-token clients do not send the header.
 - Access tokens stay in memory, never `localStorage`/`sessionStorage`.
@@ -485,3 +505,4 @@ No data migration is required for a greenfield database. Parameter values are re
 | 2026-12-18 | D-034 finalized: self-service password change revokes all other active session families and preserves the current one (admin reset stays all-sessions); other devices receive `401 AUTH_SESSION_REVOKED`. Audited with counts/reasons only. Confirmed `AUTH_SESSION_REVOKED` as the absolute-expiry code; `AUTH_SESSION_EXPIRED` is not registered. | SA |
 | 2026-12-18 | Governance cleanup L-2/L-6/L-7/L-8: parameter range extended to `AUTH-P-14`; forced-change completion clarified as `204`, restriction cleared, current session usable (refresh in family, no re-login); audit records `revokedFamilyCount`/reason plus one `auth.session.revoked` per family; bulk-revocation predicate documented as tenant-scoped, excluding the current family, only `revoked_at IS NULL`. | SA |
 | 2026-12-20 | D-049: login documented as `company_code` + `email` + `password` with the canonical code mandatory for Web/Mobile/API; tenant resolution never searches across tenants; added `400 COMPANY_CODE_REQUIRED`/`400 BAD_REQUEST` and `422 VALIDATION_FAILED` login mappings. | orchestrator |
+| 2026-12-29 | Documented D-057 successor derivation, key rotation, temporary unavailability, legacy rollout and transport ordering. | SA |

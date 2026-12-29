@@ -3,6 +3,7 @@ process.env.AUTH_IDENTITY_KEYS ??= JSON.stringify({ 1: Buffer.alloc(32, 7).toStr
 process.env.AUTH_IDENTITY_KEY_ACTIVE_VERSION ??= '1';
 
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { hash as argon2Hash } from '@node-rs/argon2';
 import { createHash, randomUUID } from 'node:crypto';
@@ -416,9 +417,23 @@ describe('SYS-001 authentication core (e2e)', () => {
       where: { refreshTokenHash: sha256(firstBody.refresh_token!) },
     });
     const family = await prisma.session.findMany({ where: { familyId: oldRow!.familyId } });
-    // One rotation plus one grace-chain recovery; exactly one active tip.
-    expect(family).toHaveLength(3);
-    expect(family.filter((row) => row.rotatedAt === null)).toHaveLength(1);
+    const winner = responses[0]!.body as TokenResponse;
+    const retry = responses[1]!.body as TokenResponse;
+    expect(winner.refresh_token).toEqual(expect.any(String));
+    expect(retry.refresh_token === winner.refresh_token).toBe(true);
+    const jwt = app.get(JwtService);
+    for (const { access_token } of [winner, retry]) {
+      expect((await jwt.verifyAsync(access_token)).sid).toBe(oldRow!.familyId);
+    }
+    expect(family).toHaveLength(2);
+    expect(family.every((row) => row.revokedAt === null)).toBe(true);
+    expect(family.every((row) =>
+      row.absoluteExpiresAt.getTime() === oldRow!.absoluteExpiresAt.getTime(),
+    )).toBe(true);
+    const tips = family.filter((row) => row.rotatedAt === null);
+    expect(tips).toHaveLength(1);
+    expect(tips[0]?.id).toBe(oldRow!.replacedBySessionId);
+    expect(tips[0]?.refreshTokenHash === sha256(winner.refresh_token!)).toBe(true);
   });
 
   it('returns null employee identity for a user without an employee record', async () => {
@@ -599,7 +614,21 @@ describe('SYS-001 authentication core (e2e)', () => {
       .set('X-CSRF-Token', csrf!)
       .expect(200);
     expect(refreshed.body.refresh_token).toBeUndefined();
-    expect(cookieValue(refreshed.headers['set-cookie'], 'refresh_token')).not.toBe(refreshCookie);
+    const issuedCookie = cookieValue(refreshed.headers['set-cookie'], 'refresh_token');
+    expect(issuedCookie).toBeTruthy();
+    expect(issuedCookie === refreshCookie).toBe(false);
+    const recovered = await api()
+      .post('/api/v1/auth/refresh')
+      .set('X-Auth-Transport', 'web')
+      .set('Cookie', cookie)
+      .set('Origin', 'http://127.0.0.1')
+      .set('X-CSRF-Token', csrf!)
+      .expect(200);
+    expect(recovered.body.refresh_token).toBeUndefined();
+    expect(cookieValue(recovered.headers['set-cookie'], 'refresh_token') === issuedCookie).toBe(true);
+    expect(recovered.headers['set-cookie']).toEqual(expect.arrayContaining([
+      expect.stringMatching(/^refresh_token=.*; HttpOnly(?:;|$)/i),
+    ]));
 
     await api()
       .post('/api/v1/auth/refresh')

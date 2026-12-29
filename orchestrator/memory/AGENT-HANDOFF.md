@@ -9,9 +9,9 @@ tags: [handoff, memory]
 
 # Latest Agent Handoff
 
-## Current refresh issuance handoff (2026-12-29)
+## Current AUTH-P-10 and Manager scope handoff (2026-12-29)
 
-Batch 3C.1b started at `54c4140` with four green jobs in Actions run 52274709484. Refresh eligibility was corrected locally and the successor proposal is recorded in [[TASK-QA-001#Batch 3C.1b refresh issuance hardening]]. Verify the next draft PR run after founder push. AUTH-P-10 and D-031 remain pending founder approval. Preserve the accepted UAT database.
+Batch 3C.1b is the accepted draft PR #2 baseline at `d3386c5`. Batch 3C.1c implements D-057 and D-058 locally and the affected catalogue scenarios pass local verification. See [[TASK-QA-001#Batch 3C.1c AUTH-P-10 and Manager scope]]. The next checkpoint is Actions verification on the exact founder-pushed SHA. TASK-QA-001 remains IN_PROGRESS and Batch 3D remains pending. Preserve the accepted UAT database.
 
 ## Earlier session security handoff (2026-12-28)
 

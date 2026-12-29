@@ -6,5 +6,6 @@ module.exports = {
     '^.+\\.(t|j)s$': 'ts-jest',
   },
   testEnvironment: 'node',
+  setupFiles: ['<rootDir>/test/refresh-successor-fixture-env.js'],
   testTimeout: 30000,
 };

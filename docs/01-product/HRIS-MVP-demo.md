@@ -4,7 +4,7 @@ type: mvp-scope
 status: approved
 owner: PM
 version: 1.1
-updated: 2026-12-17
+updated: 2026-12-29
 tags:
   - hris
   - mvp
@@ -119,6 +119,8 @@ Atasan langsung disimpan sebagai `manager_id` di `employees`, dan peran disimpan
 | D-015 | Cakupan akses | Manager hanya mengakses direct report; Company Admin memiliki akses administratif tingkat perusahaan. |
 | D-016 | Cuti setengah hari | Ditunda dari MVP. |
 
+Untuk layar Karyawan, D-058 mengklarifikasi D-031 dalam [[DECISION-REGISTER]]. Manager dapat melihat data dirinya sendiri pada daftar dan membuka detail bawahan langsung. Daftar bawahan tetap di luar MVP.
+
 ### A.2 Konfigurasi numerik demo
 
 | Parameter | Nilai demo | Catatan |
@@ -170,6 +172,7 @@ Kontrak teknis belum final dan belum boleh dianggap sebagai bukti implementasi:
 |---|---|---|
 | 2026-12-17 | Status MVP disetujui founder (D-004) dan ditambahkan Annex A berisi keputusan D-004 s.d. D-016, konfigurasi numerik demo, set 4 peran, kepemilikan implementasi, dan item terbuka. Scope dan alur demo tidak berubah. | PM |
 | 2026-12-17 | Annex A.5 diperbarui untuk keputusan yang sudah disetujui (D-017 reset password, D-019 login company code, D-022 kebijakan password, D-023 retensi lokasi); ketergantungan modul `ATT`→`EMP`→`ORG` dicatat; parameter yang benar-benar terbuka dipertahankan. Alur 7 langkah dan tabel scope tidak berubah. | PM |
+| 2026-12-29 | Mencatat klarifikasi D-058 untuk layar Karyawan. | PM |
 
 ---
 

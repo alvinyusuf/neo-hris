@@ -3,16 +3,18 @@ id: CURRENT-STATE
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-23
+updated: 2026-12-29
 tags: [project-state, memory]
 ---
 
 # Current Project State
 
-## Current baseline (2026-12-23)
+## Current baseline (2026-12-29)
 
+- Draft PR #2 and the stabilization branch match `d3386c5`. Batch 3C.1b passed all four Actions jobs. See [[TASK-QA-001#Post-push Actions evidence (2026-12-29)]] for counts and SHA.
+- Batch 3C.1c applies D-057 and D-058 in the local working tree. The three affected catalogue assertions passed the local focused run. See [[TASK-QA-001#Batch 3C.1c AUTH-P-10 and Manager scope]] for verification and the remote CI gate.
 - **Phase:** Independent QA and MVP Stabilization within the founder-approved MVP scope.
-- PR #1 merged feature HEAD `a5bf362a5ee7b32362e364cc5d51abfddd55c2a0` into main at `8ffe2d410acfc1b9c2737403a1b50f3fc2b2fdd9`. The local `qa/mvp-stabilization` branch starts at that merge commit and has the same file tree as the feature HEAD.
+- PR #1 merged feature HEAD `a5bf362a5ee7b32362e364cc5d51abfddd55c2a0` into main at `8ffe2d410acfc1b9c2737403a1b50f3fc2b2fdd9`, the starting point for `qa/mvp-stabilization`.
 - Backend, Web and Android support the correlated employee, GPS attendance and leave workflow. [[TASK-UAT-001]] passed 13/13. Functional acceptance covers the recorded scenario. Independent QA, security assurance and release authorization remain separate gates.
 - [[TASK-QA-001]] tracks fresh regression, focused defect reproduction and CI evidence. M2 and M3 keep their closed dispositions and M5 remains accepted. Approved policies are in [[DECISION-REGISTER]].
 

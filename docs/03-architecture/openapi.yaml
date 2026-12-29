@@ -88,18 +88,24 @@ paths:
     post:
       tags: [Auth]
       operationId: refresh
-      summary: Rotate refresh token and issue a new access token
+      summary: Rotate or recover the immediate refresh successor and issue a new access token
       description: >-
-        Credential transport is web cookie OR mobile request body. The empty
-        security alternative below represents the mobile body-token path, which
-        OpenAPI cannot express as a security scheme. The rotated successor is
-        delivered in Set-Cookie for web and as refresh_token in the JSON body for
-        mobile. Refresh tokens are never logged.
+        The required X-Auth-Transport header selects a Web cookie or a mobile/API
+        request body. The empty security alternative represents the mobile/API
+        body-token path. Web receives the successor in Set-Cookie and mobile/API
+        receive it as refresh_token in JSON. An eligible retry inside grace
+        returns the same immediate successor with its committed expiration.
       security:
         - refreshCookie: []
         - {}
       parameters:
         - $ref: '#/components/parameters/CsrfTokenHeader'
+        - name: X-Auth-Transport
+          in: header
+          required: true
+          schema:
+            type: string
+            enum: [web, mobile, api]
       requestBody:
         required: false
         description: Mobile clients send the refresh token in the body; web clients rely on the cookie.
@@ -109,10 +115,10 @@ paths:
               $ref: '#/components/schemas/RefreshRequest'
       responses:
         '200':
-          description: New access token (and rotated refresh token for mobile)
+          description: New access token and immediate refresh successor (JSON for mobile/API, cookie for Web).
           headers:
             Set-Cookie:
-              description: Rotated refresh cookie for web clients (httpOnly, Secure, SameSite=Lax, Path=/auth).
+              description: Immediate successor cookie for Web (HttpOnly, Secure, SameSite=Lax, Path=/auth) with the committed successor expiry.
               schema:
                 type: string
           content:
@@ -131,6 +137,20 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+        '503':
+          description: An eligible retry cannot recover its successor because the recorded key is temporarily unavailable. Existing credentials, cookies and session state are preserved.
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Problem'
+                  - type: object
+                    required: [code]
+                    properties:
+                      status:
+                        const: 503
+                      code:
+                        const: AUTH_REFRESH_UNAVAILABLE
 
   /auth/logout:
     post:
@@ -239,10 +259,11 @@ paths:
       operationId: listEmployees
       summary: List employees
       description: >-
-        employee:manage reads tenant-wide; employee:read:own reads self through
-        ESS. Manager list access is not approved (OQ-EMP-12), so
-        employee:read:team is not accepted on the list endpoint. Tenant scope
-        always comes from the principal.
+        employee:manage reads tenant-wide. employee:read:own reads self,
+        including Manager self-list access under D-058. Filters and pagination
+        narrow the tenant and identity scope from the principal. A Manager
+        without a linked employee receives an empty page. The team permission
+        applies only to direct-report detail.
       x-permissions:
         - employee:manage
         - employee:read:own

@@ -135,6 +135,46 @@ void main() {
     expect(unauthorized, 1);
   });
 
+  test('refresh service outage propagates 503 without replay or unauthorized',
+      () async {
+    final generation = Object();
+    var refreshCalls = 0;
+    var unauthorizedCalls = 0;
+    late final ApiClient client;
+    client = ApiClient(
+      config: const AppConfig(apiBaseUrl: 'http://localhost:3001/api/v1'),
+      sessionGenerationProvider: () => generation,
+      accessTokenProvider: () => 'expired-token',
+      onRefresh: () async {
+        final session = await AuthApi(client).refresh('refresh-token');
+        return session.accessToken;
+      },
+      onUnauthorized: () async {
+        unauthorizedCalls++;
+      },
+    );
+    final adapter = _FakeAdapter((options) async {
+      if (options.path == '/auth/refresh') {
+        refreshCalls++;
+        return _json(503, '{"code":"AUTH_REFRESH_UNAVAILABLE"}');
+      }
+      return _json(401, '{"code":"AUTH_TOKEN_EXPIRED"}');
+    });
+    client.dio.httpClientAdapter = adapter;
+
+    await expectLater(
+      client.dio.get<dynamic>('/me'),
+      throwsA(isA<DioException>().having(
+        (error) => ApiException.fromDio(error).isRefreshUnavailable,
+        'canonical refresh outage',
+        isTrue,
+      )),
+    );
+    expect(refreshCalls, 1);
+    expect(adapter.calls, 2);
+    expect(unauthorizedCalls, 0);
+  });
+
   test('an old unauthorized response cannot clear the new session', () async {
     var generation = Object();
     var unauthorized = 0;

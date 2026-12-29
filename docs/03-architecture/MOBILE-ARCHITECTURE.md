@@ -4,7 +4,7 @@ type: system-design
 status: draft
 owner: mobile-engineer
 created: 2026-12-17
-updated: 2026-12-18
+updated: 2026-12-29
 tags: [hris, mobile, flutter, ess, architecture]
 ---
 
@@ -130,7 +130,7 @@ Each feature exposes: an immutable UI state (loading, empty, error, success, plu
 ### 4.1 App bootstrap
 1. Load `SecureStorage` to check for a refresh token. No tenant identifier is loaded or cached.
 2. If none → unauthenticated → Login.
-3. If present → attempt silent refresh (see §8.2). On success → authenticated; on failure → clear and go to Login.
+3. If present → attempt silent refresh (see §8.2). On success → authenticated. Terminal refresh rejection clears local session and routes to Login. On `503 AUTH_REFRESH_UNAVAILABLE`, preserve stored credentials and surface a transient failure with an explicit retry path.
 4. If the server signals a forced password change (D-014/D-017) → forced-change screen before the authenticated shell.
 
 ### 4.1a Login flow
@@ -187,7 +187,8 @@ Mobile-relevant canonical codes and their UI treatment:
 
 | Code (API-CONTRACT §7) | HTTP | Mobile UI treatment |
 |---|---|---|
-| `AUTH_UNAUTHENTICATED` | 401 | Attempt one refresh; on failure → clear session → Login |
+| `AUTH_UNAUTHENTICATED` | 401 | Attempt one refresh. Terminal refresh rejection clears session and routes to Login. |
+| `AUTH_REFRESH_UNAVAILABLE` | 503 | Preserve local credentials and surface a transient error. Explicit retry can start a new single-flight refresh. |
 | `AUTH_INVALID_CREDENTIALS` | 401 | Generic credential message on Login (no tenant/account disclosure) |
 | `AUTH_TOKEN_EXPIRED` | 401 | Single refresh-and-retry; no retry loop |
 | `AUTH_TOKEN_REUSED` | 401 | Clear secure storage and in-memory token → Login (reuse outside the grace window forces logout) |
@@ -248,7 +249,7 @@ The MVP endpoint index is in [[API-CONTRACT]] §3 (e.g. `/auth/login`, `/auth/re
   - iOS: Keychain with `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`.
   - Android: Keystore-backed encrypted storage (e.g. `EncryptedSharedPreferences`/encrypted file via `flutter_secure_storage`).
 - **Never** use `shared_preferences` (or any plaintext store) for tokens, credentials, or personal data.
-- Rotating refresh means the stored token is replaced on every successful refresh; server-side reuse detection invalidates the session on replay (D-008).
+- Store the returned immediate successor on successful refresh. Eligible grace recovery returns that same credential; reuse outside grace revokes the affected family (D-008/D-057).
 - Logout clears both the in-memory access token and the persisted refresh token.
 
 ### 8.2 Refresh flow
@@ -388,3 +389,4 @@ Status enum values shown to the user come from the server contract (TODO) and ar
 | 2026-12-18 | Closed M-03 on mobile: replaced `UNAUTHENTICATED`/`FORBIDDEN` with `AUTH_UNAUTHENTICATED`/`AUTH_FORBIDDEN`, kept `TENANT_CONTEXT_FORBIDDEN`, added generic unknown-code fallback. Confirmed `company_code` in the OpenAPI `LoginRequest` and removed its TODO. Recorded SYS session parameters (15-min access, 7-day sliding refresh, 30-day absolute cap), platform secure-storage accessibility, single-flight refresh with a 30-second server grace, inactive-account and rate-limit behavior, mobile CSRF scope, and forced-change shell blocking. Updated open items. | mobile-engineer |
 | 2026-12-18 | Reviewed founder decisions D-029–D-033. D-029 (Employee provisioning) and D-031 (Manager detail-only) are web/admin concerns with no mobile behavior change; the app remains Employee-only. D-032 confirmed the ADR-004 token/session defaults already reflected in §8. Added IP-privacy guidance (D-033) to §2.1, §8.6, and §9. | mobile-engineer |
 | 2026-12-18 | Fixed L-5 under D-034: clarified the `AUTH_SESSION_REVOKED` parenthetical to "(logout, admin reset, password change in another session family, or admin revocation)", and documented in §8.4 that the app keeps its current session family after its own successful password change (no local session clear). | mobile-engineer |
+| 2026-12-29 | Documented transient AUTH_REFRESH_UNAVAILABLE handling for refresh retries and session restore. | mobile-engineer |

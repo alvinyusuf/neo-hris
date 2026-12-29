@@ -66,12 +66,12 @@ function serialize(
   name: string,
   value: string,
   request: RequestLike,
-  options: { httpOnly: boolean; maxAge: number; path?: string },
+  options: { httpOnly: boolean; path?: string } & ({ maxAge: number } | { expires: Date }),
 ): string {
   const parts = [
     `${name}=${encodeURIComponent(value)}`,
     `Path=${options.path ?? AUTH_COOKIE_PATH}`,
-    `Max-Age=${options.maxAge}`,
+    'expires' in options ? `Expires=${options.expires.toUTCString()}` : `Max-Age=${options.maxAge}`,
     'SameSite=Lax',
   ];
   if (options.httpOnly) {
@@ -102,10 +102,10 @@ export function webLoginCookies(
   ];
 }
 
-export function webRefreshCookie(request: RequestLike, refreshToken: string): string {
+export function webRefreshCookie(request: RequestLike, refreshToken: string, expires: Date): string {
   return serialize(REFRESH_COOKIE, refreshToken, request, {
     httpOnly: true,
-    maxAge: COOKIE_MAX_AGE_SECONDS,
+    expires,
   });
 }
 

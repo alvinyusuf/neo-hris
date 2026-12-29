@@ -9,11 +9,11 @@ tags: [issues, risks, memory]
 
 # Known Issues and Open Investigations
 
-## Refresh issuance follow-up (2026-12-29)
+## Refresh transport and rollout (2026-12-29)
 
-Sliding expiry and current account-state enforcement were corrected locally in Batch 3C.1b. AUTH-P-10 exact-successor reuse remains a release blocker with founder approval pending on the proposed reconstruction design, migration, key lifecycle and legacy/transport edge handling. D-031 remains pending. See [[TASK-QA-001#Batch 3C.1b refresh issuance hardening]].
+Batch 3C.1c local regressions close the three previous catalogue failures under D-057 and D-058. Remote CI remains pending for the new changes. A delayed Web response can restore a historical HttpOnly cookie. Within grace, eligible recovery returns its committed successor. Outside grace, reuse may revoke the family and require sign-in again. The rollout requires all readers to receive the new key before activation and old writers to drain. See [[TASK-QA-001#Batch 3C.1c AUTH-P-10 and Manager scope]].
 
-## Release adjudication (2026-12-28)
+## Historical release adjudication (2026-12-28)
 
 - Batch 3C.1 fixed the High protected-access defect locally. AUTH-P-10 refresh issuance remains release-relevant: five probes reproduced successor divergence, sliding expiry acceptance, and inactive user or tenant acceptance during grace. See [[TASK-QA-001#Batch 3C.1 session security and contract adjudication]].
 - D-031 Manager detail-only scope and AUTH-P-10 concurrent refresh grace differ from existing tested behavior. See the precise assertions and impacted IDs in [[QA-SCENARIO-TRACEABILITY#Defects and contract differences]].

@@ -16,6 +16,7 @@ export type AuthErrorCode =
   | 'AUTH_TOKEN_EXPIRED'
   | 'AUTH_SESSION_REVOKED'
   | 'AUTH_TOKEN_REUSED'
+  | 'AUTH_REFRESH_UNAVAILABLE'
   | 'AUTH_RATE_LIMITED'
   | 'AUTH_PASSWORD_POLICY'
   | 'AUTH_FORBIDDEN'
@@ -27,6 +28,7 @@ const TITLES: Record<number, string> = {
   403: 'Forbidden',
   422: 'Unprocessable Entity',
   429: 'Too Many Requests',
+  503: 'Service Unavailable',
 };
 
 /**
@@ -73,6 +75,8 @@ export const authErrors = {
     new AuthHttpException(401, 'AUTH_SESSION_REVOKED', 'The session is no longer valid.'),
   tokenReused: () =>
     new AuthHttpException(401, 'AUTH_TOKEN_REUSED', 'Refresh-token reuse detected.'),
+  refreshUnavailable: () =>
+    new AuthHttpException(503, 'AUTH_REFRESH_UNAVAILABLE', 'Session refresh is temporarily unavailable.'),
   rateLimited: (retryAfter: number) =>
     new AuthHttpException(429, 'AUTH_RATE_LIMITED', 'Too many authentication attempts.', retryAfter),
   passwordPolicy: () =>
@@ -88,6 +92,9 @@ export class AuthExceptionFilter implements ExceptionFilter {
     const response = host.switchToHttp().getResponse<JsonResponse>();
     if (exception.retryAfter !== undefined) {
       response.setHeader('Retry-After', String(exception.retryAfter));
+    }
+    if (exception.code === 'AUTH_REFRESH_UNAVAILABLE') {
+      response.setHeader('Content-Type', 'application/problem+json');
     }
     response.status(exception.getStatus()).json(exception.getResponse());
   }

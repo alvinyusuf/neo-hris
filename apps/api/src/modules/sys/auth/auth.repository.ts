@@ -1,21 +1,33 @@
 import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { Employee, Prisma, Session, Tenant, User } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { REFRESH_GRACE_SECONDS, REFRESH_TOKEN_TTL_DAYS } from './auth.constants';
+import {
+  hashMatchesCredential,
+  hashRefreshCredential,
+  RefreshSuccessorKeyService,
+} from './refresh-successor-key.service';
 
 type FamilyIdentity = Pick<Session, 'familyId' | 'tenantId' | 'userId'>;
 type RefreshLookup = FamilyIdentity & Pick<Session, 'id' | 'refreshTokenHash'>;
 type RefreshUser = Pick<User, 'id' | 'tenantId' | 'role' | 'mustChangePassword'>;
 type RefreshResult =
-  | { outcome: 'rotated'; accessToken: string }
-  | { outcome: 'revoked' | 'reused' };
+  | { outcome: 'issued'; accessToken: string; refreshToken: string; refreshExpiresAt: Date }
+  | { outcome: 'revoked' | 'reused' | 'unavailable' };
+type IssueAccessToken = (user: RefreshUser, familyId: string) => Promise<string>;
+
+function outsideGrace(rotatedAt: Date, now: Date): boolean {
+  return now.getTime() - rotatedAt.getTime() > REFRESH_GRACE_SECONDS * 1000;
+}
 
 @Injectable()
 export class AuthRepository {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly successorKeys: RefreshSuccessorKeyService,
   ) {}
 
   findTenantByCompanyCode(companyCode: string): Promise<Tenant | null> {
@@ -103,8 +115,8 @@ export class AuthRepository {
 
   async rotateRefreshSession(
     lookup: RefreshLookup,
-    nextHash: string,
-    issueAccessToken: (user: RefreshUser, familyId: string) => Promise<string>,
+    predecessor: Buffer,
+    issueAccessToken: IssueAccessToken,
   ): Promise<RefreshResult> {
     const family = { familyId: lookup.familyId, tenantId: lookup.tenantId, userId: lookup.userId };
     return this.prisma.$transaction(async (tx) => {
@@ -125,16 +137,21 @@ export class AuthRepository {
         },
       });
       if (!presented) return { outcome: 'revoked' };
+      if (!hashMatchesCredential(presented.refreshTokenHash, predecessor.toString('base64url'))) {
+        return this.rejectRefreshIntegrity(tx, family, 'refresh_integrity_mismatch');
+      }
 
-      const now = new Date();
+      const now = await this.refreshClock(tx);
       if (presented.revokedAt || presented.absoluteExpiresAt <= now) {
         await this.revokeFamilyRows(tx, family);
         return { outcome: 'revoked' };
       }
-      if (presented.rotatedAt &&
-          now.getTime() - presented.rotatedAt.getTime() > REFRESH_GRACE_SECONDS * 1000) {
+      if (presented.rotatedAt && outsideGrace(presented.rotatedAt, now)) {
         await this.revokeFamilyRows(tx, family);
         return { outcome: 'reused' };
+      }
+      if (presented.rotatedAt && presented.rotatedAt > now) {
+        return this.rejectRefreshIntegrity(tx, family, 'refresh_integrity_mismatch');
       }
       if (presented.user.status !== 'ACTIVE' || presented.tenant.status !== 'ACTIVE') {
         await this.revokeFamilyRows(tx, family);
@@ -142,83 +159,198 @@ export class AuthRepository {
       }
       if (presented.expiresAt <= now) return { outcome: 'revoked' };
 
-      const eligible = {
-        ...family,
-        absoluteExpiresAt: presented.absoluteExpiresAt,
-        expiresAt: { gt: now },
-        revokedAt: null,
-      };
-      let rotationId = presented.id;
-      let graceSuccessorExpiresAt: Date | undefined;
       if (presented.rotatedAt) {
-        if (!presented.replacedBySessionId) {
-          await this.revokeFamilyRows(tx, family);
-          return { outcome: 'reused' };
-        }
-        const successor = await tx.session.findFirst({
-          where: { ...eligible, id: presented.replacedBySessionId },
-          select: { id: true, rotatedAt: true, expiresAt: true },
-        });
-        if (!successor) return { outcome: 'revoked' };
-        graceSuccessorExpiresAt = successor.expiresAt;
-
-        // Existing grace recovery remains distinct from the pending AUTH-P-10
-        // contract correction. Never return a successful access-only response.
-        if (successor.rotatedAt) {
-          const active = await tx.session.findFirst({
-            where: { ...eligible, rotatedAt: null },
-            select: { id: true },
-            orderBy: { createdAt: 'desc' },
-          });
-          if (!active) return { outcome: 'revoked' };
-          rotationId = active.id;
-        } else {
-          rotationId = successor.id;
-        }
+        return this.recoverRefreshSuccessor(
+          tx, family, presented, presented.rotatedAt, predecessor, issueAccessToken, now,
+        );
+      }
+      if (presented.replacedBySessionId || presented.expiresAt > presented.absoluteExpiresAt) {
+        return this.rejectRefreshIntegrity(tx, family, 'refresh_integrity_mismatch');
+      }
+      const liveTips = await this.findFamilyTips(tx, family);
+      if (liveTips.length !== 1 || liveTips[0]?.id !== presented.id) {
+        return this.rejectRefreshIntegrity(tx, family, 'refresh_integrity_mismatch');
       }
 
-      const rotationTime = new Date();
+      const successorId = randomUUID();
+      const keyVersion = this.successorKeys.activeVersion;
+      const refreshToken = this.successorKeys.derive(keyVersion, {
+        ...family, predecessorId: presented.id, successorId,
+      }, predecessor);
+      if (!refreshToken) return { outcome: 'unavailable' };
+      const accessToken = await issueAccessToken(presented.user, family.familyId);
+      const rotationTime = await this.refreshClock(tx);
       if (presented.absoluteExpiresAt <= rotationTime) {
         await this.revokeFamilyRows(tx, family);
         return { outcome: 'revoked' };
       }
-      if (presented.rotatedAt &&
-          rotationTime.getTime() - presented.rotatedAt.getTime() > REFRESH_GRACE_SECONDS * 1000) {
-        await this.revokeFamilyRows(tx, family);
-        return { outcome: 'reused' };
-      }
-      if (presented.expiresAt <= rotationTime ||
-          (graceSuccessorExpiresAt && graceSuccessorExpiresAt <= rotationTime)) {
-        return { outcome: 'revoked' };
-      }
+      if (presented.expiresAt <= rotationTime) return { outcome: 'revoked' };
       const updated = await tx.session.updateMany({
         where: {
-          ...eligible,
-          id: rotationId,
+          ...family,
+          id: presented.id,
           rotatedAt: null,
+          replacedBySessionId: null,
+          revokedAt: null,
+          absoluteExpiresAt: presented.absoluteExpiresAt,
           expiresAt: { gt: rotationTime },
         },
         data: { rotatedAt: rotationTime },
       });
       if (updated.count !== 1) return { outcome: 'revoked' };
-      const created = await tx.session.create({
+      const refreshExpiresAt = new Date(Math.min(
+        rotationTime.getTime() + REFRESH_TOKEN_TTL_DAYS * 86_400_000,
+        presented.absoluteExpiresAt.getTime(),
+      ));
+      await tx.session.create({
         data: {
           ...family,
-          refreshTokenHash: nextHash,
+          id: successorId,
+          refreshTokenHash: hashRefreshCredential(refreshToken),
+          refreshDerivationKeyVersion: keyVersion,
           absoluteExpiresAt: presented.absoluteExpiresAt,
-          expiresAt: new Date(Math.min(
-            rotationTime.getTime() + REFRESH_TOKEN_TTL_DAYS * 86_400_000,
-            presented.absoluteExpiresAt.getTime(),
-          )),
+          expiresAt: refreshExpiresAt,
         },
       });
       await tx.session.update({
-        where: { id: rotationId },
-        data: { replacedBySessionId: created.id },
+        where: { id: presented.id },
+        data: { replacedBySessionId: successorId },
       });
-      const accessToken = await issueAccessToken(presented.user, family.familyId);
-      return { outcome: 'rotated', accessToken };
+      return { outcome: 'issued', accessToken, refreshToken, refreshExpiresAt };
     });
+  }
+
+  private async recoverRefreshSuccessor(
+    tx: Prisma.TransactionClient,
+    family: FamilyIdentity,
+    presented: Session & { user: RefreshUser },
+    rotatedAt: Date,
+    predecessor: Buffer,
+    issueAccessToken: IssueAccessToken,
+    now: Date,
+  ): Promise<RefreshResult> {
+    if (!presented.replacedBySessionId || presented.replacedBySessionId === presented.id
+        || presented.expiresAt > presented.absoluteExpiresAt) {
+      return this.rejectRefreshIntegrity(tx, family, 'refresh_integrity_mismatch');
+    }
+    const successor = await tx.session.findFirst({
+      where: { ...family, id: presented.replacedBySessionId },
+    });
+    if (!successor || successor.absoluteExpiresAt.getTime() !== presented.absoluteExpiresAt.getTime()
+        || successor.expiresAt > successor.absoluteExpiresAt
+        || Boolean(successor.rotatedAt) !== Boolean(successor.replacedBySessionId)
+        || (successor.rotatedAt && (successor.rotatedAt < rotatedAt || successor.rotatedAt > now))
+        || successor.replacedBySessionId === presented.id || successor.replacedBySessionId === successor.id) {
+      return this.rejectRefreshIntegrity(tx, family, 'refresh_integrity_mismatch');
+    }
+    if (successor.revokedAt || successor.expiresAt <= now) return { outcome: 'revoked' };
+
+    const liveTips = await this.findFamilyTips(tx, family);
+    const tip = liveTips[0];
+    if (liveTips.length > 1 || (tip && (
+      tip.replacedBySessionId || tip.absoluteExpiresAt.getTime() !== presented.absoluteExpiresAt.getTime()
+      || tip.expiresAt > tip.absoluteExpiresAt || (!successor.rotatedAt && tip.id !== successor.id)
+    ))) {
+      return this.rejectRefreshIntegrity(tx, family, 'refresh_integrity_mismatch');
+    }
+    if (!tip || tip.expiresAt <= now) return { outcome: 'revoked' };
+    if (successor.rotatedAt && !await this.reachesRefreshTip(tx, successor, tip.id, now)) {
+      return this.rejectRefreshIntegrity(tx, family, 'refresh_integrity_mismatch');
+    }
+    if (successor.refreshDerivationKeyVersion === null) {
+      return this.rejectRefreshIntegrity(tx, family, 'legacy_successor');
+    }
+    const refreshToken = this.successorKeys.derive(successor.refreshDerivationKeyVersion, {
+      ...family, predecessorId: presented.id, successorId: successor.id,
+    }, predecessor);
+    if (!refreshToken) return { outcome: 'unavailable' };
+    if (!hashMatchesCredential(successor.refreshTokenHash, refreshToken)) {
+      return this.rejectRefreshIntegrity(tx, family, 'refresh_integrity_mismatch');
+    }
+    const accessToken = await issueAccessToken(presented.user, family.familyId);
+    const completedAt = await this.refreshClock(tx);
+    if (presented.absoluteExpiresAt <= completedAt) {
+      await this.revokeFamilyRows(tx, family);
+      return { outcome: 'revoked' };
+    }
+    if (outsideGrace(rotatedAt, completedAt)) {
+      await this.revokeFamilyRows(tx, family);
+      return { outcome: 'reused' };
+    }
+    if (presented.expiresAt <= completedAt || successor.expiresAt <= completedAt || tip.expiresAt <= completedAt) {
+      return { outcome: 'revoked' };
+    }
+    return { outcome: 'issued', accessToken, refreshToken, refreshExpiresAt: successor.expiresAt };
+  }
+
+  private findFamilyTips(tx: Prisma.TransactionClient, family: FamilyIdentity) {
+    return tx.session.findMany({
+      where: { ...family, rotatedAt: null, revokedAt: null },
+      select: { id: true, expiresAt: true, absoluteExpiresAt: true, replacedBySessionId: true },
+      take: 2,
+    });
+  }
+
+  private async refreshClock(tx: Prisma.TransactionClient): Promise<Date> {
+    // Use the database clock on both sides of potentially slow work so a replica's
+    // wall clock cannot shorten or extend the shared grace deadline.
+    const [clock] = await tx.$queryRaw<{ now: Date }[]>`SELECT clock_timestamp() AS now`;
+    if (!clock) throw new Error('Refresh clock is unavailable');
+    return clock.now;
+  }
+
+  private async reachesRefreshTip(
+    tx: Prisma.TransactionClient,
+    successor: Session,
+    tipId: string,
+    now: Date,
+  ): Promise<boolean> {
+    // UNION deduplicates visited rows: a corrupt cycle cannot run forever.
+    const [result] = await tx.$queryRaw<{ connected: boolean }[]>`
+      WITH RECURSIVE chain AS (
+        SELECT id, replaced_by_session_id, rotated_at
+        FROM sessions
+        WHERE id = ${successor.id}::uuid
+          AND tenant_id = ${successor.tenantId}::uuid
+          AND user_id = ${successor.userId}::uuid
+          AND family_id = ${successor.familyId}::uuid
+        UNION
+        SELECT child.id, child.replaced_by_session_id, child.rotated_at
+        FROM chain
+        JOIN sessions AS child ON child.id = chain.replaced_by_session_id
+        WHERE child.tenant_id = ${successor.tenantId}::uuid
+          AND child.user_id = ${successor.userId}::uuid
+          AND child.family_id = ${successor.familyId}::uuid
+          AND child.absolute_expires_at = ${successor.absoluteExpiresAt}
+          AND child.expires_at > ${now}
+          AND child.expires_at <= child.absolute_expires_at
+          AND child.revoked_at IS NULL
+          AND (
+            (child.rotated_at IS NULL AND child.replaced_by_session_id IS NULL)
+            OR child.rotated_at BETWEEN chain.rotated_at AND ${now}
+          )
+      )
+      SELECT EXISTS (SELECT 1 FROM chain WHERE id = ${tipId}::uuid) AS connected
+    `;
+    return result?.connected === true;
+  }
+
+  private async rejectRefreshIntegrity(
+    tx: Prisma.TransactionClient,
+    family: FamilyIdentity,
+    reason: 'legacy_successor' | 'refresh_integrity_mismatch',
+  ): Promise<RefreshResult> {
+    if (await this.revokeFamilyRows(tx, family)) {
+      await this.audit.record(tx, {
+        tenantId: family.tenantId,
+        actorType: 'SYSTEM',
+        action: 'auth.session.revoked',
+        entityType: 'session_family',
+        entityId: family.familyId,
+        metadata: { reason },
+      });
+    }
+    return { outcome: 'revoked' };
   }
 
   async revokeFamily(family: FamilyIdentity): Promise<void> {

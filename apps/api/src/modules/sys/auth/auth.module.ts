@@ -11,6 +11,7 @@ import { IpThrottleGuard } from './ip-throttle.guard';
 import { IpThrottleService } from './ip-throttle.service';
 import { PasswordChangeRequiredGuard } from './password-change-required.guard';
 import { PermissionsGuard } from './permissions.guard';
+import { RefreshSuccessorKeyService } from './refresh-successor-key.service';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { PermissionsGuard } from './permissions.guard';
     AuthRepository,
     AuthAttemptService,
     IdentityKeyService,
+    RefreshSuccessorKeyService,
     AuthGuard,
     IpThrottleService,
     IpThrottleGuard,

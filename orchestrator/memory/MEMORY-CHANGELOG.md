@@ -3,11 +3,19 @@ id: MEMORY-CHANGELOG
 type: persistent-memory-log
 status: approved
 owner: orchestrator
-updated: 2026-12-23
+updated: 2026-12-29
 tags: [memory, changelog]
 ---
 
 # Memory Changelog
+
+## 2026-12-29 — Batch 3C.1c AUTH-P-10 and Manager scope
+
+- Recorded D-057 and D-058 in [[DECISION-REGISTER]], reconciled the three affected catalogue dispositions in [[QA-SCENARIO-TRACEABILITY]], and updated active state and handoff from [[TASK-QA-001#Batch 3C.1c AUTH-P-10 and Manager scope]].
+
+## 2026-12-29 — Batch 3C.1b Actions verification
+
+- Reconciled [[CURRENT-STATE]], [[ACTIVE-WORK]], [[KNOWN-ISSUES]] and [[AGENT-HANDOFF]] with the verified draft PR head and [[TASK-QA-001#Post-push Actions evidence (2026-12-29)]]. AUTH-P-10 and D-031 remain open.
 
 ## 2026-12-23 — Post-merge stabilization baseline
 

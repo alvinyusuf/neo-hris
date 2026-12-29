@@ -42,6 +42,9 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
+      - name: Run API unit tests
+        run: pnpm --filter @neo-hris/api test --runInBand
+
       - name: Build
         run: pnpm build
 
@@ -70,6 +73,8 @@ jobs:
       IP_HASH_SECRET: ci-fixture-ip-hash-only
       AUTH_IDENTITY_KEYS: '{"1":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc="}'
       AUTH_IDENTITY_KEY_ACTIVE_VERSION: '1'
+      AUTH_REFRESH_SUCCESSOR_KEYS: '[[1,"CgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCk="]]'
+      AUTH_REFRESH_SUCCESSOR_KEY_ACTIVE_VERSION: '1'
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -133,6 +138,8 @@ jobs:
       IP_HASH_SECRET: ci-fixture-ip-hash-only
       AUTH_IDENTITY_KEYS: '{"1":"BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc="}'
       AUTH_IDENTITY_KEY_ACTIVE_VERSION: '1'
+      AUTH_REFRESH_SUCCESSOR_KEYS: '[[1,"CgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCk="]]'
+      AUTH_REFRESH_SUCCESSOR_KEY_ACTIVE_VERSION: '1'
       ALLOW_DEMO_SEED: 'false'
       E2E_SEED: '0'
       API_PORT: '3301'

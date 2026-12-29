@@ -24,8 +24,8 @@ One row per unique scenario defined in [[TEST-STRATEGY]] §5. The scenario catal
 
 | Result | Catalogue scenarios |
 |---|---:|
-| PASS | 52 |
-| FAIL | 3 |
+| PASS | 55 |
+| FAIL | 0 |
 | BLOCKED | 5 |
 | NOT RUN | 241 |
 | NOT APPLICABLE | 2 |
@@ -184,7 +184,7 @@ PASS is scoped to the stated evidence. FAIL means observed behavior differs from
 | TC-AUTH-021 | AUTH §4.4; D-008 | NOT RUN | No assertion matched to the complete criterion at this checkpoint. |
 | TC-AUTH-022 | AUTH §4.1/§4.5; D-008 | NOT RUN | [test](../../apps/api/test/auth.e2e-spec.ts#L289) “rotates refresh tokens and chains the family” · CI 52211201323. Rotation preserves the absolute anchor; expiry denial is covered separately. Repeated rotation across the full configured lifetime was not exercised. |
 | TC-AUTH-023 | AUTH §5 (AUTH-P-06); DATABASE §4.3; D-008 | NOT RUN | [test](../../apps/api/test/auth.e2e-spec.ts#L248) “logs in an active tenant and stores only the refresh hash” · CI 52211201323. Hash at rest is verified; timing and logs are not jointly asserted. |
-| TC-AUTH-024 | AUTH §4.4/§7 (AUTH-P-10); D-008 | FAIL | [test](../../apps/api/test/auth.e2e-spec.ts#L402) “does not double-rotate under concurrent refresh” · CI 52211201323. The accepted test passes with three family rows and one live tip; the catalogue says exactly one successor. See contract differences below. |
+| TC-AUTH-024 | AUTH §4.4/§7 (AUTH-P-10); D-008; D-057 | PASS | Batch 3C.1c local [concurrent refresh](../../apps/api/test/auth.e2e-spec.ts) returned identical successors and unchanged `sid`, with two rows, one live tip and a matching predecessor pointer. [Grace recovery](../../apps/api/test/refresh-eligibility.e2e-spec.ts) compared the complete persisted family before and after retry. |
 | TC-AUTH-025 | AUTH §4.4; D-008 | PASS | [test](../../apps/api/test/auth.e2e-spec.ts#L337) “detects reuse outside the grace window and revokes the family” · CI 52211201323. Retry after the controlled grace timestamp returns reuse and revokes the family. |
 | TC-AUTH-026 | AUTH §4.4; D-008 | NOT RUN | [test](../../apps/api/test/auth.e2e-spec.ts#L337) “detects reuse outside the grace window and revokes the family” · CI 52211201323. Revocation and successor rejection covered; token-reuse audit assertion absent. |
 | TC-AUTH-027 | AUTH §4.2/§8.4 (AUTH-P-04); D-008 | NOT RUN | No assertion matched to the complete criterion at this checkpoint. |
@@ -306,7 +306,7 @@ PASS is scoped to the stated evidence. FAIL means observed behavior differs from
 | TC-SYS-004 | D-019; TC-AUTH-004, TC-AUTH-036; operative reference D-049 | PASS | [test](../../apps/api/test/auth.e2e-spec.ts#L185) “returns the generic 401 for an unknown tenant” · CI 52211201323. Adjacent unknown-email and wrong-password tests assert the same status and code. |
 | TC-SYS-005 | AC-SYS-AUTH-01; TC-AUTH-020 | NOT RUN | No assertion matched to the complete criterion at this checkpoint. |
 | TC-SYS-006 | AC-SYS-AUTH-02; TC-AUTH-016, TC-AUTH-023 | NOT RUN | [test](../../apps/api/test/auth.e2e-spec.ts#L289) “rotates refresh tokens and chains the family” · CI 52211201323. Rotation, successor and family anchor are tested; stale-token behavior is covered separately and the grace window requires careful contract reconciliation. |
-| TC-SYS-007 | AC-SYS-AUTH-03; TC-AUTH-024 | FAIL | [test](../../apps/api/test/auth.e2e-spec.ts#L402) “does not double-rotate under concurrent refresh” · CI 52211201323. The accepted test passes with three family rows and one live tip; the catalogue says exactly one successor. See contract differences below. |
+| TC-SYS-007 | AC-SYS-AUTH-03; TC-AUTH-024; D-057 | PASS | Batch 3C.1c local [concurrent refresh](../../apps/api/test/auth.e2e-spec.ts) and [grace recovery](../../apps/api/test/refresh-eligibility.e2e-spec.ts) verified the same credential and family, one successor and one active tip, and unchanged lifetime, timestamps and revocation state on retry. |
 | TC-SYS-008 | AC-SYS-AUTH-04; TC-AUTH-025, TC-AUTH-026 | NOT RUN | [test](../../apps/api/test/auth.e2e-spec.ts#L337) “detects reuse outside the grace window and revokes the family” · CI 52211201323. Revocation and successor rejection covered; token-reuse audit assertion absent. |
 | TC-SYS-009 | AC-SYS-AUTH-05; TC-AUTH-022 | PASS | [test](../../apps/api/test/auth.e2e-spec.ts#L363) “refuses refresh after the absolute session expiry” · CI 52211201323. Absolute cap returns 401 AUTH_SESSION_REVOKED even with an otherwise valid refresh. |
 | TC-SYS-010 | AUTH §4.5; TC-AUTH-017, TC-AUTH-043 | NOT RUN | No assertion matched to the complete criterion at this checkpoint. |
@@ -341,7 +341,7 @@ PASS is scoped to the stated evidence. FAIL means observed behavior differs from
 | TC-SYS-039 | D-029; D-009 | NOT RUN | No assertion matched to the complete criterion at this checkpoint. |
 | TC-SYS-040 | D-029; AC-SYS-AUD-04; operative reference D-029 | NOT RUN | [test](../../apps/api/test/emp.e2e-spec.ts#L380) “provisions an employee account that authenticates and completes forced change” · CI 52211201323. Creation/link/role and Manager-role rejection/linked collision are asserted; audit, other privileged roles and duplicate login email are not all asserted. |
 | TC-SYS-041 | D-031; D-015; AC-EMP-010; operative reference D-031 | PASS | [test](../../apps/api/test/emp.e2e-spec.ts#L274) “enforces detail scoping: tenant-wide, self, team, cross-tenant, and non-report” · CI 52211201323. Manager direct-report detail returns 200; endpoint is a read operation. |
-| TC-SYS-042 | D-031; OQ-FE-14 (closed for MVP); operative reference D-031 | FAIL | [test](../../apps/api/test/emp.e2e-spec.ts#L274) “enforces detail scoping: tenant-wide, self, team, cross-tenant, and non-report” · CI 52211201323. Test passes with Manager list HTTP 200 and exactly own employee row, while D-031 catalogue expects 403 (detail-only). See contract differences below. |
+| TC-SYS-042 | D-031 as clarified by D-058; AC-EMP-026 | PASS | Batch 3C.1c local [employee scope test](../../apps/api/test/emp.e2e-spec.ts#L274) verified HTTP 200 with only the linked own record, cursor/limit and search/status/department constraints, and an empty page when the link is absent. Direct-report detail succeeds, non-report and cross-tenant detail are denied. |
 | TC-SYS-043 | D-031; AC-EMP-011; NT-18 | NOT RUN | [test](../../apps/api/test/emp.e2e-spec.ts#L274) “enforces detail scoping: tenant-wide, self, team, cross-tenant, and non-report” · CI 52211201323. One non-report denial and cross-tenant 404 are covered; the full peer/superior/unknown-ID catalogue cases are not separately asserted. |
 | TC-SYS-044 | D-033; AUD-P-01; SECURITY §7 | NOT RUN | No assertion matched to the complete criterion at this checkpoint. |
 | TC-SYS-045 | D-033; AUTH-P-13 | NOT RUN | No assertion matched to the complete criterion at this checkpoint. |
@@ -461,7 +461,7 @@ The 303 catalogue dispositions remain unchanged. The [permanent eligibility test
 
 ## Recommendation
 
-Release-sensitive adjudication: hold a release approval that relies on Manager detail-only or refresh-grace behavior until the owner resolves the observed differences at the two contract boundaries. The cases are not evidence of data disclosure or a bypass. Prioritize direct assertions for identity/session invariants, tenant boundaries and transactional rollback. Keep Batch 3D, non-MVP features and deferred refinements outside this increment.
+Batch 3C.1c resolves the three historical FAIL dispositions above under D-057 and D-058. The 70-test local focused run established their complete assertions. See [[TASK-QA-001#Batch 3C.1c AUTH-P-10 and Manager scope]]. Other dispositions retain their existing evidence and criteria. Batch 3D remains pending.
 
 ## Related documents
 
@@ -474,3 +474,4 @@ Release-sensitive adjudication: hold a release approval that relies on Manager d
 | 2026-12-28 | Added initial 303-row evidence inventory for the accepted Batch 3B baseline. | qa |
 | 2026-12-28 | Added Batch 3C.1 session regressions and retained AUTH-P-10 and D-031 adjudication. | orchestrator |
 | 2026-12-29 | Added Batch 3C.1b eligibility evidence without changing the 303 dispositions. | orchestrator |
+| 2026-12-29 | Recorded Batch 3C.1c local PASS evidence for TC-AUTH-024, TC-SYS-007 and TC-SYS-042 under D-057 and D-058. | orchestrator |

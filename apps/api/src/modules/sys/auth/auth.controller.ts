@@ -91,14 +91,12 @@ export class AuthController {
       refreshToken = dto.refresh_token;
     }
 
-    const result = await this.auth.refresh({ refresh_token: refreshToken });
+    const { tokens, refreshExpiresAt } = await this.auth.refresh({ refresh_token: refreshToken });
     if (transport !== 'web') {
-      return result;
+      return tokens;
     }
-    if (result.refresh_token) {
-      response.setHeader('Set-Cookie', webRefreshCookie(request, result.refresh_token));
-    }
-    const { refresh_token: _ignored, ...body } = result;
+    response.setHeader('Set-Cookie', webRefreshCookie(request, tokens.refresh_token, refreshExpiresAt));
+    const { refresh_token: _ignored, ...body } = tokens;
     return body;
   }
 

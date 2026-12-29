@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { hash as argon2Hash, verify as argon2Verify } from '@node-rs/argon2';
 import { Session, User } from '@prisma/client';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { AuthAttemptService } from './auth-attempt.service';
 import {
   ABSOLUTE_SESSION_TTL_DAYS,
@@ -19,6 +19,7 @@ import { RefreshDto } from './dto/refresh.dto';
 import { isValidCompanyCode, normalizeCompanyCode, normalizeEmail } from './identity';
 import { IpThrottleService } from './ip-throttle.service';
 import { permissionsForRole } from './permissions';
+import { decodeRefreshCredential, hashRefreshCredential } from './refresh-successor-key.service';
 
 export interface AuthTokens {
   access_token: string;
@@ -26,6 +27,11 @@ export interface AuthTokens {
   expires_in: number;
   refresh_token?: string;
   must_change_password?: boolean;
+}
+
+interface RefreshTokens {
+  tokens: AuthTokens & { refresh_token: string };
+  refreshExpiresAt: Date;
 }
 
 export interface PrincipalView {
@@ -100,7 +106,7 @@ export class AuthService {
     await this.repository.createSession({
       tenantId: tenant.id,
       userId: user.id,
-      refreshTokenHash: this.hashToken(refreshToken),
+      refreshTokenHash: hashRefreshCredential(refreshToken),
       familyId,
       expiresAt: this.addDays(now, REFRESH_TOKEN_TTL_DAYS),
       absoluteExpiresAt: this.addDays(now, ABSOLUTE_SESSION_TTL_DAYS),
@@ -115,32 +121,37 @@ export class AuthService {
     };
   }
 
-  async refresh(dto: RefreshDto): Promise<AuthTokens> {
-    if (!dto.refresh_token) {
-      throw authErrors.unauthenticated();
-    }
+  async refresh(dto: RefreshDto): Promise<RefreshTokens> {
+    if (!dto.refresh_token) throw authErrors.unauthenticated();
+    const predecessor = decodeRefreshCredential(dto.refresh_token);
+    if (!predecessor) throw authErrors.unauthenticated();
+
     const session = await this.repository.findSessionByRefreshHash(
-      this.hashToken(dto.refresh_token),
+      hashRefreshCredential(dto.refresh_token),
     );
     if (!session) {
       throw authErrors.unauthenticated();
     }
 
-    const refreshToken = this.issueRefreshToken();
     const result = await this.repository.rotateRefreshSession(
       session,
-      this.hashToken(refreshToken),
+      predecessor,
       (user, familyId) => this.signAccessToken(user, familyId),
     );
-    if (result.outcome !== 'rotated') {
-      throw result.outcome === 'reused' ? authErrors.tokenReused() : authErrors.sessionRevoked();
+    if (result.outcome !== 'issued') {
+      if (result.outcome === 'unavailable') throw authErrors.refreshUnavailable();
+      if (result.outcome === 'reused') throw authErrors.tokenReused();
+      throw authErrors.sessionRevoked();
     }
 
     return {
-      access_token: result.accessToken,
-      token_type: 'Bearer',
-      expires_in: ACCESS_TOKEN_TTL_SECONDS,
-      refresh_token: refreshToken,
+      refreshExpiresAt: result.refreshExpiresAt,
+      tokens: {
+        access_token: result.accessToken,
+        token_type: 'Bearer',
+        expires_in: ACCESS_TOKEN_TTL_SECONDS,
+        refresh_token: result.refreshToken,
+      },
     };
   }
 
@@ -210,10 +221,6 @@ export class AuthService {
 
   private issueRefreshToken(): string {
     return randomBytes(32).toString('base64url');
-  }
-
-  private hashToken(token: string): string {
-    return createHash('sha256').update(token).digest('hex');
   }
 
   private addDays(date: Date, days: number): Date {
