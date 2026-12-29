@@ -3,11 +3,15 @@ id: KNOWN-ISSUES
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-28
+updated: 2026-12-29
 tags: [issues, risks, memory]
 ---
 
 # Known Issues and Open Investigations
+
+## Refresh issuance follow-up (2026-12-29)
+
+Sliding expiry and current account-state enforcement were corrected locally in Batch 3C.1b. AUTH-P-10 exact-successor reuse remains a release blocker with founder approval pending on the proposed reconstruction design, migration, key lifecycle and legacy/transport edge handling. D-031 remains pending. See [[TASK-QA-001#Batch 3C.1b refresh issuance hardening]].
 
 ## Release adjudication (2026-12-28)
 

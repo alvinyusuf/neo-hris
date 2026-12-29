@@ -4,7 +4,7 @@ type: test-report
 status: draft
 owner: QA
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 tags: [hris, qa, report, traceability]
 ---
 
@@ -455,6 +455,10 @@ Local checkpoint `9859c7b` followed the accepted four-job baseline on [Actions r
 | TC-AUTH-024 and TC-SYS-007; AUTH-P-10 | Sequential retry returned a different credential and three rows in a local probe, consistent with prior concurrent row-count evidence. Sliding expiry and disabled/suspended grace probes also failed. | FAIL retained. See [[TASK-QA-001#Batch 3C.1 session security and contract adjudication]]. |
 | TC-SYS-042; D-031 | Source confirmed intersection of own identity, tenant, and requested filters. Prior E2E still establishes 200 with one own row. | FAIL retained pending founder approval. |
 
+## Batch 3C.1b supplemental refresh evidence
+
+The 303 catalogue dispositions remain unchanged. The [permanent eligibility tests](../../apps/api/test/refresh-eligibility.e2e-spec.ts) exercise sliding expiry on presented and successor credentials, absolute expiry, live account status and concurrent logout. Seven previously failing cases pass locally after the correction. This supplements TC-AUTH-022, TC-AUTH-053, TC-SYS-009 and the AUTH §4.4 lifecycle evidence. TC-AUTH-024 and TC-SYS-007 remain FAIL because eligible grace recovery still rotates again. TC-SYS-042 remains FAIL pending explicit D-031 clarification. See [[TASK-QA-001#Batch 3C.1b refresh issuance hardening]].
+
 ## Recommendation
 
 Release-sensitive adjudication: hold a release approval that relies on Manager detail-only or refresh-grace behavior until the owner resolves the observed differences at the two contract boundaries. The cases are not evidence of data disclosure or a bypass. Prioritize direct assertions for identity/session invariants, tenant boundaries and transactional rollback. Keep Batch 3D, non-MVP features and deferred refinements outside this increment.
@@ -469,3 +473,4 @@ Release-sensitive adjudication: hold a release approval that relies on Manager d
 |---|---|---|
 | 2026-12-28 | Added initial 303-row evidence inventory for the accepted Batch 3B baseline. | qa |
 | 2026-12-28 | Added Batch 3C.1 session regressions and retained AUTH-P-10 and D-031 adjudication. | orchestrator |
+| 2026-12-29 | Added Batch 3C.1b eligibility evidence without changing the 303 dispositions. | orchestrator |

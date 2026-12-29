@@ -8,12 +8,11 @@ import {
   ABSOLUTE_SESSION_TTL_DAYS,
   ACCESS_TOKEN_TTL_SECONDS,
   ARGON2_OPTIONS,
-  REFRESH_GRACE_SECONDS,
   REFRESH_TOKEN_TTL_DAYS,
 } from './auth.constants';
 import { authErrors } from './auth.errors';
 import { AuthPrincipal } from './auth.guard';
-import { AuthRepository, SessionWithRelations } from './auth.repository';
+import { AuthRepository } from './auth.repository';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshDto } from './dto/refresh.dto';
@@ -127,58 +126,18 @@ export class AuthService {
       throw authErrors.unauthenticated();
     }
 
-    const now = new Date();
-    if (session.revokedAt || session.absoluteExpiresAt <= now) {
-      await this.repository.revokeFamily(session.familyId);
-      throw authErrors.sessionRevoked();
-    }
-
-    if (session.rotatedAt) {
-      return this.resolveRotated(
-        {
-          rotatedAt: session.rotatedAt,
-          replacedBySessionId: session.replacedBySessionId,
-          familyId: session.familyId,
-          user: session.user,
-        },
-        now,
-      );
-    }
-
-    if (session.tenant.status !== 'ACTIVE' || session.user.status !== 'ACTIVE') {
-      await this.repository.revokeFamily(session.familyId);
-      throw authErrors.sessionRevoked();
-    }
-
     const refreshToken = this.issueRefreshToken();
-    const result = await this.repository.rotateSession(session.id, {
-      tenantId: session.tenantId,
-      userId: session.userId,
-      refreshTokenHash: this.hashToken(refreshToken),
-      familyId: session.familyId,
-      expiresAt: this.addDays(now, REFRESH_TOKEN_TTL_DAYS),
-      absoluteExpiresAt: session.absoluteExpiresAt,
-    });
-
-    if (!result.rotated || !result.successor) {
-      // A concurrent refresh won the rotation. Resolve from the stored state.
-      const current = await this.repository.findSessionById(session.id);
-      if (current?.rotatedAt) {
-        return this.resolveRotated(
-          {
-            rotatedAt: current.rotatedAt,
-            replacedBySessionId: current.replacedBySessionId,
-            familyId: current.familyId,
-            user: session.user,
-          },
-          new Date(),
-        );
-      }
-      throw authErrors.sessionRevoked();
+    const result = await this.repository.rotateRefreshSession(
+      session,
+      this.hashToken(refreshToken),
+      (user, familyId) => this.signAccessToken(user, familyId),
+    );
+    if (result.outcome !== 'rotated') {
+      throw result.outcome === 'reused' ? authErrors.tokenReused() : authErrors.sessionRevoked();
     }
 
     return {
-      access_token: await this.signAccessToken(session.user, session.familyId),
+      access_token: result.accessToken,
       token_type: 'Bearer',
       expires_in: ACCESS_TOKEN_TTL_SECONDS,
       refresh_token: refreshToken,
@@ -208,7 +167,11 @@ export class AuthService {
   }
 
   async logout(principal: AuthPrincipal): Promise<void> {
-    await this.repository.revokeFamily(principal.sid);
+    await this.repository.revokeFamily({
+      familyId: principal.sid,
+      tenantId: principal.tid,
+      userId: principal.sub,
+    });
   }
 
   async me(principal: AuthPrincipal): Promise<PrincipalView> {
@@ -230,54 +193,6 @@ export class AuthService {
         : null,
       must_change_password: user.mustChangePassword,
     };
-  }
-
-  private async resolveRotated(
-    session: Pick<SessionWithRelations, 'rotatedAt' | 'replacedBySessionId' | 'familyId' | 'user'>,
-    now: Date,
-  ): Promise<AuthTokens> {
-    const elapsedSeconds = (now.getTime() - (session.rotatedAt?.getTime() ?? 0)) / 1000;
-    if (elapsedSeconds <= REFRESH_GRACE_SECONDS && session.replacedBySessionId) {
-      const successor = await this.repository.findSessionById(session.replacedBySessionId);
-      if (!successor || successor.revokedAt || successor.absoluteExpiresAt <= now) {
-        throw authErrors.sessionRevoked();
-      }
-
-      // Recovery: chain one more rotation from the active family row so a
-      // retrying client receives a usable refresh token. Reuse detection
-      // outside the grace window is unchanged.
-      const active = await this.repository.findActiveSessionByFamily(session.familyId);
-      if (active && active.absoluteExpiresAt > now) {
-        const refreshToken = this.issueRefreshToken();
-        const result = await this.repository.rotateSession(active.id, {
-          tenantId: active.tenantId,
-          userId: active.userId,
-          refreshTokenHash: this.hashToken(refreshToken),
-          familyId: active.familyId,
-          expiresAt: this.addDays(now, REFRESH_TOKEN_TTL_DAYS),
-          absoluteExpiresAt: active.absoluteExpiresAt,
-        });
-        if (result.rotated) {
-          return {
-            access_token: await this.signAccessToken(session.user, session.familyId),
-            token_type: 'Bearer',
-            expires_in: ACCESS_TOKEN_TTL_SECONDS,
-            refresh_token: refreshToken,
-          };
-        }
-      }
-
-      // Extremely tight race: hand back a short-lived access token; the next
-      // refresh still resolves through the grace chain.
-      return {
-        access_token: await this.signAccessToken(session.user, session.familyId),
-        token_type: 'Bearer',
-        expires_in: ACCESS_TOKEN_TTL_SECONDS,
-      };
-    }
-
-    await this.repository.revokeFamily(session.familyId);
-    throw authErrors.tokenReused();
   }
 
   private signAccessToken(

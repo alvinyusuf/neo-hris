@@ -2,8 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { Employee, Prisma, Session, Tenant, User } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { REFRESH_GRACE_SECONDS, REFRESH_TOKEN_TTL_DAYS } from './auth.constants';
 
-export type SessionWithRelations = Session & { user: User; tenant: Tenant };
+type FamilyIdentity = Pick<Session, 'familyId' | 'tenantId' | 'userId'>;
+type RefreshLookup = FamilyIdentity & Pick<Session, 'id' | 'refreshTokenHash'>;
+type RefreshUser = Pick<User, 'id' | 'tenantId' | 'role' | 'mustChangePassword'>;
+type RefreshResult =
+  | { outcome: 'rotated'; accessToken: string }
+  | { outcome: 'revoked' | 'reused' };
 
 @Injectable()
 export class AuthRepository {
@@ -31,21 +37,10 @@ export class AuthRepository {
     return this.prisma.session.create({ data });
   }
 
-  findSessionByRefreshHash(refreshTokenHash: string): Promise<SessionWithRelations | null> {
+  findSessionByRefreshHash(refreshTokenHash: string): Promise<RefreshLookup | null> {
     return this.prisma.session.findUnique({
       where: { refreshTokenHash },
-      include: { user: true, tenant: true },
-    });
-  }
-
-  findSessionById(id: string): Promise<Session | null> {
-    return this.prisma.session.findUnique({ where: { id } });
-  }
-
-  findActiveSessionByFamily(familyId: string): Promise<Session | null> {
-    return this.prisma.session.findFirst({
-      where: { familyId, revokedAt: null, rotatedAt: null },
-      orderBy: { createdAt: 'desc' },
+      select: { id: true, refreshTokenHash: true, familyId: true, tenantId: true, userId: true },
     });
   }
 
@@ -68,14 +63,11 @@ export class AuthRepository {
     });
   }
 
-  async revokeMismatchedFamily(session: Pick<Session, 'familyId' | 'tenantId' | 'userId'>): Promise<void> {
-    const { familyId, tenantId, userId } = session;
+  async revokeMismatchedFamily(family: FamilyIdentity): Promise<void> {
+    const { familyId, tenantId, userId } = family;
     await this.prisma.$transaction(async (tx) => {
-      const revoked = await tx.session.updateMany({
-        where: { familyId, tenantId, userId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
-      if (revoked.count > 0) {
+      if (!await this.lockOwner(tx, family)) return;
+      if (await this.revokeFamilyRows(tx, family) > 0) {
         await this.audit.record(tx, {
           tenantId,
           actorType: 'SYSTEM',
@@ -109,42 +101,149 @@ export class AuthRepository {
     });
   }
 
-  /**
-   * Rotates one refresh token atomically. The conditional update guarantees a
-   * single rotation even under concurrent refreshes; a second caller gets
-   * `rotated: false` and must resolve grace/reuse from the stored state.
-   */
-  async rotateSession(
-    sessionId: string,
-    successor: Prisma.SessionUncheckedCreateInput,
-  ): Promise<{ rotated: boolean; successor?: Session }> {
-    const now = new Date();
+  async rotateRefreshSession(
+    lookup: RefreshLookup,
+    nextHash: string,
+    issueAccessToken: (user: RefreshUser, familyId: string) => Promise<string>,
+  ): Promise<RefreshResult> {
+    const family = { familyId: lookup.familyId, tenantId: lookup.tenantId, userId: lookup.userId };
     return this.prisma.$transaction(async (tx) => {
+      // Refresh locks tenant → user → session. Family revocation and password
+      // changes take the same user lock before touching any session rows.
+      const tenants = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM tenants WHERE id = ${family.tenantId}::uuid FOR SHARE
+      `;
+      if (tenants.length === 0 || !await this.lockOwner(tx, family)) {
+        return { outcome: 'revoked' };
+      }
+
+      const presented = await tx.session.findFirst({
+        where: { ...family, id: lookup.id, refreshTokenHash: lookup.refreshTokenHash },
+        include: {
+          tenant: { select: { status: true } },
+          user: { select: { id: true, tenantId: true, status: true, role: true, mustChangePassword: true } },
+        },
+      });
+      if (!presented) return { outcome: 'revoked' };
+
+      const now = new Date();
+      if (presented.revokedAt || presented.absoluteExpiresAt <= now) {
+        await this.revokeFamilyRows(tx, family);
+        return { outcome: 'revoked' };
+      }
+      if (presented.rotatedAt &&
+          now.getTime() - presented.rotatedAt.getTime() > REFRESH_GRACE_SECONDS * 1000) {
+        await this.revokeFamilyRows(tx, family);
+        return { outcome: 'reused' };
+      }
+      if (presented.user.status !== 'ACTIVE' || presented.tenant.status !== 'ACTIVE') {
+        await this.revokeFamilyRows(tx, family);
+        return { outcome: 'revoked' };
+      }
+      if (presented.expiresAt <= now) return { outcome: 'revoked' };
+
+      const eligible = {
+        ...family,
+        absoluteExpiresAt: presented.absoluteExpiresAt,
+        expiresAt: { gt: now },
+        revokedAt: null,
+      };
+      let rotationId = presented.id;
+      let graceSuccessorExpiresAt: Date | undefined;
+      if (presented.rotatedAt) {
+        if (!presented.replacedBySessionId) {
+          await this.revokeFamilyRows(tx, family);
+          return { outcome: 'reused' };
+        }
+        const successor = await tx.session.findFirst({
+          where: { ...eligible, id: presented.replacedBySessionId },
+          select: { id: true, rotatedAt: true, expiresAt: true },
+        });
+        if (!successor) return { outcome: 'revoked' };
+        graceSuccessorExpiresAt = successor.expiresAt;
+
+        // Existing grace recovery remains distinct from the pending AUTH-P-10
+        // contract correction. Never return a successful access-only response.
+        if (successor.rotatedAt) {
+          const active = await tx.session.findFirst({
+            where: { ...eligible, rotatedAt: null },
+            select: { id: true },
+            orderBy: { createdAt: 'desc' },
+          });
+          if (!active) return { outcome: 'revoked' };
+          rotationId = active.id;
+        } else {
+          rotationId = successor.id;
+        }
+      }
+
+      const rotationTime = new Date();
+      if (presented.absoluteExpiresAt <= rotationTime) {
+        await this.revokeFamilyRows(tx, family);
+        return { outcome: 'revoked' };
+      }
+      if (presented.rotatedAt &&
+          rotationTime.getTime() - presented.rotatedAt.getTime() > REFRESH_GRACE_SECONDS * 1000) {
+        await this.revokeFamilyRows(tx, family);
+        return { outcome: 'reused' };
+      }
+      if (presented.expiresAt <= rotationTime ||
+          (graceSuccessorExpiresAt && graceSuccessorExpiresAt <= rotationTime)) {
+        return { outcome: 'revoked' };
+      }
       const updated = await tx.session.updateMany({
         where: {
-          id: sessionId,
+          ...eligible,
+          id: rotationId,
           rotatedAt: null,
-          revokedAt: null,
-          absoluteExpiresAt: { gt: now },
+          expiresAt: { gt: rotationTime },
         },
-        data: { rotatedAt: now },
+        data: { rotatedAt: rotationTime },
       });
-      if (updated.count === 0) {
-        return { rotated: false };
-      }
-      const created = await tx.session.create({ data: successor });
+      if (updated.count !== 1) return { outcome: 'revoked' };
+      const created = await tx.session.create({
+        data: {
+          ...family,
+          refreshTokenHash: nextHash,
+          absoluteExpiresAt: presented.absoluteExpiresAt,
+          expiresAt: new Date(Math.min(
+            rotationTime.getTime() + REFRESH_TOKEN_TTL_DAYS * 86_400_000,
+            presented.absoluteExpiresAt.getTime(),
+          )),
+        },
+      });
       await tx.session.update({
-        where: { id: sessionId },
+        where: { id: rotationId },
         data: { replacedBySessionId: created.id },
       });
-      return { rotated: true, successor: created };
+      const accessToken = await issueAccessToken(presented.user, family.familyId);
+      return { outcome: 'rotated', accessToken };
     });
   }
 
-  async revokeFamily(familyId: string): Promise<void> {
-    await this.prisma.session.updateMany({
-      where: { familyId, revokedAt: null },
+  async revokeFamily(family: FamilyIdentity): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      if (!await this.lockOwner(tx, family)) return;
+      await this.revokeFamilyRows(tx, family);
+    });
+  }
+
+  private async lockOwner(
+    tx: Prisma.TransactionClient,
+    { tenantId, userId }: FamilyIdentity,
+  ): Promise<boolean> {
+    const owners = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM users WHERE id = ${userId}::uuid AND tenant_id = ${tenantId}::uuid
+      FOR NO KEY UPDATE
+    `;
+    return owners.length === 1;
+  }
+
+  private async revokeFamilyRows(tx: Prisma.TransactionClient, family: FamilyIdentity): Promise<number> {
+    const revoked = await tx.session.updateMany({
+      where: { ...family, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+    return revoked.count;
   }
 }

@@ -3,13 +3,17 @@ id: AGENT-HANDOFF
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-28
+updated: 2026-12-29
 tags: [handoff, memory]
 ---
 
 # Latest Agent Handoff
 
-## Current session security handoff (2026-12-28)
+## Current refresh issuance handoff (2026-12-29)
+
+Batch 3C.1b started at `54c4140` with four green jobs in Actions run 52274709484. Refresh eligibility was corrected locally and the successor proposal is recorded in [[TASK-QA-001#Batch 3C.1b refresh issuance hardening]]. Verify the next draft PR run after founder push. AUTH-P-10 and D-031 remain pending founder approval. Preserve the accepted UAT database.
+
+## Earlier session security handoff (2026-12-28)
 
 Batch 3C.1 started at `9859c7b` with four passing jobs in Actions run 52246315030. The live session guard correction passed focused regression. Five AUTH-P-10 diagnostic expectations failed and remain open for a separate refresh correction and founder design approval. D-031 self-listing clarification also awaits founder approval. See [[TASK-QA-001#Batch 3C.1 session security and contract adjudication]]. Preserve UAT and verify the next draft PR run after founder push.
 
