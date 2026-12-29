@@ -390,9 +390,9 @@ describe('refresh issuance eligibility', () => {
     let reachedLogout!: () => void;
     const logoutReachedRepository = new Promise<void>((resolve) => { reachedLogout = resolve; });
     const revoke = repository.revokeFamily.bind(repository);
-    jest.spyOn(repository, 'revokeFamily').mockImplementationOnce((family) => {
+    jest.spyOn(repository, 'revokeFamily').mockImplementationOnce((family, sessionId) => {
       reachedLogout();
-      return revoke(family);
+      return revoke(family, sessionId);
     });
 
     const refreshing = rotate(first);

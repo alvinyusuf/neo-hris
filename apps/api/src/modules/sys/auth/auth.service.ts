@@ -11,7 +11,7 @@ import {
   REFRESH_TOKEN_TTL_DAYS,
 } from './auth.constants';
 import { authErrors } from './auth.errors';
-import { AuthPrincipal } from './auth.guard';
+import { AuthPrincipal, SessionPrincipal } from './auth.guard';
 import { AuthRepository } from './auth.repository';
 import { AuditService } from '../audit/audit.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
@@ -94,12 +94,14 @@ export class AuthService {
     const passwordValid = await argon2Verify(passwordHash, dto.password);
     if (!passwordValid) {
       await this.attempts.recordFailure(attempt);
+      // Finalize both security counters before the independent audit write.
+      await this.ipThrottle.recordFailure(ip);
       await this.recordLoginFailure({
+        requestId: attempt.attemptId,
         userId: user?.id ?? null,
         tenantId: tenant?.id ?? null,
         reason: 'invalid_credentials',
       });
-      await this.ipThrottle.recordFailure(ip);
       throw authErrors.invalidCredentials();
     }
     await this.attempts.recordSuccess(attempt);
@@ -107,6 +109,7 @@ export class AuthService {
     // Credentials are verified first; only then is account/tenant state exposed.
     if (!tenant || !user || tenant.status !== 'ACTIVE' || user.status !== 'ACTIVE') {
       await this.recordLoginFailure({
+        requestId: attempt.attemptId,
         userId: user?.id ?? null,
         tenantId: tenant?.id ?? null,
         reason: 'account_disabled',
@@ -124,7 +127,7 @@ export class AuthService {
       familyId,
       expiresAt: this.addDays(now, REFRESH_TOKEN_TTL_DAYS),
       absoluteExpiresAt: this.addDays(now, ABSOLUTE_SESSION_TTL_DAYS),
-    });
+    }, attempt.attemptId);
 
     return {
       access_token: await this.signAccessToken(user, familyId),
@@ -190,22 +193,23 @@ export class AuthService {
     const passwordHash = await argon2Hash(dto.new_password, ARGON2_OPTIONS);
     // `principal.tid`/`sid` are server-derived by AuthGuard from the verified
     // session (never client-supplied); `forced` is the pre-change flag so the
-    // in-transaction audit row can record forced-change completion (D-052).
+    // in-transaction audit row can record forced-change completion (KI-018).
     await this.repository.changePassword({
       tenantId: principal.tid,
       userId: user.id,
       passwordHash,
       currentFamilyId: principal.sid,
       forced: user.mustChangePassword,
+      requestId: randomUUID(),
     });
   }
 
-  async logout(principal: AuthPrincipal): Promise<void> {
+  async logout(principal: SessionPrincipal): Promise<void> {
     await this.repository.revokeFamily({
       familyId: principal.sid,
       tenantId: principal.tid,
       userId: principal.sub,
-    });
+    }, principal.sessionId);
   }
 
   async me(principal: AuthPrincipal): Promise<PrincipalView> {
@@ -257,6 +261,7 @@ export class AuthService {
    * secret-free (reason category only).
    */
   private async recordLoginFailure(input: {
+    requestId: string;
     userId: string | null;
     tenantId: string | null;
     reason: 'invalid_credentials' | 'account_disabled';
@@ -268,6 +273,7 @@ export class AuthService {
       action: 'auth.login.failed',
       entityType: 'user',
       entityId: input.userId,
+      requestId: input.requestId,
       metadata: { reason: input.reason },
     });
   }

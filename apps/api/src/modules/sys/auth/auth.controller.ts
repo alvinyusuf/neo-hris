@@ -12,7 +12,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AuthExceptionFilter, authErrors } from './auth.errors';
-import { AuthGuard, AuthPrincipal } from './auth.guard';
+import { AuthGuard, AuthPrincipal, SessionPrincipal } from './auth.guard';
 import { AuthService, AuthTokens, PrincipalView } from './auth.service';
 import {
   assertCsrf,
@@ -130,7 +130,7 @@ export class AuthController {
   @HttpCode(204)
   @UseGuards(AuthGuard)
   async logout(
-    @CurrentPrincipal() principal: AuthPrincipal,
+    @CurrentPrincipal() principal: SessionPrincipal,
     @Headers(TRANSPORT_HEADER) transportHeader: string | undefined,
     @Req() request: RequestLike,
     @Res({ passthrough: true }) response: ResponseLike,

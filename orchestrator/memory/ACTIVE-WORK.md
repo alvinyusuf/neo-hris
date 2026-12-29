@@ -13,7 +13,7 @@ tags: [active-work, memory]
 
 | Task | Status | Next action |
 |---|---|---|
-| [[TASK-QA-001]] | IN_PROGRESS | Batch 3C.2 wave-1 fixes landed locally on baseline `7741322` (F1/F2/D-052 + login/logout audit; refresh audit deferred by founder): API typecheck/build PASS, unit 23/23, batch3c2 16/16, affected E2E 74/74, full backend E2E 158/158 (18 suites), web typecheck PASS, Flutter 31/31 PASS. Playwright/browser gate + post-push Actions for the new working-tree SHA not run. Batch 3D remains pending. |
+| [[TASK-QA-001]] | IN_PROGRESS | Batch 3C.2 closure delta verified locally and independently reviewed. Founder review and exact-SHA CI on the eventual follow-up commit precede Batch 3D. Resolve the anonymous audit attribution policy and follow release gates in [[TASK-QA-001#Batch 3C.2 closure verification]]. |
 | [[TASK-UAT-001]] | DONE | Preserve the completed correlated acceptance record and its database. |
 
 ## Historical Slice 1 work (2026-12-19)

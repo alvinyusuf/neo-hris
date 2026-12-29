@@ -7,6 +7,7 @@ import { Logger } from '@nestjs/common';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { hash as argon2Hash } from '@node-rs/argon2';
+import { createHmac } from 'node:crypto';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { TenantContext } from '../src/common/tenant/tenant-context';
@@ -14,14 +15,24 @@ import { AuditService } from '../src/modules/sys/audit/audit.service';
 import { AuthController } from '../src/modules/sys/auth/auth.controller';
 import { ARGON2_OPTIONS } from '../src/modules/sys/auth/auth.constants';
 import { AuthRepository } from '../src/modules/sys/auth/auth.repository';
+import { IdentityKeyService } from '../src/modules/sys/auth/identity-key.service';
 import { AttendanceRetentionService } from '../src/modules/att/att.retention';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { assertSafeSeedTarget } from '../src/scripts/seed-guard';
 
-const databaseUrl = process.env.DATABASE_URL ?? '';
-if (!/_test(\?|$)/.test(databaseUrl) || /\/neo_hris(\?|$)/.test(databaseUrl)) {
-  throw new Error('Refusing to run: DATABASE_URL must target a disposable test database.');
+const target = assertSafeSeedTarget({
+  databaseUrl: process.env.DATABASE_URL,
+  allowSeed: 'true',
+  nodeEnv: process.env.NODE_ENV,
+});
+if (target.databaseName !== 'neo_hris_test') {
+  throw new Error('Batch 3C.2 requires the designated disposable neo_hris_test database.');
 }
 
+const SUITE_IP = '192.0.2.32';
+const IP_FAULT_TEST = '192.0.2.33';
+const ipKey = (ip: string) => createHmac('sha256', process.env.IP_HASH_SECRET!).update(ip).digest('hex');
+const suiteIpKeys = [SUITE_IP, IP_FAULT_TEST].map(ipKey);
 const TENANT_A = '3c200000-0000-4000-8000-0000000000a1';
 const TENANT_B = '3c200000-0000-4000-8000-0000000000b1';
 const TENANT_IDS = [TENANT_A, TENANT_B];
@@ -101,6 +112,8 @@ describe('Batch 3C.2 security/tenant/tx probes (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let tenantContext: TenantContext;
+  let databaseVerified = false;
+  let fixtureIp = SUITE_IP;
   const logChunks: string[] = [];
   let logSpies: Array<{ mockRestore: () => void }> = [];
 
@@ -209,6 +222,14 @@ describe('Batch 3C.2 security/tenant/tx probes (e2e)', () => {
     }));
   };
 
+  const failAfterAuditWrite = (action: string) => {
+    const record = AuditService.prototype.record;
+    return jest.spyOn(AuditService.prototype, 'record').mockImplementation(async function (this: AuditService, client, event) {
+      await record.call(this, client, event);
+      if (event.action === action) throw new Error('qa-3c2 injected post-audit failure');
+    });
+  };
+
   const clock = (token: string, body: Record<string, unknown>, key: string) =>
     api()
       .post('/api/v1/attendance/clock-in')
@@ -222,6 +243,11 @@ describe('Batch 3C.2 security/tenant/tx probes (e2e)', () => {
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
+    app.use((req: object, _res: unknown, next: () => void) => {
+      // Isolate this suite's IP buckets while exercising the real throttle.
+      Object.defineProperty(req, 'ip', { value: fixtureIp });
+      next();
+    });
     app.setGlobalPrefix('api/v1');
     app.useGlobalPipes(
       new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
@@ -229,7 +255,9 @@ describe('Batch 3C.2 security/tenant/tx probes (e2e)', () => {
     await app.init();
     prisma = app.get(PrismaService);
     tenantContext = app.get(TenantContext);
-    await prisma.ipRateLimit.deleteMany();
+    expect(await prisma.$queryRaw`SELECT current_database() AS name`).toEqual([{ name: 'neo_hris_test' }]);
+    databaseVerified = true;
+    await prisma.ipRateLimit.deleteMany({ where: { keyHash: { in: suiteIpKeys } } });
 
     await prisma.auditLog.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.session.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
@@ -348,6 +376,10 @@ describe('Batch 3C.2 security/tenant/tx probes (e2e)', () => {
   });
 
   afterAll(async () => {
+    if (!databaseVerified) {
+      await app?.close();
+      return;
+    }
     await prisma.$executeRawUnsafe('DROP TRIGGER IF EXISTS qa_3c2_fail_attendance_day_insert ON attendance_days');
     await prisma.$executeRawUnsafe('DROP FUNCTION IF EXISTS qa_3c2_fail_attendance_day()');
     for (const spy of logSpies) spy.mockRestore();
@@ -366,9 +398,126 @@ describe('Batch 3C.2 security/tenant/tx probes (e2e)', () => {
     await prisma.authAttemptEvent.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.authAttempt.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.tenant.deleteMany({ where: { id: { in: TENANT_IDS } } });
-    // Restore the shared IP-throttle bucket for co-resident suites (full-run order is not ours to control).
-    await prisma.ipRateLimit.deleteMany();
+    await prisma.ipRateLimit.deleteMany({ where: { keyHash: { in: suiteIpKeys } } });
     await app.close();
+  });
+
+  it('finalizes rejected login and accounts for the failed IP attempt even if audit writing fails', async () => {
+    const keyHash = ipKey(IP_FAULT_TEST);
+    const failureLimit = Number(process.env.AUTH_IP_FAILED_LIMIT ?? 20);
+    const ipWhere = { keyHash_kind: { keyHash, kind: 'failure' } };
+    await prisma.ipRateLimit.create({
+      data: {
+        ...ipWhere.keyHash_kind,
+        count: failureLimit - 1,
+        windowStartedAt: new Date(),
+        expiresAt: new Date(Date.now() + 15 * 60_000),
+      },
+    });
+    const email = 'c2-audit-fault@example.test';
+    const identityHash = app.get(IdentityKeyService).active(JSON.stringify(['c2-a-test', email])).hash;
+    const payload = { company_code: 'c2-a-test', email, password: 'invalid-3c2-audit-fault' };
+    const auditFailure = jest.spyOn(AuditService.prototype, 'record')
+      .mockRejectedValueOnce(new Error('qa-3c2 injected login audit failure'));
+    fixtureIp = IP_FAULT_TEST;
+    try {
+      const failed = await api().post('/api/v1/auth/login').send(payload).expect(500);
+      expect(failed.headers['set-cookie']).toBeUndefined();
+      expect(failed.body.access_token).toBeUndefined();
+      expect(auditFailure).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+        action: 'auth.login.failed',
+      }));
+      expect(await prisma.authAttempt.findUnique({ where: { identityHash } })).toMatchObject({
+        failureCount: 1, activeAttemptId: null, activeAttemptExpiresAt: null,
+      });
+      const events = await prisma.authAttemptEvent.findMany({ where: { identityHash } });
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({ outcome: 'INVALID_CREDENTIALS', finalizedAt: expect.any(Date) });
+      expect(await prisma.ipRateLimit.findUnique({ where: ipWhere })).toMatchObject({ count: failureLimit });
+      const throttled = await api().post('/api/v1/auth/login').send(payload).expect(429);
+      expect(Number(throttled.headers['retry-after'])).toBeGreaterThan(0);
+      expect(await prisma.authAttemptEvent.findMany({ where: { identityHash } })).toEqual(events);
+    } finally {
+      fixtureIp = SUITE_IP;
+      auditFailure.mockRestore();
+    }
+  });
+
+  it('correlates committed login and known/unknown failures to finalized attempts without sensitive data', async () => {
+    const knownEmail = 'c2mgr-a@example.test';
+    const unknownEmail = 'c2-audit-unknown@example.test';
+    const password = 'invalid-3c2-audit-marker';
+    const forgedId = ids.userSubB;
+    const success = await api().post('/api/v1/auth/login')
+      .set('X-Request-Id', forgedId)
+      .set('X-Actor-User-Id', forgedId)
+      .send({ company_code: 'c2-a-test', email: knownEmail, password: PASSWORD }).expect(200);
+    const session = await prisma.session.findFirstOrThrow({
+      where: { familyId: familyFromAccess(success.body.access_token), tenantId: TENANT_A },
+    });
+    const loginWhere = { tenantId: TENANT_A, action: 'auth.login.succeeded', entityId: session.id };
+    const successes = await prisma.auditLog.findMany({ where: loginWhere });
+    expect(successes).toHaveLength(1);
+    expect(successes[0]).toMatchObject({
+      actorType: 'USER', actorUserId: ids.userMgrA, entityType: 'session',
+      requestId: expect.any(String),
+      metadata: { sessionId: session.id, userId: ids.userMgrA, tenantId: TENANT_A },
+    });
+    expect(successes[0]!.requestId).not.toBe(forgedId);
+    expect(session.userId).toBe(ids.userMgrA);
+
+    const failures = [];
+    for (const email of [knownEmail, unknownEmail]) {
+      const response = await api().post('/api/v1/auth/login')
+        .send({ company_code: 'c2-a-test', email, password }).expect(401);
+      expect(response.body.code).toBe('AUTH_INVALID_CREDENTIALS');
+      expect(response.headers['set-cookie']).toBeUndefined();
+      failures.push(response.body);
+    }
+    expect(failures[0]).toEqual(failures[1]);
+    const failedRows = await prisma.auditLog.findMany({ where: { tenantId: TENANT_A, action: 'auth.login.failed' } });
+    expect(failedRows).toHaveLength(2);
+    for (const [email, userId] of [[knownEmail, ids.userMgrA], [unknownEmail, null]] as const) {
+      const row = failedRows.find(({ actorUserId }) => actorUserId === userId)!;
+      expect(row).toMatchObject({
+        actorUserId: userId, entityId: userId, entityType: 'user', requestId: expect.any(String),
+      });
+      expect(row.metadata).toEqual({ reason: 'invalid_credentials' });
+      const identityHash = app.get(IdentityKeyService).active(JSON.stringify(['c2-a-test', email])).hash;
+      expect(await prisma.authAttemptEvent.findUnique({ where: { attemptId: row.requestId! } }))
+        .toMatchObject({ tenantId: TENANT_A, identityHash, outcome: 'INVALID_CREDENTIALS', finalizedAt: expect.any(Date) });
+      expect(JSON.stringify(row)).not.toContain(identityHash);
+    }
+    expect(await prisma.authAttemptEvent.findUnique({ where: { attemptId: successes[0]!.requestId! } }))
+      .toMatchObject({ tenantId: TENANT_A, outcome: 'SUCCESS', finalizedAt: expect.any(Date) });
+
+    collect(success.body.access_token);
+    collect(success.body.refresh_token);
+    const serialized = JSON.stringify([...successes, ...failedRows]);
+    for (const secret of [PASSWORD, password, knownEmail, unknownEmail, session.refreshTokenHash,
+      success.body.access_token, success.body.refresh_token]) {
+      expect(serialized).not.toContain(secret);
+    }
+  });
+
+  it('rolls back both successful-login business and audit rows on a transaction failure', async () => {
+    const where = { tenantId: TENANT_A, userId: ids.userMgrA };
+    const auditWhere = { tenantId: TENANT_A, actorUserId: ids.userMgrA, action: 'auth.login.succeeded' };
+    const before = await prisma.session.count({ where });
+    const auditBefore = await prisma.auditLog.count({ where: auditWhere });
+    const fault = failAfterAuditWrite('auth.login.succeeded');
+    try {
+      const failed = await api().post('/api/v1/auth/login')
+        .set('X-Auth-Transport', 'web')
+        .send({ company_code: 'c2-a-test', email: 'c2mgr-a@example.test', password: PASSWORD }).expect(500);
+      expect(failed.headers['set-cookie']).toBeUndefined();
+      expect(failed.body.access_token).toBeUndefined();
+      expect(fault).toHaveBeenCalledTimes(1);
+    } finally {
+      fault.mockRestore();
+    }
+    expect(await prisma.session.count({ where })).toBe(before);
+    expect(await prisma.auditLog.count({ where: auditWhere })).toBe(auditBefore);
   });
 
   it('§2 cookie attributes on login/refresh/logout-clear + Secure rule (localhost absent, non-localhost code-verified)', async () => {
@@ -656,6 +805,42 @@ describe('Batch 3C.2 security/tenant/tx probes (e2e)', () => {
     expect(setHeader).not.toHaveBeenCalled();
   });
 
+  it('commits logout for the live session and rolls back both audit and revocation on failure', async () => {
+    const { jar, access } = await webLogin('c2mgr-a@example.test');
+    const familyId = familyFromAccess(access);
+    const refreshed = await webRefresh(jar).expect(200);
+    applyToJar(jar, refreshed.headers['set-cookie']);
+    const liveSession = await prisma.session.findFirstOrThrow({ where: { familyId, rotatedAt: null } });
+    const auditWhere = { tenantId: TENANT_A, action: 'auth.logout', entityId: familyId };
+    const before = await sessionSnapshot(familyId);
+    expect(before).toHaveLength(2);
+    const fault = failAfterAuditWrite('auth.logout');
+    try {
+      const failed = await webLogout(jar, refreshed.body.access_token).expect(500);
+      expect(failed.headers['set-cookie']).toBeUndefined();
+      expect(fault).toHaveBeenCalledTimes(1);
+    } finally {
+      fault.mockRestore();
+    }
+    expect(await sessionSnapshot(familyId)).toEqual(before);
+    expect(await prisma.auditLog.count({ where: auditWhere })).toBe(0);
+
+    await webLogout(jar, refreshed.body.access_token).expect(204);
+    const after = await sessionSnapshot(familyId);
+    expect(after).toHaveLength(2);
+    expect(after.every((row) => row.revokedAt !== null)).toBe(true);
+    const rows = await prisma.auditLog.findMany({ where: auditWhere });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ actorUserId: ids.userMgrA, actorType: 'USER', entityType: 'session_family' });
+    expect(rows[0]!.metadata).toEqual({ reason: 'logout', sessionId: liveSession.id });
+    const payload = JSON.stringify(rows);
+    for (const secret of [refreshed.body.access_token, liveSession.refreshTokenHash,
+      jar.get('refresh_token')!.value, jar.get('csrf_token')!.value, PASSWORD, 'c2mgr-a@example.test']) {
+      expect(payload).not.toContain(secret);
+    }
+    await api().get('/api/v1/auth/me').set('Authorization', `Bearer ${refreshed.body.access_token}`).expect(401);
+  });
+
   it('§3 cross-tenant mutations (TC-TEN-021/022): A principals denied by direct B ids; B persisted state unchanged', async () => {
     const hrA = await loginAs('c2hr-a@example.test');
     const adminA = await loginAs('c2admin-a@example.test');
@@ -803,7 +988,11 @@ describe('Batch 3C.2 security/tenant/tx probes (e2e)', () => {
       where: { tenantId: TENANT_A, action: 'leave.request.approved', entityId: requestId },
     })).toBe(0);
 
-    const ok = await api().post(`/api/v1/leave/requests/${requestId}/approve`).set('Authorization', `Bearer ${mgrA}`).send({}).expect(200);
+    // TC-AUD-002: client-supplied attribution cannot replace the authenticated actor.
+    const ok = await api().post(`/api/v1/leave/requests/${requestId}/approve`)
+      .set('Authorization', `Bearer ${mgrA}`)
+      .set('X-Actor-User-Id', ids.userMgrB)
+      .send({}).expect(200);
     expect(ok.body.status).toBe('APPROVED');
     const balanceOk = await asTenant(TENANT_A, () =>
       prisma.leaveBalance.findFirst({ where: { id: balanceBefore!.id, tenantId: TENANT_A } }));
@@ -895,44 +1084,83 @@ describe('Batch 3C.2 security/tenant/tx probes (e2e)', () => {
     collect(relogin.body.refresh_token);
   });
 
-  it('§5 TC-AUTH-052 self password change (RED expected on audit attribution): DB revocation happens, audit record of change+revocation count/reason absent', async () => {
-    const hashBefore = (await prisma.user.findUnique({ where: { id: ids.userPwA } }))!.passwordHash;
-    collect(hashBefore);
-    const login1 = await api().post('/api/v1/auth/login').send({ company_code: 'c2-a-test', email: 'c2pw-a@example.test', password: PASSWORD }).expect(200);
-    const login2 = await api().post('/api/v1/auth/login').send({ company_code: 'c2-a-test', email: 'c2pw-a@example.test', password: PASSWORD }).expect(200);
-    collect(login1.body.access_token); collect(login1.body.refresh_token);
-    collect(login2.body.access_token); collect(login2.body.refresh_token);
-    const fam1 = familyFromAccess(login1.body.access_token);
-    const fam2 = familyFromAccess(login2.body.access_token);
-    expect(fam1).not.toBe(fam2);
-
-    const changed = await api()
-      .post('/api/v1/auth/change-password')
-      .set('Authorization', `Bearer ${login1.body.access_token}`)
+  it('§5 TC-AUTH-052 (KI-018): audits exactly the other revoked families and rolls back on failure', async () => {
+    const where = { id: ids.userPwA };
+    const userBefore = await prisma.user.findUniqueOrThrow({ where });
+    const email = 'c2pw-a@example.test';
+    const current = await webLogin(email);
+    const other = await webLogin(email);
+    const secondOther = await webLogin(email);
+    const revoked = await webLogin(email);
+    await webLogout(revoked.jar, revoked.access).expect(204);
+    const refresh = await webRefresh(other.jar).expect(200);
+    applyToJar(other.jar, refresh.headers['set-cookie']);
+    collect(refresh.body.access_token);
+    collect(other.jar.get('refresh_token')!.value);
+    const currentId = familyFromAccess(current.access);
+    const revokedId = familyFromAccess(revoked.access);
+    const expectedFamilies = [other.access, secondOther.access].map(familyFromAccess).sort();
+    const allFamilies = [currentId, revokedId, ...expectedFamilies];
+    const sessionsBefore = await Promise.all(allFamilies.map(sessionSnapshot));
+    expect(sessionsBefore[2]!.length + sessionsBefore[3]!.length).toBe(3);
+    const auditWhere = {
+      tenantId: TENANT_A, actorUserId: ids.userPwA,
+      action: { in: ['auth.password.changed', 'auth.session.revoked'] },
+    };
+    const change = () => api().post('/api/v1/auth/change-password')
+      .set('Authorization', `Bearer ${current.access}`)
       .send({ current_password: PASSWORD, new_password: NEW_PASSWORD });
-    expect(changed.status).toBe(204);
+    const fault = failAfterAuditWrite('auth.password.changed');
+    try {
+      await change().expect(500);
+      expect(fault).toHaveBeenCalledTimes(3);
+    } finally {
+      fault.mockRestore();
+    }
+    expect(await prisma.user.findUniqueOrThrow({ where })).toEqual(userBefore);
+    expect(await Promise.all(allFamilies.map(sessionSnapshot))).toEqual(sessionsBefore);
+    expect(await prisma.auditLog.count({ where: auditWhere })).toBe(0);
+
+    const changed = await change().expect(204);
     expect(changed.text ?? '').toBe('');
+    expect(await sessionSnapshot(currentId)).toEqual(sessionsBefore[0]);
+    expect(await sessionSnapshot(revokedId)).toEqual(sessionsBefore[1]);
+    for (const familyId of expectedFamilies) {
+      const rows = await sessionSnapshot(familyId);
+      expect(rows).not.toHaveLength(0);
+      expect(rows.every((row) => row.revokedAt !== null)).toBe(true);
+    }
+    await api().get('/api/v1/auth/me').set('Authorization', `Bearer ${current.access}`).expect(200);
 
-    const fam1Rows = await prisma.session.findMany({ where: { familyId: fam1 } });
-    const fam2Rows = await prisma.session.findMany({ where: { familyId: fam2 } });
-    expect(fam1Rows.some((r) => !r.revokedAt)).toBe(true);
-    expect(fam2Rows.every((r) => r.revokedAt !== null)).toBe(true);
-    await api().get('/api/v1/auth/me').set('Authorization', `Bearer ${login1.body.access_token}`).expect(200);
-
-    const auditRows = await prisma.auditLog.findMany({
-      where: { tenantId: TENANT_A, entityId: ids.userPwA },
+    const rows = await prisma.auditLog.findMany({ where: auditWhere });
+    expect(rows).toHaveLength(3);
+    const password = rows.find(({ action }) => action === 'auth.password.changed')!;
+    expect(password).toMatchObject({
+      actorType: 'USER', actorUserId: ids.userPwA, tenantId: TENANT_A,
+      entityId: ids.userPwA, entityType: 'user', requestId: expect.any(String),
     });
-    const passwordRows = auditRows.filter((r) => r.action.includes('password'));
-    observe('TC-AUTH-052', { passwordAuditRows: passwordRows.length, auditRowsForUser: auditRows.length });
-    const hashAfter = (await prisma.user.findUnique({ where: { id: ids.userPwA } }))!.passwordHash;
-    collect(hashAfter);
-    expect(hashAfter.startsWith('$argon2')).toBe(true);
-    expect(hashAfter).not.toContain(NEW_PASSWORD);
-    // SA/AC-SYS-AUTH-18 (D-052): change + revocation count/reason recorded (no secrets).
-    expect(passwordRows.length).toBeGreaterThanOrEqual(1);
-    const passwordMeta = JSON.stringify(passwordRows.map((r) => r.metadata ?? {}));
-    expect(passwordMeta).toContain('revokedFamilyCount');
-    expect(passwordMeta).toContain('password_changed');
+    expect(password.metadata).toEqual({ forced: false, revokedFamilyCount: 2, reason: 'password_changed' });
+    const revocations = rows.filter(({ action }) => action === 'auth.session.revoked');
+    expect(revocations.map(({ entityId }) => entityId).sort()).toEqual(expectedFamilies);
+    for (const row of revocations) {
+      expect(row).toMatchObject({
+        actorType: 'USER', actorUserId: ids.userPwA, tenantId: TENANT_A,
+        entityType: 'session_family', requestId: password.requestId,
+      });
+      expect(row.metadata).toEqual({ reason: 'password_changed' });
+    }
+    const userAfter = await prisma.user.findUniqueOrThrow({ where });
+    expect(userAfter.passwordHash).not.toBe(userBefore.passwordHash);
+    collect(userBefore.passwordHash);
+    collect(userAfter.passwordHash);
+    const serialized = JSON.stringify(rows);
+    for (const secret of [PASSWORD, NEW_PASSWORD, email, ...collectedSecrets]) {
+      expect(serialized).not.toContain(secret);
+    }
+    const logs = logChunks.join('\n');
+    for (const secret of [PASSWORD, NEW_PASSWORD, userBefore.passwordHash, userAfter.passwordHash]) {
+      expect(logs).not.toContain(secret);
+    }
   });
 
   it('§5 TC-AUD-004/005/006 flows + captured-log secrecy: login, clock, leave create/decide, employee update emit no secrets in audit/logs', async () => {

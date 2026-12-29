@@ -13,9 +13,13 @@ export interface AuthPrincipal {
   mcp?: boolean;
 }
 
+export interface SessionPrincipal extends AuthPrincipal {
+  sessionId: string;
+}
+
 export interface PrincipalRequest {
   headers: { authorization?: string };
-  principal?: AuthPrincipal;
+  principal?: SessionPrincipal;
 }
 
 @Injectable()
@@ -66,6 +70,7 @@ export class AuthGuard implements CanActivate {
       sub: session.userId,
       tid: session.tenantId,
       sid: session.familyId,
+      sessionId: session.id,
       role: session.user.role,
       mcp: session.user.mustChangePassword,
     };

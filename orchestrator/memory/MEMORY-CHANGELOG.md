@@ -9,9 +9,17 @@ tags: [memory, changelog]
 
 # Memory Changelog
 
+## 2026-12-29 - Batch 3C.2 closure verification
+
+Recorded the targeted auth corrections, fresh local gates, independent re-review and scenario dispositions in [[TASK-QA-001#Batch 3C.2 closure verification]].
+
+## 2026-12-29 - Batch 3C.2 Wave-1 verification
+
+Recorded local Playwright, exact-SHA CI, the independent review, scenario dispositions and open follow-up from [[TASK-QA-001#Wave-1 checkpoint on 506de8b]].
+
 ## 2026-12-29 — Batch 3C.2 wave-1 fixes (local, uncommitted)
 
-- Implemented/verified locally on top of accepted baseline `7741322`: F1 CSRF same-value re-issue on Web refresh (committed successor expiry), F2 logout cookie clear after successful revocation only, D-052 password-change audit in-tx, and founder-approved login success/failure + logout audit rows (refresh audit deferred, KI-019). Evidence: API typecheck/build PASS, unit 23/23, batch3c2 16/16, affected E2E 74/74, full backend E2E 158/158 (18 suites), web typecheck PASS, Flutter 31/31 PASS. Playwright/Actions for new SHA pending. Subagents hit usage limits; orchestrator completed verification and recorded this fact.
+- Implemented/verified locally on top of accepted baseline `7741322`: F1 CSRF same-value re-issue on Web refresh (committed successor expiry), F2 logout cookie clear after successful revocation only, KI-018 password-change audit in-tx, and founder-approved login success/failure + logout audit rows (refresh audit deferred, KI-019). Evidence: API typecheck/build PASS, unit 23/23, batch3c2 16/16, affected E2E 74/74, full backend E2E 158/158 (18 suites), web typecheck PASS, Flutter 31/31 PASS. Playwright/Actions for new SHA pending. Subagents hit usage limits; orchestrator completed verification and recorded this fact.
 
 ## 2026-12-29 — Batch 3C.1c Actions verification; Batch 3C.2 baseline gate
 
