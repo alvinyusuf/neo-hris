@@ -20,6 +20,7 @@ describe('SYS-001 session integrity (integration)', () => {
   beforeAll(async () => {
     await prisma.session.deleteMany({ where: { tenantId: TENANT } });
     await prisma.user.deleteMany({ where: { tenantId: TENANT } });
+    await prisma.auditLog.deleteMany({ where: { tenantId: TENANT } });
     await prisma.tenant.deleteMany({ where: { id: TENANT } });
     await prisma.tenant.create({
       data: { id: TENANT, name: 'Session Tenant', companyCode: 'sess-test' },
@@ -33,6 +34,7 @@ describe('SYS-001 session integrity (integration)', () => {
   afterAll(async () => {
     await prisma.session.deleteMany({ where: { tenantId: TENANT } });
     await prisma.user.deleteMany({ where: { tenantId: TENANT } });
+    await prisma.auditLog.deleteMany({ where: { tenantId: TENANT } });
     await prisma.tenant.deleteMany({ where: { id: TENANT } });
     await prisma.$disconnect();
   });

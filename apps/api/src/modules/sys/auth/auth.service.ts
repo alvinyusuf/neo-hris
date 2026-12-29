@@ -13,9 +13,11 @@ import {
 import { authErrors } from './auth.errors';
 import { AuthPrincipal } from './auth.guard';
 import { AuthRepository } from './auth.repository';
+import { AuditService } from '../audit/audit.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshDto } from './dto/refresh.dto';
+import { PrismaService } from '../../../prisma/prisma.service';
 import { isValidCompanyCode, normalizeCompanyCode, normalizeEmail } from './identity';
 import { IpThrottleService } from './ip-throttle.service';
 import { permissionsForRole } from './permissions';
@@ -52,6 +54,8 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly attempts: AuthAttemptService,
     private readonly ipThrottle: IpThrottleService,
+    private readonly audit: AuditService,
+    private readonly prisma: PrismaService,
   ) {}
 
   async login(dto: LoginDto, ip = 'unknown'): Promise<AuthTokens> {
@@ -90,6 +94,11 @@ export class AuthService {
     const passwordValid = await argon2Verify(passwordHash, dto.password);
     if (!passwordValid) {
       await this.attempts.recordFailure(attempt);
+      await this.recordLoginFailure({
+        userId: user?.id ?? null,
+        tenantId: tenant?.id ?? null,
+        reason: 'invalid_credentials',
+      });
       await this.ipThrottle.recordFailure(ip);
       throw authErrors.invalidCredentials();
     }
@@ -97,13 +106,18 @@ export class AuthService {
 
     // Credentials are verified first; only then is account/tenant state exposed.
     if (!tenant || !user || tenant.status !== 'ACTIVE' || user.status !== 'ACTIVE') {
+      await this.recordLoginFailure({
+        userId: user?.id ?? null,
+        tenantId: tenant?.id ?? null,
+        reason: 'account_disabled',
+      });
       throw authErrors.accountDisabled();
     }
 
     const refreshToken = this.issueRefreshToken();
     const familyId = randomUUID();
     const now = new Date();
-    await this.repository.createSession({
+    await this.repository.createLoginSession({
       tenantId: tenant.id,
       userId: user.id,
       refreshTokenHash: hashRefreshCredential(refreshToken),
@@ -174,7 +188,16 @@ export class AuthService {
     }
 
     const passwordHash = await argon2Hash(dto.new_password, ARGON2_OPTIONS);
-    await this.repository.changePassword(user.id, passwordHash, principal.sid);
+    // `principal.tid`/`sid` are server-derived by AuthGuard from the verified
+    // session (never client-supplied); `forced` is the pre-change flag so the
+    // in-transaction audit row can record forced-change completion (D-052).
+    await this.repository.changePassword({
+      tenantId: principal.tid,
+      userId: user.id,
+      passwordHash,
+      currentFamilyId: principal.sid,
+      forced: user.mustChangePassword,
+    });
   }
 
   async logout(principal: AuthPrincipal): Promise<void> {
@@ -225,6 +248,28 @@ export class AuthService {
 
   private addDays(date: Date, days: number): Date {
     return new Date(date.getTime() + days * 86_400_000);
+  }
+
+  /**
+   * `auth.login.failed` audit row (AUTH §9). Written without a surrounding
+   * transaction because the attempt-ledger failure/success finalize already
+   * ran as its own transaction; the audit row is independent and
+   * secret-free (reason category only).
+   */
+  private async recordLoginFailure(input: {
+    userId: string | null;
+    tenantId: string | null;
+    reason: 'invalid_credentials' | 'account_disabled';
+  }): Promise<void> {
+    await this.audit.record(this.prisma, {
+      tenantId: input.tenantId,
+      actorUserId: input.userId,
+      actorType: 'USER',
+      action: 'auth.login.failed',
+      entityType: 'user',
+      entityId: input.userId,
+      metadata: { reason: input.reason },
+    });
   }
 
   private getDummyHash(): Promise<string> {

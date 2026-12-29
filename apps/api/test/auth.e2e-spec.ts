@@ -110,6 +110,7 @@ describe('SYS-001 authentication core (e2e)', () => {
     );
     await prisma.authAttemptEvent.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.authAttempt.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
+    await prisma.auditLog.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.tenant.deleteMany({ where: { id: { in: TENANT_IDS } } });
 
     const [hashA, hashB] = await Promise.all([
@@ -155,6 +156,7 @@ describe('SYS-001 authentication core (e2e)', () => {
     );
     await prisma.authAttemptEvent.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.authAttempt.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
+    await prisma.auditLog.deleteMany({ where: { tenantId: { in: TENANT_IDS } } });
     await prisma.tenant.deleteMany({ where: { id: { in: TENANT_IDS } } });
     await app.close();
   });

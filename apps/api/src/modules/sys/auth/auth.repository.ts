@@ -49,6 +49,30 @@ export class AuthRepository {
     return this.prisma.session.create({ data });
   }
 
+  /**
+   * Login session creation plus the `auth.login.succeeded` audit in one
+   * transaction (auth lifecycle audit rows are required; AUTH §9).
+   */
+  async createLoginSession(data: Prisma.SessionUncheckedCreateInput): Promise<Session> {
+    return this.prisma.$transaction(async (tx) => {
+      const session = await tx.session.create({ data });
+      await this.audit.record(tx, {
+        tenantId: data.tenantId,
+        actorUserId: data.userId,
+        actorType: 'USER',
+        action: 'auth.login.succeeded',
+        entityType: 'session',
+        entityId: session.id,
+        metadata: {
+          userId: data.userId,
+          tenantId: data.tenantId,
+          sessionId: session.id,
+        },
+      });
+      return session;
+    });
+  }
+
   findSessionByRefreshHash(refreshTokenHash: string): Promise<RefreshLookup | null> {
     return this.prisma.session.findUnique({
       where: { refreshTokenHash },
@@ -99,16 +123,62 @@ export class AuthRepository {
   /**
    * D-034: replaces the password hash and revokes every other family while
    * preserving the current authenticated family.
+   *
+   * D-052 (TC-AUTH-052 / AC-SYS-AUTH-18): the change and the revocations are
+   * audited inside the same transaction, mirroring the admin-reset writer
+   * (`auth.password.reset` in users.service.ts) with the contract action
+   * `auth.password.changed` (AUTHENTICATION-ARCHITECTURE §9; ADR-004
+   * AUTH-P-14). Per AUTH §4.5/§9: one `auth.session.revoked` per revoked
+   * family with reason `password_changed`, plus the aggregate changed event
+   * carrying the distinct `revokedFamilyCount`. Metadata carries counts and
+   * reason codes only — never passwords, hashes, tokens, or cookies.
    */
-  async changePassword(userId: string, passwordHash: string, currentFamilyId: string): Promise<void> {
+  async changePassword(data: {
+    tenantId: string;
+    userId: string;
+    passwordHash: string;
+    currentFamilyId: string;
+    forced: boolean;
+  }): Promise<void> {
+    const { tenantId, userId, passwordHash, currentFamilyId, forced } = data;
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: userId },
         data: { passwordHash, mustChangePassword: false },
       });
+      // AUTH §4.5 bulk-revocation predicate: tenant-scoped, every other
+      // still-live family of this user. Distinct family ids feed
+      // revokedFamilyCount (a family has several rotated rows).
+      const revokedFamilies = await tx.session.findMany({
+        where: { tenantId, userId, familyId: { not: currentFamilyId }, revokedAt: null },
+        select: { familyId: true },
+        distinct: ['familyId'],
+      });
       await tx.session.updateMany({
-        where: { userId, familyId: { not: currentFamilyId }, revokedAt: null },
+        where: { tenantId, userId, familyId: { not: currentFamilyId }, revokedAt: null },
         data: { revokedAt: new Date() },
+      });
+      for (const { familyId } of revokedFamilies) {
+        await this.audit.record(tx, {
+          tenantId,
+          actorUserId: userId,
+          action: 'auth.session.revoked',
+          entityType: 'session_family',
+          entityId: familyId,
+          metadata: { reason: 'password_changed' },
+        });
+      }
+      await this.audit.record(tx, {
+        tenantId,
+        actorUserId: userId,
+        action: 'auth.password.changed',
+        entityType: 'user',
+        entityId: userId,
+        metadata: {
+          forced,
+          revokedFamilyCount: revokedFamilies.length,
+          reason: 'password_changed',
+        },
       });
     });
   }
@@ -356,7 +426,18 @@ export class AuthRepository {
   async revokeFamily(family: FamilyIdentity): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       if (!await this.lockOwner(tx, family)) return;
-      await this.revokeFamilyRows(tx, family);
+      const revoked = await this.revokeFamilyRows(tx, family);
+      if (revoked > 0) {
+        await this.audit.record(tx, {
+          tenantId: family.tenantId,
+          actorUserId: family.userId,
+          actorType: 'USER',
+          action: 'auth.logout',
+          entityType: 'session_family',
+          entityId: family.familyId,
+          metadata: { reason: 'logout' },
+        });
+      }
     });
   }
 

@@ -9,6 +9,10 @@ tags: [handoff, memory]
 
 # Latest Agent Handoff
 
+## Current Batch 3C.2 handoff (2026-12-29)
+
+Baseline §1 PASS on `7741322` (Actions run 52439959373, 4/4). Wave-1 code fixes are now in the local working tree (uncommitted, no stage/push): F1 same-value CSRF re-issue on Web refresh (Expires = committed successor expiry), F2 logout clears cookies only after successful revocation, D-052 password-change audit in-tx, and founder-approved login success/failure + logout audit rows (refresh audit deferred; KI-019). Local evidence: API typecheck/build PASS, unit 23/23, batch3c2 16/16, affected E2E 74/74, full backend E2E 158/158 (18 suites), web typecheck PASS, Flutter 31/31 PASS. Not run: Playwright browser gate, GitHub Actions on this working tree. Test-only adjustments disclosed in [[TASK-QA-001#Wave-1 fix implementation (2026-12-29, orchestrator-executed after subagent usage limits)]] (grace-successor assertion, AUD-009 attendance ruling alignment, refresh.spec CSRF-clear moved before held release, mechanical auditLog cleanup in 6 e2e suites). Next: run Playwright gate + independent reviewer read-only review, then founder push/Actions verification; after that register Batch 3C.2 dispositions and plan wave-2 login/logout audit test evidence (refresh deferred). TASK-QA-001 stays IN_PROGRESS; Batch 3D pending. Preserve UAT DB.
+
 ## Current AUTH-P-10 and Manager scope handoff (2026-12-29)
 
 Batch 3C.1b is the accepted draft PR #2 baseline at `d3386c5`. Batch 3C.1c implements D-057 and D-058 locally and the affected catalogue scenarios pass local verification. See [[TASK-QA-001#Batch 3C.1c AUTH-P-10 and Manager scope]]. The next checkpoint is Actions verification on the exact founder-pushed SHA. TASK-QA-001 remains IN_PROGRESS and Batch 3D remains pending. Preserve the accepted UAT database.

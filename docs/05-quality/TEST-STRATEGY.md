@@ -276,7 +276,7 @@ Baseline: required fields; principal attribution; append-only with no update/del
 | ID | Scenario | Layer | Expected outcome | Traces to |
 |---|---|---|---|---|
 | TC-AUD-001 | Audit record contains the required fields | Integration | A security/business event writes `tenant_id`, `actor_user_id`, `action`, `entity_type`, `entity_id`, redacted `before`/`after`, `request_id`, `ip_hash`, `user_agent`, and `created_at` | DATABASE §4.4 (AUD-P-01); BACKEND §8.7 |
-| TC-AUD-002 | Principal attribution | Integration | `actor_user_id` is the authenticated principal; a client-supplied actor is ignored; system actions use the explicit system actor per AUD-P-02 (DATABASE §4.4 currently says null; reconcile before asserting) | ADR-004 AUD-P-02; DATABASE §4.4; BACKEND §8.7 |
+| TC-AUD-002 | Principal attribution | Integration | `actor_user_id` is the authenticated principal for USER actions; a client-supplied actor is ignored. System actions set `actor_type=SYSTEM`, leave `actor_user_id` null, and use a descriptive action name; they never use a synthetic UUID (ADR-004 AUD-P-02; DATABASE §4.4; BACKEND §8.10) | ADR-004 AUD-P-02; DATABASE §4.4; BACKEND §8.10 |
 | TC-AUD-003 | Audit is append-only | Integration (DB) | The application role cannot UPDATE or DELETE `audit_logs`; no API exists to do so | DATABASE §9; D-008/D-024 |
 | TC-AUD-004 | No secrets in audit payloads | Security negative | Login/reset/change-password rows contain no plaintext or temporary password, token, hash, or cookie | SECURITY §7/§8; D-017 |
 | TC-AUD-005 | No precise location in audit payloads | Security negative | Attendance-related rows contain no precise coordinates, accuracy, or computed distance | SECURITY §9; D-023 |
@@ -643,7 +643,7 @@ Every SYS baseline item maps to at least one scenario. "Source" is the controlli
 | Nested writes / composite FK | TENANT §5.2 | TC-TEN-016, TC-TEN-017, TC-TEN-027 |
 | Raw SQL policy | TENANT §8.2; BACKEND §8.3 | TC-TEN-018 |
 | Cross-tenant error semantics | TENANT §6, §7 | TC-TEN-020 … TC-TEN-024, TC-TEN-029 |
-| Audit fields and attribution | DATABASE §4.4; BACKEND §8.7 | TC-AUD-001, TC-AUD-002 |
+| Audit fields and attribution | DATABASE §4.4; BACKEND §8.10 | TC-AUD-001, TC-AUD-002 |
 | Audit immutability | DATABASE §9 | TC-AUD-003, TC-AUD-013 |
 | Audit redaction | SECURITY §7 … §9; D-017, D-023 | TC-AUD-004, TC-AUD-005, TC-AUD-006, TC-AUD-011 |
 | Audit retention | DATABASE §9; D-023 (legal pending) | TC-AUD-007, TC-AUD-012 |
@@ -811,7 +811,7 @@ Maps the canonical EMP contract in [[API-CONTRACT]] §13. Every criterion has at
 | Audit-log retention value | Approved demo value | 365 days is approved for the MVP demo (D-026, D-032), not a claim of universal compliance |
 | Argon2id cost | Testable with benchmark | `AUTH-P-05` is the approved baseline; D-032 requires a benchmark before production release and a pass needs recorded evidence |
 | Work-location read permission | Conflict | ADR-004 says `work_location:manage` or `attendance_config:manage`; API §3 says `employee:manage` or `attendance_config:manage` (TC-WL-005) |
-| Audit actor for system actions | Conflict | ADR-004 `AUD-P-02` says an explicit system actor; DATABASE §4.4 says `actor_user_id` is null for system actions (TC-AUD-002) |
+| Audit actor for system actions | Resolved by confirmation (superseded) | ADR-004 `AUD-P-02`, DATABASE §4.4, and BACKEND §8.10 all specify `actor_type=SYSTEM` with `actor_user_id` null and a descriptive action, never a synthetic UUID; the earlier "explicit system actor vs null" conflict wording is superseded (TC-AUD-002) |
 | Employee status transition matrix | Blocked | D-030 defers complex transitions/rehire; OQ-EMP-04 remains in the issue register; only terminal deactivation is asserted (TC-EMP-027, TC-EMP-028, TC-EMP-038) |
 | Employee update concurrency | Blocked | OQ-EMP-07: no ETag/`updated_at` precondition (TC-EMP-037) |
 | Manager direct-report list | Out of Slice 1 | D-058 permits only self-list through `GET /employees` (TC-SYS-042, TC-WEB-EMP-018). |

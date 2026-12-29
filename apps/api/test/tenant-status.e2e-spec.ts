@@ -18,12 +18,14 @@ describe('SYS-001 tenant status (integration)', () => {
   beforeAll(async () => {
     await prisma.session.deleteMany({ where: { tenantId: TENANT } });
     await prisma.user.deleteMany({ where: { tenantId: TENANT } });
+    await prisma.auditLog.deleteMany({ where: { tenantId: TENANT } });
     await prisma.tenant.deleteMany({ where: { id: TENANT } });
   });
 
   afterAll(async () => {
     await prisma.session.deleteMany({ where: { tenantId: TENANT } });
     await prisma.user.deleteMany({ where: { tenantId: TENANT } });
+    await prisma.auditLog.deleteMany({ where: { tenantId: TENANT } });
     await prisma.tenant.deleteMany({ where: { id: TENANT } });
     await prisma.$disconnect();
   });

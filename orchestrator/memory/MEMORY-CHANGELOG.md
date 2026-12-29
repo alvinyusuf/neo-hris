@@ -9,6 +9,14 @@ tags: [memory, changelog]
 
 # Memory Changelog
 
+## 2026-12-29 — Batch 3C.2 wave-1 fixes (local, uncommitted)
+
+- Implemented/verified locally on top of accepted baseline `7741322`: F1 CSRF same-value re-issue on Web refresh (committed successor expiry), F2 logout cookie clear after successful revocation only, D-052 password-change audit in-tx, and founder-approved login success/failure + logout audit rows (refresh audit deferred, KI-019). Evidence: API typecheck/build PASS, unit 23/23, batch3c2 16/16, affected E2E 74/74, full backend E2E 158/158 (18 suites), web typecheck PASS, Flutter 31/31 PASS. Playwright/Actions for new SHA pending. Subagents hit usage limits; orchestrator completed verification and recorded this fact.
+
+## 2026-12-29 — Batch 3C.1c Actions verification; Batch 3C.2 baseline gate
+
+- Recorded run 52439959373 (4/4 jobs PASS on `7741322e2424c305fb5ea1e52885f65e4a8e9cdc`) in [[TASK-QA-001#Post-push Actions evidence (Batch 3C.1c, 2026-12-29)]] with independent QA re-verification, and reconciled [[CURRENT-STATE]], [[ACTIVE-WORK]], [[KNOWN-ISSUES]] and [[AGENT-HANDOFF]]. Batch 3C.2 opened on this baseline (security, tenant isolation, transaction integrity); the five BLOCKED scenarios remain visible pending founder decisions.
+
 ## 2026-12-29 — Batch 3C.1c AUTH-P-10 and Manager scope
 
 - Recorded D-057 and D-058 in [[DECISION-REGISTER]], reconciled the three affected catalogue dispositions in [[QA-SCENARIO-TRACEABILITY]], and updated active state and handoff from [[TASK-QA-001#Batch 3C.1c AUTH-P-10 and Manager scope]].

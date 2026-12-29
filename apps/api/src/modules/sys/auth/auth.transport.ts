@@ -109,6 +109,20 @@ export function webRefreshCookie(request: RequestLike, refreshToken: string, exp
   });
 }
 
+/**
+ * Re-issued on every successful Web refresh with the same double-submit value
+ * presented by the client (never rotated). `expires` is the committed
+ * successor expiry returned by refresh, so the CSRF cookie lifetime tracks
+ * the refresh cookie and can never outlive the absolute session cap (F1).
+ */
+export function webCsrfCookie(request: RequestLike, csrfValue: string, expires: Date): string {
+  return serialize(CSRF_COOKIE, csrfValue, request, {
+    httpOnly: false,
+    path: '/',
+    expires,
+  });
+}
+
 export function clearWebCookies(request: RequestLike): string[] {
   return [
     serialize(REFRESH_COOKIE, '', request, { httpOnly: true, maxAge: 0 }),

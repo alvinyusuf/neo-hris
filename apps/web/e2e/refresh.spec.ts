@@ -152,6 +152,10 @@ test('late HttpOnly refresh response recovers the newer successor within grace',
     await expired;
     expect((await logoutResponse).status()).toBe(204);
     await expect(page).toHaveURL(/\/login/);
+    // Batch 3C.2 F1: assert the cleared jar here, inside the gate, where logout-clear is deterministic.
+    // After release, the held 200 legitimately re-applies same-value csrf_token + revoked refresh cookie
+    // (accepted 3C.1c resurrection); the server-side revocation assertions after the finally remain the evidence.
+    expect((await context.cookies(refreshUrl)).some(({ name }) => name === 'csrf_token')).toBe(false);
   } finally {
     secondTabGate.release();
     await inFlight;
@@ -159,7 +163,6 @@ test('late HttpOnly refresh response recovers the newer successor within grace',
   expect(await principalStatus((await inFlight).accessToken)).toBe(401);
   expect(await principalStatus(late.accessToken)).toBe(401);
   expect(await principalStatus(recovered.accessToken)).toBe(401);
-  expect((await context.cookies(refreshUrl)).some(({ name }) => name === 'csrf_token')).toBe(false);
 });
 
 test('temporary refresh outage keeps the cookie and waits for a manual restore', async ({
