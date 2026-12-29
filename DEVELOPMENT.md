@@ -1,3 +1,13 @@
+---
+id: DEVELOPMENT
+type: engineering-guide
+status: draft
+owner: orchestrator
+created: 2026-12-18
+updated: 2026-12-29
+tags: [hris, development]
+---
+
 # Development Guide
 
 Engineering documentation is written in English (D-013). This guide covers local
@@ -140,6 +150,16 @@ available and record the evidence.
 - **Identity keys:** `AUTH_IDENTITY_KEYS` (JSON `version -> base64`, at least 256
   bits each) and `AUTH_IDENTITY_KEY_ACTIVE_VERSION`; never reuse `JWT_SECRET`.
   Missing or invalid configuration fails application startup.
+- **Refresh successor keys (D-057):** set `AUTH_REFRESH_SUCCESSOR_KEYS` to a JSON
+  array of `[version, base64Key]` pairs and set
+  `AUTH_REFRESH_SUCCESSOR_KEY_ACTIVE_VERSION` to one configured positive
+  integer version. Use independent, canonical base64 encodings of 32-byte keys
+  and supply them through local environment configuration or a secret store.
+  The API fails before listening if configuration is missing or invalid. Add
+  a new key to every reader before activating its writer version. Drain
+  incompatible writers within the grace window and keep the previous key
+  through all referencing grace windows and deployment and clock-skew margins.
+  See [[AUTHENTICATION-ARCHITECTURE#Successor derivation and recovery]].
 - **Trusted proxy:** `TRUST_PROXY` is unset by default; forwarded headers are
   ignored until explicitly configured.
 - **Attendance retention entrypoint:**
@@ -198,7 +218,11 @@ from a normal founder terminal.
 
 **Prerequisites:** Docker Desktop running, `.env` with `DATABASE_URL` pointing at
 `neo_hris_test` or `neo_hris_e2e` on localhost, `AUTH_IDENTITY_KEYS` and
-`AUTH_IDENTITY_KEY_ACTIVE_VERSION`, Android device connected with USB debugging.
+`AUTH_IDENTITY_KEY_ACTIVE_VERSION`, and both D-057 successor key variables
+listed above. Connect an Android device with USB debugging for the device phase.
+Confirm the Compose project and database belong to the intended disposable run
+before invoking the launcher. An API startup failure should be diagnosed using
+the named configuration error in the local API log without copying secret values.
 
 ```powershell
 .\scripts\start-local-acceptance.ps1                 # start/reuse API 3001 + Web 3000, adb reverse
@@ -217,6 +241,10 @@ from a normal founder terminal.
 - Logs: `.local-acceptance/logs/` (API, Web, launcher). State:
   `.local-acceptance/pids.json`.
 - The debug APK targets `http://127.0.0.1:3001/api/v1` through `adb reverse`.
+  For physical GPS acceptance under D-011, build the APK with
+  `--dart-define=API_BASE_URL=https://<trusted-demo-host>/api/v1` and verify the
+  device trusts the certificate. The launcher debug HTTP path is for USB
+  development.
 - Next.js build/start are run with a scoped `NODE_ENV=production` (root `.env`
   keeps `development` for the API); the launcher restores the previous value
   afterwards. Do not pre-set `NODE_ENV=production` globally for the API.
@@ -225,3 +253,9 @@ from a normal founder terminal.
 stop that process manually; if Docker is not running, start Docker Desktop and
 rerun; if the DB is rejected, point `DATABASE_URL` at a designated disposable
 database.
+
+## Change history
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-29 | Documented successor key prerequisites, safe launcher target selection and the trusted HTTPS requirement for physical GPS acceptance. | orchestrator |

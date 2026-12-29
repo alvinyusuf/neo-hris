@@ -9,7 +9,11 @@ tags: [handoff, memory]
 
 # Latest Agent Handoff
 
-## Current Batch 3C.2 handoff (2026-12-29)
+## Batch 3D verdict (2026-12-29)
+
+Draft PR #2 and HEAD are at `3efbe251`. Actions 52478744067 passed 4/4 and Batch 3C.2 is accepted. Batch 3D is NOT READY because the required HR dashboard returned 404 and no physical Android device was available for current-build HTTPS acceptance. TLS cookies and production-mode reset secrecy passed locally. See [[TASK-QA-001#Batch 3D release candidate verification]] for the Android checklist, verified evidence, dispositions and D-057 rollout gates. Do not start another QA batch. TASK-QA-001 stays IN_PROGRESS pending founder acceptance and exact-SHA CI. Preserve UAT and production databases.
+
+## Previous Batch 3C.2 handoff (2026-12-29)
 
 Draft PR #2 and HEAD are at `506de8b`, with Actions 52467200886 green 4/4. The local Batch 3C.2 closure delta passed focused E2E 20/20, full backend E2E 162/162 and Playwright 9/9. Independent re-review found no open Critical, High or Medium implementation defects in scope. See [[TASK-QA-001#Batch 3C.2 closure verification]] for the remaining anonymous audit policy gap, release risks and catalogue dispositions. Preserve UAT and D-057 rollout prerequisites. Refresh audit stays deferred. TASK-QA-001 is IN_PROGRESS. Founder review and CI on the eventual follow-up SHA precede Batch 3D.
 

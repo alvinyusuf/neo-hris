@@ -9,6 +9,10 @@ tags: [memory, changelog]
 
 # Memory Changelog
 
+## 2026-12-29 - Batch 3D release candidate verification
+
+Accepted the exact-SHA 3C.2 closure baseline, recorded fresh TLS and logging evidence, and retained the demo release hold for the missing dashboard and physical Android acceptance. See [[TASK-QA-001#Batch 3D release candidate verification]].
+
 ## 2026-12-29 - Batch 3C.2 closure verification
 
 Recorded the targeted auth corrections, fresh local gates, independent re-review and scenario dispositions in [[TASK-QA-001#Batch 3C.2 closure verification]].

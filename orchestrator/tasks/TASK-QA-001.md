@@ -324,6 +324,46 @@ AUTH §9 calls for an anonymous email pseudonym for unknown identities. AUD-P-02
 
 TASK-QA-001 stays IN_PROGRESS. Recommend founder review of this local delta and exact-SHA CI verification after an authorized push before starting Batch 3D. Review the anonymous audit gap and the remaining founder decisions for the intended release milestone. This session performed no Git publishing or UAT operations.
 
+## Batch 3D release candidate verification
+
+**Verdict: NOT READY.** The required HR dashboard is absent, and current-build physical Android acceptance over trusted HTTPS is unexecuted. The dashboard is an explicit MVP requirement in [[HRIS-MVP-demo]] sections 2, 3 and 8. A logged-in HR Admin received HTTP 404 on `/dashboard`. The Web build and navigation have no dashboard entry and the API reporting module is an empty scaffold. The independent reviewer classifies the scope defect High. Review found no Critical defect, no demo-blocking Medium defect, and no new tenant isolation or session security regression in the bounded scope. The dashboard implementation is outside this verification batch. Independent re-review confirmed the verdict, the 303-row reconciliation, and the scope of the logging and TLS evidence. The launcher relies on API startup validation for successor keys. The missing dedicated launcher preflight is a non-blocking usability limitation.
+
+### Verified baseline and environment
+
+On 2026-12-29, the working tree started clean. Local HEAD, `origin/qa/mvp-stabilization`, and the GitHub branch attached to open draft PR #2 matched `3efbe25157336dce530c8444d91b610b3decb480`. [Actions run 52478744067](https://github.com/alvinyusuf/neo-hris/actions/runs/52478744067) passed all four jobs on the exact SHA. Job logs confirm 162/162 backend E2E across 18 suites, 23/23 API unit tests, Flutter analyze clean and 31/31 tests, 9/9 Chromium, and 14/14 migrations. Batch 3C.2 is accepted on this SHA. Its established tenant/session, D-057 recovery and D-058 Manager behavior evidence carries forward.
+
+| Verification | Result and scope |
+|---|---|
+| Production API and Web | Prisma validation, all 14 migrations and insert-only fixtures passed in a fresh loopback PostgreSQL 16 database verified as `neo_hris_test`. API and Web production builds passed. Compiled Nest in production mode and production Next returned HTTP 200 on health and login. |
+| Local acceptance launcher | The launcher body ran in a new named Compose project with a Docker-assigned loopback port and a verified `neo_hris_test`. A local copy changed only repository and state-directory path resolution to protect existing acceptance logs and PID state. Migrations, API readiness, verified DB connection, and Web readiness passed. It reached Android discovery and exited 5 because the ADB device list was empty. Its own service processes and Compose project were stopped. |
+| D-057 startup and recovery | Valid synthetic keys started the production API. Missing key ring, missing active version, malformed key ring and active version absent from the ring each exited 1 before listening and identified the relevant configuration variable. Existing exact-SHA E2E evidence covers cross-reader/restart recovery, no-write retries, and 503 without cookie or family mutation when a previous key is unavailable. No rollout was performed. |
+| TC-WEB-006 | Chromium negotiated TLS 1.3 through a loopback reverse proxy with a temporary self-signed certificate accepted only by the test context. Verified Secure/HttpOnly refresh and Secure readable CSRF cookies, missing and wrong tokens rejected in the browser, and foreign Origin rejected over the same TLS endpoint using the Chromium context cookie jar. Valid refresh rotated the credential, reissued the same CSRF value with matching expiry on the wire, and logout cleared both cookies. Browser expiry comparison allows subsecond storage rounding. |
+| TC-AUTH-011 | A synthetic admin reset against the built production-mode API returned empty 204 without credential cookies. The replacement hash and forced flag were verified in the disposable DB and one attributed reset audit row was present. A Nest startup message proved stdout/stderr collection was active, and the local TLS proxy emitted a status-only reset receipt. The captured channels, response and audit row excluded tested credentials and hashes. Hosted log routing, storage and processing remain unverified. |
+| Physical Android | NOT RUN. Authorized ADB discovery returned an empty device list. No device was available to install the current APK, check GPS/permissions and secure storage behavior, or observe Android UI. Flutter CI and the fresh mobile HTTP transport checks have separate scope. |
+
+### Correlated demo journey
+
+A real Chromium HR session created one synthetic employee, assigned the seeded Manager and location, and provisioned a login. The mobile HTTP transport exercised initial login, mandatory-change enforcement and completion, the linked profile, and synthetic GPS clock IN/OUT. Chromium HR displayed both event rows and the daily summary for that employee. The same employee submitted a one-day request over mobile transport. Chromium Manager approved the exact request, the employee read APPROVED and 1 used / 0 pending / 11 available, and logout denied the prior access token. These are fresh steps 1 through 6 across the production-mode Web/API. Step 7 failed as recorded above. [[TASK-UAT-001]] remains the historical 13/13 device and Web record with its original environment and scope.
+
+### Physical Android verification checklist
+
+1. Connect an authorized physical Android device with USB debugging. Confirm one `device` entry in `adb devices -l`. Record model, OS, app commit and build mode. Use a fresh, isolated, verified disposable database and a synthetic tenant and employee. Apply migrations and insert-only fixtures.
+2. Serve the disposable API at a device-reachable HTTPS URL with a certificate the device trusts. Build the current app from `apps/mobile` with `flutter build apk --debug --dart-define=API_BASE_URL=https://<trusted-demo-host>/api/v1` and install the resulting APK on the selected device. Verify the health URL from the device before using the app.
+3. In Chromium HR, create and provision a synthetic employee and assign a manager and a work location for the test venue. Sign in on Android with the temporary credential, verify the forced-change screen, change the password, then verify the linked profile and attendance screen.
+4. Grant location permission and clock in/out at the approved test venue. Verify Android confirmation, both event types and the daily summary for the same employee in Chromium HR. Record acceptance and reported accuracy without retaining precise coordinates.
+5. Submit one valid working day of leave in Android. Confirm PENDING and the available balance. Approve the exact request in Chromium as the assigned Manager. Reopen the Android leave screen and verify APPROVED and the used, pending and available balances. Complete logout and confirm the prior protected view is no longer accessible.
+6. When the required dashboard is available, verify the same tenant's employee count, present count, lateness and pending leave indicators in the HR browser. Record results without credentials or raw GPS. Preserve the historical UAT record separately.
+
+### Disposition and release gates
+
+[[QA-SCENARIO-TRACEABILITY]] now records 67 PASS, 1 FAIL, 4 BLOCKED, 229 NOT RUN and 2 NOT APPLICABLE across 303 scenarios. TC-WEB-006 and TC-AUTH-011 moved to PASS at the verified local scope. TC-WEB-005 moved to FAIL. TC-WEB-001/003/004 retain PASS with fresh correlated evidence. Physical-device evidence remains outstanding.
+
+For the controlled demo only, TC-ATT-013 remains blocked on clock-out without clock-in behavior and repeated-event handling, TC-ATT-018 on exact radius equality, TC-LEV-033 on the approved-cancellation effective date, and TC-EMP-037 on optimistic concurrency. These limitations keep their existing founder-dependent dispositions. Preserve anonymous login audit attribution as implemented. The anonymous actor representation and pseudonym policy remains open for production, and token-refresh audit remains deferred. D-058 remains accepted.
+
+Before any D-057 rollout, provision the versioned successor key on every reader before enabling a new writer version. Drain incompatible writers within their grace window and retain old keys through all referencing grace windows and deployment and clock-skew margins. Confirm deployment-specific HTTPS and log collection with synthetic control markers before treating local evidence as hosted production coverage. [[DEVELOPMENT]] documents the successor variables and launcher prerequisites.
+
+TASK-QA-001 remains IN_PROGRESS pending founder acceptance and exact-SHA CI for the eventually accepted release candidate. No application code changed in Batch 3D. No staging, commit, push, merge, deployment, or access to UAT or production databases occurred.
+
 ## Historical Slice 1 task definition (2026-12-18)
 
 The following original task definition and progress log record the pre-merge scope.

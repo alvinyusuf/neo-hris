@@ -24,10 +24,10 @@ One row per unique scenario defined in [[TEST-STRATEGY]] §5. The scenario catal
 
 | Result | Catalogue scenarios |
 |---|---:|
-| PASS | 65 |
-| FAIL | 0 |
+| PASS | 67 |
+| FAIL | 1 |
 | BLOCKED | 4 |
-| NOT RUN | 232 |
+| NOT RUN | 229 |
 | NOT APPLICABLE | 2 |
 | Total | 303 |
 
@@ -49,7 +49,7 @@ PASS is scoped to the stated evidence. FAIL means observed behavior differs from
 | TC-AUTH-008 | D-022 | NOT RUN | No assertion matched to the complete criterion at this checkpoint. |
 | TC-AUTH-009 | D-022 | NOT RUN | No assertion matched to the complete criterion at this checkpoint. |
 | TC-AUTH-010 | D-014, D-017 | PASS | [test](../../apps/api/test/emp.e2e-spec.ts#L529) “allows only user:manage to reset a password in the tenant” · CI 52211201323. Same-tenant authorized reset returned 204. |
-| TC-AUTH-011 | D-017 | NOT RUN | [Batch 3C.2 test](../../apps/api/test/batch3c2-security.e2e-spec.ts#L1049) · Actions 52467200886 on `506de8b`. Reset response and attributed audit secrecy were checked with synthetic data. The deployed logging pipeline remains outside the captured in-process sample. |
+| TC-AUTH-011 | D-017 | PASS | [[TASK-QA-001#Batch 3D release candidate verification]]. Built production-mode API on local TLS. Synthetic reset returned empty 204, stored a replacement hash and wrote an attributed secret-free audit row. Nest startup and ingress status receipt were positive controls. Capture is limited to the local process and TLS ingress. |
 | TC-AUTH-012 | D-008, D-017 | NOT RUN | [test](../../apps/api/test/emp.e2e-spec.ts#L529) “allows only user:manage to reset a password in the tenant” · CI 52211201323. Password replacement and forced flag covered; no old access/refresh session is exercised after administrator reset. |
 | TC-AUTH-013 | D-014 | PASS | [test](../../apps/api/test/emp.e2e-spec.ts#L529) “allows only user:manage to reset a password in the tenant” · CI 52211201323. Temporary password login returns must_change_password after reset. |
 | TC-AUTH-014 | D-008, D-022; AUTH-P-05 | NOT RUN | No assertion matched to the complete criterion at this checkpoint. |
@@ -156,18 +156,18 @@ PASS is scoped to the stated evidence. FAIL means observed behavior differs from
 
 | Scenario ID | Requirement or approved decision | Result | Evidence and checkpoint |
 |---|---|---|---|
-| TC-WEB-001 | MVP step 1 | PASS | [[TASK-UAT-001]] steps 3 and 5 · UAT checkpoint (CI where separately identified). Historical UAT only. Verified creation and linked login account for the same employee. |
+| TC-WEB-001 | MVP step 1 | PASS | [[TASK-QA-001#Batch 3D release candidate verification]]. Fresh Chromium HR created an employee and provisioned the linked login for the same tenant. Historical UAT steps 3 and 5 remain separate. |
 | TC-WEB-002 | NT-07 | NOT RUN | No assertion matched to the complete criterion at this checkpoint. |
-| TC-WEB-003 | AC-ATT-012 | PASS | [[TASK-UAT-001]] step 9; [test](../../apps/api/test/attendance.e2e-spec.ts#L563) “projects the correct employee identity only on opted-in, authorized tenant pages” · UAT checkpoint (CI where separately identified). Historical UAT verifies the rendered rows; remote backend suite verifies isolation and lists for two populated tenants. |
-| TC-WEB-004 | AC-LEV-004 | PASS | [test](../../apps/web/e2e/mvp.spec.ts#L100) “employee submits leave and manager approves the exact request through the web UI” · CI 52211201323. Web manager approves the exact request; employee reads approved and reconciled balance. |
-| TC-WEB-005 | MVP step 7 | NOT RUN | No assertion matched to the complete criterion at this checkpoint. |
-| TC-WEB-006 | D-008; operative reference D-050 | NOT RUN | [Batch 3C.2 test](../../apps/api/test/batch3c2-security.e2e-spec.ts#L523) · Actions 52467200886 on `506de8b`. Local HTTP assertions cover cookie attributes and the origin/token checks. The suite verifies Secure behavior by code inspection only. HTTPS browser evidence remains open. |
+| TC-WEB-003 | AC-ATT-012 | PASS | [[TASK-QA-001#Batch 3D release candidate verification]]. Fresh Chromium HR rendered both correlated GPS event rows and the daily summary from the real API. Prior tenant-scope and historical UAT evidence remain valid. |
+| TC-WEB-004 | AC-LEV-004 | PASS | [[TASK-QA-001#Batch 3D release candidate verification]]. Fresh Chromium Manager approved the exact direct-report request. The mobile transport read APPROVED and the reconciled balance. |
+| TC-WEB-005 | MVP step 7 | FAIL | [[TASK-QA-001#Batch 3D release candidate verification]]. The logged-in HR Admin received HTTP 404 at /dashboard. The build has neither a dashboard route nor the reporting implementation needed for MVP step 7. |
+| TC-WEB-006 | D-008; operative reference D-050 | PASS | [[TASK-QA-001#Batch 3D release candidate verification]]. Actual Chromium TLS 1.3 verified Secure/HttpOnly refresh and Secure CSRF cookies, CSRF rejection checks, rotation, same-value CSRF expiry renewal and logout cookie clearance. |
 
 ### TC-MOB
 
 | Scenario ID | Requirement or approved decision | Result | Evidence and checkpoint |
 |---|---|---|---|
-| TC-MOB-001 | AC-ATT-001, D-011 | NOT RUN | [[TASK-UAT-001]] steps 6–8 · UAT checkpoint (CI where separately identified). Historical real GPS flow verified over local Android reverse; the HTTPS/hosted scenario condition was not exercised. Batch 3D remains separate. |
+| TC-MOB-001 | AC-ATT-001, D-011 | NOT RUN | [[TASK-QA-001#Batch 3D release candidate verification]]. No physical Android device was listed by ADB. The local mobile HTTP transport accepted synthetic GPS but did not exercise device HTTPS, GPS or the UI. Historical UAT remains separate. |
 | TC-MOB-002 | FR-ATT-002 | PASS | [[TASK-UAT-001]] steps 8 and 13 · UAT checkpoint (CI where separately identified). Historical UAT only. Physical-device OUT correlated with the daily projection. |
 | TC-MOB-003 | AC-ATT-003/004 | NOT RUN | No assertion matched to the complete criterion at this checkpoint. |
 | TC-MOB-004 | AC-LEV-001 | PASS | [[TASK-UAT-001]] step 10 · UAT checkpoint (CI where separately identified). Historical UAT only. Request ID, PENDING status, and displayed balance recorded. |
@@ -467,9 +467,13 @@ The 303 catalogue dispositions remain unchanged. The [permanent eligibility test
 
 The local closure suite passed 20/20 on fresh PostgreSQL with 14/14 migrations. TC-AUD-002, TC-AUD-004, TC-AUD-009 and TC-AUTH-052 join the six dispositions recorded above. The four founder-dependent BLOCKED cases retain their dispositions. TC-AUTH-011 still needs deployed logging evidence and TC-WEB-006 still needs HTTPS behavior. The presence of audit rows is verified independently of the pending anonymous attribution contract decision. See [[TASK-QA-001#Batch 3C.2 closure verification]].
 
+## Batch 3D release candidate evidence
+
+The exact-SHA baseline `3efbe251` passed four jobs in [Actions run 52478744067](https://github.com/alvinyusuf/neo-hris/actions/runs/52478744067). Fresh TLS and production-mode reset logging checks closed TC-WEB-006 and TC-AUTH-011 within their recorded scope. TC-WEB-005 is an observed failure. Four founder-dependent scenarios remain BLOCKED and current-build physical Android acceptance remains NOT RUN. See [[TASK-QA-001#Batch 3D release candidate verification]].
+
 ## Recommendation
 
-Batch 3C.1c resolves the three historical FAIL dispositions above under D-057 and D-058. The 70-test local focused run established their complete assertions. See [[TASK-QA-001#Batch 3C.1c AUTH-P-10 and Manager scope]]. Other dispositions retain their existing evidence and criteria. Batch 3D remains pending.
+Batch 3C.1c resolves the three historical FAIL dispositions above under D-057 and D-058. The 70-test local focused run established their complete assertions. See [[TASK-QA-001#Batch 3C.1c AUTH-P-10 and Manager scope]]. Batch 3D later recorded the dashboard failure and the new operational verification evidence above. The agreed demo scope remains NOT READY.
 
 ## Related documents
 
@@ -485,3 +489,4 @@ Batch 3C.1c resolves the three historical FAIL dispositions above under D-057 an
 | 2026-12-29 | Recorded Batch 3C.1c local PASS evidence for TC-AUTH-024, TC-SYS-007 and TC-SYS-042 under D-057 and D-058. | orchestrator |
 | 2026-12-29 | Recorded Batch 3C.2 Wave-1 dispositions against exact-SHA Actions evidence. | orchestrator |
 | 2026-12-29 | Added four closure PASS dispositions from the local disposable database suite and retained the four founder-dependent blocks. | orchestrator |
+| 2026-12-29 | Recorded Batch 3D exact-SHA baseline and local operational dispositions. | orchestrator |
