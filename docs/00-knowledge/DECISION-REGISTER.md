@@ -3,7 +3,7 @@ id: KNOWLEDGE-DECISIONS
 type: decision-register
 status: approved
 owner: orchestrator
-updated: 2026-12-19
+updated: 2026-12-30
 tags: [hris, decisions]
 ---
 
@@ -76,14 +76,20 @@ Approved during project initialization after review of the Initialization Decisi
 | D-054 | Founder 2026-12-21 | PostgreSQL-backed IP throttling | PostgreSQL is the durable persistence backend for D-046 IP throttling for the MVP; Redis and other infrastructure are not introduced. The implementation uses a keyed HMAC of the IPv6 `/64` (or IPv4) bucket, atomic counters, the approved 15-minute windows and limits, cross-instance consistency, and correct `Retry-After`; it remains independent of account-wide lockout. Trusted-proxy handling stays disabled by default until deployment infrastructure is explicitly configured. Technical table/index details are implementation choices that do not change the approved security policy. | Security/Data |
 | D-055 | Founder 2026-12-22 | Attendance timezone resolution (OQ-ATT-05) | Attendance resolves the IANA timezone as work-location timezone → tenant timezone → UTC. Timestamps are stored as UTC `TIMESTAMPTZ`; the resolved zone is used only for local attendance dates and schedule interpretation. No hardcoded Asia/Jakarta or UTC+7. | Architecture/Data |
 | D-056 | Founder 2026-12-22 | Attendance timestamp authority (OQ-ATT-07) | Server-generated UTC timestamps are authoritative for online attendance events. Client-provided timestamps never override them; if a contract requires a client timestamp it is retained only as separate metadata. No offline or backdated attendance policy is introduced. | Architecture/Security |
+| D-057 | Founder 2026-12-29 | AUTH-P-10 deterministic refresh successor | Approves the Batch 3C.1c successor design. A dedicated versioned 256-bit key ring and HMAC-SHA-256 bind the committed derivation context. Credential storage remains hash-only. The migration adds one nullable positive successor key-version column. Keep the existing 30-second grace and immutable 30-day family cap. Eligible retries return the same immediate successor without an additional rotation or lifetime extension. Temporary key unavailability returns `503 AUTH_REFRESH_UNAVAILABLE` and preserves credentials and sessions. An unrecoverable legacy successor or confirmed integrity failure requires reauthentication for the affected family. See [[AUTHENTICATION-ARCHITECTURE#Successor derivation and recovery]]. | Security/Architecture/Data |
+| D-058 | Founder 2026-12-29 | D-031 Manager self-list clarification | Manager may list only the employee record linked to their own principal through the existing `employee:read:own` permission. Filters and pagination further constrain this scope. Direct-report detail continues to use `employee:read:team`. Direct-report listing remains outside MVP. This amends the list restriction in D-031. | Product/Security |
 
 Detailed business rules live in [[BRD-ATTENDANCE]], [[BRD-LEAVE]], and the SRS documents once authored. Canonical technical design lives in `docs/03-architecture/`.
 
 ## Decision status summary
 
-- **Approved:** D-001 (project brief), D-004 through D-056 (founder; D-017 to D-024 approved 2026-12-17; D-025 to D-037 approved 2026-12-18; D-038 to D-048 approved 2026-12-19; D-049 approved 2026-12-20; D-050 to D-054 approved 2026-12-21; D-055 to D-056 approved 2026-12-22).
+- **Approved:** D-001 (project brief), D-004 through D-058 (founder; D-017 to D-024 approved 2026-12-17; D-025 to D-037 approved 2026-12-18; D-038 to D-048 approved 2026-12-19; D-049 approved 2026-12-20; D-050 to D-054 approved 2026-12-21; D-055 to D-056 approved 2026-12-22; D-057 to D-058 approved 2026-12-29).
 - **Confirmed 2026-12-17:** D-002 (see D-020), D-003 (see D-021); reconfirmed 2026-12-18 by D-028.
 - **Deferred:** see below.
+
+## Controlled demo release approval
+
+On 2026-12-30 the founder approved the controlled MVP demo RC subject to final CI. The gate passed for `f903d93f8d6d9d3178717bf8ac6eb8c5af27610e` in [Actions run 52705393261](https://github.com/alvinyusuf/neo-hris/actions/runs/52705393261). The founder accepted dashboard KI-020 closure, physical Android 7/7, the synthetic journey 7/7, local QA TLS controls and zero open Critical/High findings in the controlled-demo scope. The four existing BLOCKED scenarios retain their dispositions. Production TLS, hosted logging, refresh audit policy, anonymous audit attribution and D-057 rollout prerequisites remain outside this approval. See [[TASK-QA-001#Founder acceptance and final CI gate]].
 
 ## Deferred decisions
 
@@ -117,7 +123,7 @@ Status 2026-12-17: attendance and leave business rules are addressed by D-006 an
 - [ ] Select first fingerprint hardware integration (outside MVP). (Deferred)
 - [x] Confirm detailed attendance and leave business rules before implementation. → D-006, D-007
 - [x] Decide account-creation authority (OQ-EMP-05): HR Admin demo flow vs `user:manage` Company Admin. → D-029 (`user:provision`, Employee role only).
-- [x] Decide EMP status-transition matrix and Manager list-vs-detail scope (OQ-EMP-04, OQ-EMP-12). → D-030 (deferred), D-031 (detail-only).
+- [x] Decide EMP status-transition matrix and Manager list-vs-detail scope (OQ-EMP-04, OQ-EMP-12). → D-030 (deferred), D-031 as clarified by D-058 (self-list and direct-report detail).
 
 Use [[TEMPLATE-ADR]] for technical decisions and update this register with links.
 
@@ -138,3 +144,5 @@ Use [[TEMPLATE-ADR]] for technical decisions and update this register with links
 | 2026-12-21 | Registered founder decisions D-050 (explicit `X-Auth-Transport` selector; web cookie + CSRF, mobile/API body), D-051 (tenant_id FKs on `auth_attempts`/`auth_attempt_events`, extending D-035; Migration C authorized), and D-052 (M2 stale-note closure; `AUTH_ATTEMPT_IN_PROGRESS` registered as 409). | orchestrator |
 | 2026-12-21 | Registered D-053 (versioned HMAC identity-key management with fail-closed configuration and rotation that preserves lockout budgets) and D-054 (PostgreSQL-backed D-046 IP throttling; no Redis). | orchestrator |
 | 2026-12-22 | Registered D-055 (attendance timezone fallback: work location → tenant → UTC) and D-056 (server-generated UTC timestamps are authoritative). | orchestrator |
+| 2026-12-29 | Registered D-057 (AUTH-P-10 successor recovery) and D-058 (D-031 Manager self-list clarification). | orchestrator |
+| 2026-12-30 | Recorded founder approval for the controlled MVP demo RC after its exact-SHA CI gate. | orchestrator |

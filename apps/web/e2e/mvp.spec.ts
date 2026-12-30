@@ -42,6 +42,61 @@ test('shows an error for invalid credentials', async ({ page }) => {
   await expect(page.locator('p[role="alert"]')).toContainText(/invalid|gagal|kredensial/i);
 });
 
+test('HR sees the matching employee name and NIP in both attendance tables', async ({ page }) => {
+  const employeeA = {
+    employee_id: 'fixture-employee-a',
+    employee: { full_name: 'Karyawan Uji Pertama', employee_no: 'QA-101' },
+  };
+  const employeeB = {
+    employee_id: 'fixture-employee-b',
+    employee: { full_name: 'Karyawan Uji Kedua', employee_no: 'QA-202' },
+  };
+  const unavailable = { employee_id: 'fixture-unavailable', employee: null };
+  const events = [
+    { id: 'event-b', ...employeeB, type: 'OUT', occurred_at: '2026-01-07T09:30:00Z', work_location_id: 'Lokasi B' },
+    { id: 'event-a', ...employeeA, type: 'IN', occurred_at: '2026-01-07T01:30:00Z', work_location_id: 'Lokasi A' },
+    { id: 'event-unavailable', ...unavailable, type: 'IN', occurred_at: '2026-01-07T01:00:00Z', work_location_id: 'Lokasi C' },
+  ];
+  const day = {
+    first_clock_in_at: '2026-01-07T01:30:00Z',
+    last_clock_out_at: null,
+    is_late: false,
+    late_minutes: 0,
+  };
+  const days = [
+    { id: 'day-a', ...day, ...employeeA, work_date: '2026-01-07' },
+    { id: 'day-b', ...day, ...employeeB, work_date: '2026-01-06', is_late: true, late_minutes: 8 },
+    { id: 'day-unavailable', ...day, employee_id: unavailable.employee_id, work_date: '2026-01-05' },
+  ];
+  await page.route(/\/api\/v1\/attendance\/(events|days)\?/, async (route) => {
+    const url = new URL(route.request().url());
+    expect(url.searchParams.get('include_employee')).toBe('true');
+    expect(url.searchParams.get('limit')).toBe('50');
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    await route.fulfill({ response, json: { data: url.pathname.endsWith('/events') ? events : days } });
+  });
+
+  await login(page, 'hr@demo.test');
+  await page.getByRole('link', { name: 'Kehadiran' }).click();
+
+  const eventRows = page.getByRole('region', { name: 'Event kehadiran' }).locator('tbody tr');
+  const dayRows = page.getByRole('region', { name: 'Ringkasan harian' }).locator('tbody tr');
+  await expect(eventRows).toHaveCount(3);
+  await expect(dayRows).toHaveCount(3);
+  await expect(eventRows.nth(0).getByRole('cell')).toHaveText([
+    'Karyawan Uji Kedua (QA-202)', /2026/, 'OUT', 'Lokasi B',
+  ]);
+  await expect(eventRows.nth(1)).toContainText('Karyawan Uji Pertama (QA-101)');
+  await expect(eventRows.nth(1)).toContainText('Lokasi A');
+  await expect(eventRows.nth(2)).toContainText('Identitas karyawan tidak tersedia');
+  await expect(dayRows.nth(0)).toContainText('Karyawan Uji Pertama (QA-101)');
+  await expect(dayRows.nth(0)).toContainText('2026-01-07');
+  await expect(dayRows.nth(1)).toContainText('Karyawan Uji Kedua (QA-202)');
+  await expect(dayRows.nth(1)).toContainText('Ya (8 menit)');
+  await expect(dayRows.nth(2)).toContainText('Identitas karyawan tidak tersedia');
+});
+
 test('employee submits leave and manager approves the exact request through the web UI', async ({
   browser,
   page,

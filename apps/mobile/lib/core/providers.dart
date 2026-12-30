@@ -17,6 +17,7 @@ final apiClientProvider = Provider<ApiClient>((ref) {
   final runtime = ref.watch(authRuntimeProvider);
   return ApiClient(
     config: ref.watch(appConfigProvider),
+    sessionGenerationProvider: () => runtime.sessionGeneration,
     accessTokenProvider: () => runtime.accessToken,
     onRefresh: () => runtime.refresh?.call() ?? Future<String?>.value(null),
     onUnauthorized: () => runtime.unauthorized?.call() ?? Future<void>.value(),
@@ -32,11 +33,13 @@ final authControllerProvider = StateNotifierProvider<AuthController, AuthState>(
     ref.watch(authRuntimeProvider),
   );
   final runtime = ref.watch(authRuntimeProvider);
-  runtime.refresh = controller.refreshAccessToken;
-  runtime.unauthorized = controller.handleUnauthorized;
+  final refresh = controller.refreshAccessToken;
+  final unauthorized = controller.handleUnauthorized;
+  runtime.refresh = refresh;
+  runtime.unauthorized = unauthorized;
   ref.onDispose(() {
-    runtime.refresh = null;
-    runtime.unauthorized = null;
+    if (identical(runtime.refresh, refresh)) runtime.refresh = null;
+    if (identical(runtime.unauthorized, unauthorized)) runtime.unauthorized = null;
   });
   return controller;
 });

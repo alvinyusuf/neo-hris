@@ -14,6 +14,14 @@ import { PrismaService } from '../../prisma/prisma.service';
 export class AttRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  countCheckInsByLateness(tenantId: string, workDate: Date) {
+    return this.prisma.attendanceDay.groupBy({
+      by: ['isLate'],
+      where: { tenantId, workDate, firstClockInAt: { not: null } },
+      _count: { _all: true },
+    });
+  }
+
   findUser(userId: string): Promise<{ id: string; employeeId: string | null } | null> {
     return this.prisma.user.findUnique({
       where: { id: userId },
@@ -23,6 +31,13 @@ export class AttRepository {
 
   findEmployee(tenantId: string, employeeId: string): Promise<Employee | null> {
     return this.prisma.employee.findFirst({ where: { tenantId, id: employeeId } });
+  }
+
+  listEmployeeIdentities(tenantId: string, employeeIds: string[]) {
+    return this.prisma.employee.findMany({
+      where: { tenantId, id: { in: employeeIds } },
+      select: { id: true, fullName: true, employeeNo: true },
+    });
   }
 
   findTenant(tenantId: string): Promise<Tenant | null> {

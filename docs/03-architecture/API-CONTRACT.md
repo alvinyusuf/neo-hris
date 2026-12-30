@@ -4,7 +4,7 @@ type: api-contract-index
 status: proposed
 owner: SA
 created: 2026-12-15
-updated: 2026-12-20
+updated: 2026-12-30
 tags: [hris, api, openapi, rest]
 ---
 
@@ -39,12 +39,12 @@ Legend: permission names follow [[PERMISSION-MATRIX]] (proposed naming). "Self/T
 | Method | Path | Purpose | Permission |
 |---|---|---|---|
 | POST | `/auth/login` | Authenticate and issue access + refresh token | Public |
-| POST | `/auth/refresh` | Rotate refresh token and issue a new access token | Refresh token required |
+| POST | `/auth/refresh` | Rotate or recover the immediate refresh successor and issue a new access token | Refresh token required |
 | POST | `/auth/logout` | Revoke the current session | Authenticated |
 | GET | `/auth/me` | Current principal, role, and permissions | Authenticated |
 | POST | `/auth/change-password` | Change own password (forced after admin reset) | Authenticated |
 | POST | `/users/{userId}/password-reset` | Admin sets a temporary password; 204, never returned | `user:manage` |
-| GET | `/employees` | List employees (cursor; filters `search`, `department_id`, `status`) | `employee:manage` (tenant-wide) / `employee:read:own` (self, ESS). Manager list access is not approved (OQ-EMP-12). |
+| GET | `/employees` | List employees (cursor; filters `search`, `department_id`, `status`) | `employee:manage` (tenant-wide) / `employee:read:own` (self, including Manager under D-058). Filters and pagination apply within the principal's tenant and own record. `employee:read:team` applies to direct-report detail. |
 | POST | `/employees` | Create employee (and optionally an account) | `employee:manage` |
 | GET | `/employees/{id}` | Employee detail | `employee:manage` / `employee:read:team` (direct report) / `employee:read:own` (self, ESS) |
 | PATCH | `/employees/{id}` | Update employee / status (deactivate) | `employee:manage` |
@@ -87,6 +87,13 @@ Legend: permission names follow [[PERMISSION-MATRIX]] (proposed naming). "Self/T
 | DELETE | `/holidays/{id}` | Delete holiday | `holiday:manage` |
 | GET | `/dashboard/summary` | HR dashboard counts | `dashboard:read:tenant` |
 
+For attendance events and daily summaries, `include_employee=true` optionally adds
+`employee: { full_name, employee_no }` for each row when the principal has both
+`attendance_event:read:tenant` and `employee:manage`. This projection uses employee
+references from the same tenant and returned page. The field is `null` when an
+authorized reference is unavailable and omitted unless requested and authorized.
+Filters, sorting, cursors, GPS field visibility, and clock responses are unchanged.
+
 Explicitly **not** in MVP: `DELETE /employees/{id}` (no hard delete), attendance correction/approval endpoints, multi-level leave approval, attachments, half-day leave (D-016), Super Admin endpoints (D-005).
 
 **Employee account provisioning (D-029).** `POST /employees/{id}/account` requires `user:provision` and is tenant-scoped. HR Admin may use it to create an Employee login account for an existing employee; the account is linked through `users.employee_id` (the authoritative link). The endpoint assigns the `EMPLOYEE` role only: a request for any other role returns `403 AUTH_FORBIDDEN`. The temporary password is admin-supplied, policy-validated, stored only as an Argon2id hash, never returned or logged, and `must_change_password` is set. The action is audited as `user.provisioned` (actor, tenant, target employee/user, role; never the password). HR Admin does **not** receive `user:manage`; Company Admin retains full user and role management. The path mirrors `/employees/{id}/emergency-contacts`, keeping the employee as the parent resource; it is singular because an employee has at most one account.
@@ -123,11 +130,33 @@ Detailed schemas are in `openapi.yaml`. Summary:
 - Errors use RFC 9457 Problem Details (`application/problem+json`) with an application `code` extension (§7).
 - `LoginResponse`: `access_token`, `token_type` (`Bearer`), `expires_in`, `must_change_password`, and `refresh_token` only for mobile clients.
 - `TokenResponse` (refresh): `access_token`, `token_type`, `expires_in`, and `refresh_token` only for mobile clients; web clients receive the rotated token in `Set-Cookie`. The token is never logged.
+- **AUTH-P-10 (D-057):** An eligible retry inside grace returns the committed immediate successor with its existing expiry. An unrecoverable legacy successor or confirmed integrity mismatch uses `401 AUTH_SESSION_REVOKED` and requires reauthentication for that family. Key unavailability follows the 503 contract in §7.
 - Admin password reset: `204 No Content`, no body.
 - `WorkLocation`: identity fields plus the effective attendance-policy fields (radius, accuracy threshold, grace, schedule start/end, working days, timezone). Policy fields are read-only here and change only through `PATCH /work-locations/{id}/attendance-policy`.
 - `CompanySettings`: tenant profile and policy defaults (single resource).
 - `Employee`: canonical EMP fields. `user_id` is **read-only and derived** from `users.employee_id`; `deactivated_at` is server-managed; `tenant_id` is never returned (it comes from the principal).
 - `EmployeeAccount` (D-029): `user_id`, `employee_id`, `email`, `role`, `status`, `must_change_password`, `created_at`. It never contains a password or password hash.
+
+### Dashboard summary
+
+`GET /dashboard/summary` returns four nonnegative integers for the authenticated
+principal's tenant. Company Admin and HR Admin have `dashboard:read:tenant`.
+Manager and Employee receive `403`. A client-supplied tenant selector receives
+`400 TENANT_CONTEXT_FORBIDDEN`.
+
+| Field | Definition |
+|---|---|
+| `employee_count` | Employees in `ACTIVE`, `PROBATION`, or `CONTRACT` status. |
+| `present_today` | Distinct employees whose persisted daily attendance row for the dashboard date contains a first clock-in. An OUT-only row contributes zero. |
+| `late_today` | The subset of present employees with `is_late = true` on the same persisted daily row. |
+| `pending_leave_requests` | Leave requests currently in `PENDING` status across the tenant, independent of the request date range. |
+
+The dashboard date is the server's current calendar date in the tenant default
+timezone, with UTC fallback. ATT matches that date to the stored `work_date`.
+Work-location timezone resolution for writing attendance days follows D-055.
+At a timezone boundary a location's projected work date may differ from the
+tenant dashboard date. Attendance and leave counts are independent of the
+current employee status filter used for headcount. See [[HRIS-MVP-demo]].
 
 ## 6. Validation rules
 
@@ -173,6 +202,7 @@ This table is the single source of error codes. Other documents (including [[AUT
 | `AUTH_UNAUTHENTICATED` | 401 | Missing or invalid access token | Auth |
 | `AUTH_TOKEN_EXPIRED` | 401 | Access token expired | Auth |
 | `AUTH_TOKEN_REUSED` | 401 | Refresh reuse detected; family and session revoked | D-008 |
+| `AUTH_REFRESH_UNAVAILABLE` | 503 | An eligible grace retry cannot recover its successor because its recorded key is temporarily unavailable. No refresh or access credentials, cookie mutation, rotation, or revocation. Web and mobile preserve existing credentials and avoid immediate automatic retry. | D-057 |
 | `AUTH_SESSION_REVOKED` | 401 | Session revoked (logout, admin reset, other-family password change, absolute session expiry, admin) | D-008, D-034 |
 | `AUTH_ACCOUNT_DISABLED` | 403 | User or tenant disabled | D-005 |
 | `AUTH_PASSWORD_CHANGE_REQUIRED` | 403 | Forced change after admin reset | D-014 |
@@ -271,7 +301,7 @@ Canonical EMP contract, 2026-12-18. These are design-level acceptance criteria; 
 | AC-EMP-API-009 | `PATCH` with `manager_id = id` returns `422 EMP_MANAGER_SELF`; a manager assignment that would create a cycle returns `422 EMP_MANAGER_CYCLE`; a manager/department/position/work-location id from another tenant in the body returns `422 EMP_INVALID_REFERENCE`. |
 | AC-EMP-API-010 | No `DELETE /employees/{id}` route exists (no hard delete); the OpenAPI document contains no employee delete operation. |
 | AC-EMP-API-011 | An unauthenticated request returns `401 AUTH_UNAUTHENTICATED`; an authenticated principal without `employee:manage` or `employee:read:own` on the list, or without `employee:manage`, `employee:read:team`, or `employee:read:own` on detail, returns `403 AUTH_FORBIDDEN`. |
-| AC-EMP-API-012 | On detail, `employee:read:team` sees only direct reports (`target.manager_id = principal.employee_id`); `employee:read:own` reads only self through ESS; `employee:manage` reads/writes tenant-wide. Manager list access is not approved (OQ-EMP-12), so `GET /employees` does not accept `employee:read:team` for now. Tenant scope always comes from the principal. |
+| AC-EMP-API-012 | On detail, `employee:read:team` sees only direct reports (`target.manager_id = principal.employee_id`); `employee:read:own` reads only self through ESS; `employee:manage` reads/writes tenant-wide. Under D-058, `GET /employees` applies Manager self-list scope through `employee:read:own`. Filters and pagination intersect with the tenant and the linked employee ID. A Manager without a linked employee receives an empty page. `employee:read:team` grants only detail scope. Tenant scope always comes from the principal. |
 | AC-EMP-API-013 | `Employee` responses expose `user_id` as read-only, derived from `users.employee_id`; `user_id` is rejected by create and update (unknown property, `400`). The `users (tenant_id, employee_id)` partial unique prevents a second account for one employee. |
 | AC-EMP-API-014 | `PATCH` does not accept `employee_no` (whitelisted properties); attempting to change it returns `400` (unknown/immutable property). |
 | AC-EMP-API-015 | `POST /employees/{id}/account` with `user:provision` creates an Employee login account linked via `users.employee_id`, returns `201` with `EmployeeAccount` (no password/hash), sets `must_change_password`, and audits `user.provisioned` without the password. |
@@ -287,8 +317,8 @@ Canonical EMP contract, 2026-12-18. These are design-level acceptance criteria; 
 | Employee status transition matrix | Open — BA business rule (EMP-OQ-01); `EMP_INVALID_STATUS_TRANSITION` is defined but the matrix is not invented |
 | Dual account link `employees.user_id` vs `users.employee_id` | Resolved 2026-12-18 (EMP-OQ-02): `users.employee_id` is authoritative; `user_id` is derived read-only in responses |
 | EMP validation HTTP status (`400` canonical vs global `422`) | Resolved 2026-12-18: semantic field validation `422`, malformed input/`TENANT_CONTEXT_FORBIDDEN` `400`, duplicates/state conflicts `409` |
-| Manager direct-report employee read vs [[PERMISSION-MATRIX]] | Detail read uses `employee:read:team` (direct reports); the BA-owned matrix must be aligned. List access for managers is **not approved** — see OQ-EMP-12. |
-| OQ-EMP-12 Manager list access | **Open/deferred (D-031)** — Manager employee visibility is detail-only (`GET /employees/{id}`); list access is not implemented and is revisited after business requirements are approved. `employee:read:team` stays off the list endpoint. |
+| Manager direct-report employee read vs [[PERMISSION-MATRIX]] | Detail read uses `employee:read:team` for direct reports and self-list uses `employee:read:own` (D-031/D-058). |
+| OQ-EMP-12 Manager list access | **Resolved by D-058** for self-list under `employee:read:own`. Direct-report listing remains deferred. |
 | EMP error-code names vs [[SRS-EMPLOYEE]] | Resolved 2026-12-18: SRS uses the registry names (`EMP_DUPLICATE_EMPLOYEE_NO`, `VALIDATION_FAILED`, `BAD_REQUEST`, `EMP_INVALID_STATUS_TRANSITION`). |
 | `status` requiredness at create | Flagged — [[SRS-EMPLOYEE]] marks `status` required; this contract makes it optional with a server default of `ACTIVE`. Reconcile with BA. |
 | Organization (department/position) field set | TODO |
@@ -323,6 +353,7 @@ Canonical EMP contract, 2026-12-18. These are design-level acceptance criteria; 
 
 | Date | Change | Author |
 |---|---|---|
+| 2026-12-24 | Documented optional name and NIP projection for authorized attendance list readers. | be |
 | 2026-12-18 | M-07: split work-location identity (`work_location:manage`) from attendance policy (`attendance_config:manage`), with reads accepting either; M-16: published company-settings GET/PATCH under `company_settings:manage`. Added identity/policy schemas and validation; noted the BA-owned matrix dependency. | SA |
 | 2026-12-18 | Final-review fixes: documented mobile refresh rotation in the response (H-1); finalized work-location reads to `work_location:manage`/`attendance_config:manage`/`employee:manage` (M-1) and `POST` to `work_location:manage` (M-2); published `is_active` under identity update and split create/update schemas (M-5, L-8); modeled the CSRF header (L-7). | SA |
 | 2026-12-18 | Finalized the EMP identity data/API contract: employee endpoint scoping (tenant/manager/self), `search`/`department_id`/`status` filters, `EmployeeCreateInput`/`EmployeeUpdateInput`, the `EMP_*` error codes, and AC-EMP-API-001..014. Flagged the canonical `400` validation status against the global `422` convention and left transition rules and the dual account link open. | SA |
@@ -332,3 +363,6 @@ Canonical EMP contract, 2026-12-18. These are design-level acceptance criteria; 
 | 2026-12-18 | D-034 finalized: self-service password change revokes other session families but preserves the current one; admin reset remains all-sessions. Confirmed `AUTH_SESSION_REVOKED` as the canonical code for absolute expiry (no `AUTH_SESSION_EXPIRED`). | SA |
 | 2026-12-18 | Contract reconciliation: AMB-02 finalized (`AUTH_PASSWORD_POLICY` = `400`; `422 VALIDATION_FAILED` only for non-policy validation) and AMB-04 finalized (`sid` = refresh-token family id, chained by `replaced_by_session_id`). | SA |
 | 2026-12-20 | D-049: login contract aligned to mandatory canonical `company_code` for Web/Mobile/API (`LoginRequest` required), registered `COMPANY_CODE_REQUIRED` (400), and removed the ambiguity-without-code meaning from `AUTH_INVALID_CREDENTIALS`. OpenAPI aligned; `AUTH_ATTEMPT_IN_PROGRESS` remains unregistered (M5). | orchestrator |
+| 2026-12-29 | Registered AUTH_REFRESH_UNAVAILABLE under D-057 and clarified Manager self-list scope under D-058. | SA |
+| 2026-12-29 | Defined the four tenant dashboard aggregates and the dashboard date boundary. | BE |
+| 2026-12-30 | Documented the dashboard's rejection of client-supplied tenant context. | orchestrator |

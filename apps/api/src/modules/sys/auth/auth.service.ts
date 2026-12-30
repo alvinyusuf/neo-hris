@@ -2,24 +2,26 @@ import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { hash as argon2Hash, verify as argon2Verify } from '@node-rs/argon2';
 import { Session, User } from '@prisma/client';
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { AuthAttemptService } from './auth-attempt.service';
 import {
   ABSOLUTE_SESSION_TTL_DAYS,
   ACCESS_TOKEN_TTL_SECONDS,
   ARGON2_OPTIONS,
-  REFRESH_GRACE_SECONDS,
   REFRESH_TOKEN_TTL_DAYS,
 } from './auth.constants';
 import { authErrors } from './auth.errors';
-import { AuthPrincipal } from './auth.guard';
-import { AuthRepository, SessionWithRelations } from './auth.repository';
+import { AuthPrincipal, SessionPrincipal } from './auth.guard';
+import { AuthRepository } from './auth.repository';
+import { AuditService } from '../audit/audit.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
 import { RefreshDto } from './dto/refresh.dto';
+import { PrismaService } from '../../../prisma/prisma.service';
 import { isValidCompanyCode, normalizeCompanyCode, normalizeEmail } from './identity';
 import { IpThrottleService } from './ip-throttle.service';
 import { permissionsForRole } from './permissions';
+import { decodeRefreshCredential, hashRefreshCredential } from './refresh-successor-key.service';
 
 export interface AuthTokens {
   access_token: string;
@@ -27,6 +29,11 @@ export interface AuthTokens {
   expires_in: number;
   refresh_token?: string;
   must_change_password?: boolean;
+}
+
+interface RefreshTokens {
+  tokens: AuthTokens & { refresh_token: string };
+  refreshExpiresAt: Date;
 }
 
 export interface PrincipalView {
@@ -47,6 +54,8 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly attempts: AuthAttemptService,
     private readonly ipThrottle: IpThrottleService,
+    private readonly audit: AuditService,
+    private readonly prisma: PrismaService,
   ) {}
 
   async login(dto: LoginDto, ip = 'unknown'): Promise<AuthTokens> {
@@ -85,27 +94,40 @@ export class AuthService {
     const passwordValid = await argon2Verify(passwordHash, dto.password);
     if (!passwordValid) {
       await this.attempts.recordFailure(attempt);
+      // Finalize both security counters before the independent audit write.
       await this.ipThrottle.recordFailure(ip);
+      await this.recordLoginFailure({
+        requestId: attempt.attemptId,
+        userId: user?.id ?? null,
+        tenantId: tenant?.id ?? null,
+        reason: 'invalid_credentials',
+      });
       throw authErrors.invalidCredentials();
     }
     await this.attempts.recordSuccess(attempt);
 
     // Credentials are verified first; only then is account/tenant state exposed.
     if (!tenant || !user || tenant.status !== 'ACTIVE' || user.status !== 'ACTIVE') {
+      await this.recordLoginFailure({
+        requestId: attempt.attemptId,
+        userId: user?.id ?? null,
+        tenantId: tenant?.id ?? null,
+        reason: 'account_disabled',
+      });
       throw authErrors.accountDisabled();
     }
 
     const refreshToken = this.issueRefreshToken();
     const familyId = randomUUID();
     const now = new Date();
-    await this.repository.createSession({
+    await this.repository.createLoginSession({
       tenantId: tenant.id,
       userId: user.id,
-      refreshTokenHash: this.hashToken(refreshToken),
+      refreshTokenHash: hashRefreshCredential(refreshToken),
       familyId,
       expiresAt: this.addDays(now, REFRESH_TOKEN_TTL_DAYS),
       absoluteExpiresAt: this.addDays(now, ABSOLUTE_SESSION_TTL_DAYS),
-    });
+    }, attempt.attemptId);
 
     return {
       access_token: await this.signAccessToken(user, familyId),
@@ -116,72 +138,37 @@ export class AuthService {
     };
   }
 
-  async refresh(dto: RefreshDto): Promise<AuthTokens> {
-    if (!dto.refresh_token) {
-      throw authErrors.unauthenticated();
-    }
+  async refresh(dto: RefreshDto): Promise<RefreshTokens> {
+    if (!dto.refresh_token) throw authErrors.unauthenticated();
+    const predecessor = decodeRefreshCredential(dto.refresh_token);
+    if (!predecessor) throw authErrors.unauthenticated();
+
     const session = await this.repository.findSessionByRefreshHash(
-      this.hashToken(dto.refresh_token),
+      hashRefreshCredential(dto.refresh_token),
     );
     if (!session) {
       throw authErrors.unauthenticated();
     }
 
-    const now = new Date();
-    if (session.revokedAt || session.absoluteExpiresAt <= now) {
-      await this.repository.revokeFamily(session.familyId);
-      throw authErrors.sessionRevoked();
-    }
-
-    if (session.rotatedAt) {
-      return this.resolveRotated(
-        {
-          rotatedAt: session.rotatedAt,
-          replacedBySessionId: session.replacedBySessionId,
-          familyId: session.familyId,
-          user: session.user,
-        },
-        now,
-      );
-    }
-
-    if (session.tenant.status !== 'ACTIVE' || session.user.status !== 'ACTIVE') {
-      await this.repository.revokeFamily(session.familyId);
-      throw authErrors.sessionRevoked();
-    }
-
-    const refreshToken = this.issueRefreshToken();
-    const result = await this.repository.rotateSession(session.id, {
-      tenantId: session.tenantId,
-      userId: session.userId,
-      refreshTokenHash: this.hashToken(refreshToken),
-      familyId: session.familyId,
-      expiresAt: this.addDays(now, REFRESH_TOKEN_TTL_DAYS),
-      absoluteExpiresAt: session.absoluteExpiresAt,
-    });
-
-    if (!result.rotated || !result.successor) {
-      // A concurrent refresh won the rotation. Resolve from the stored state.
-      const current = await this.repository.findSessionById(session.id);
-      if (current?.rotatedAt) {
-        return this.resolveRotated(
-          {
-            rotatedAt: current.rotatedAt,
-            replacedBySessionId: current.replacedBySessionId,
-            familyId: current.familyId,
-            user: session.user,
-          },
-          new Date(),
-        );
-      }
+    const result = await this.repository.rotateRefreshSession(
+      session,
+      predecessor,
+      (user, familyId) => this.signAccessToken(user, familyId),
+    );
+    if (result.outcome !== 'issued') {
+      if (result.outcome === 'unavailable') throw authErrors.refreshUnavailable();
+      if (result.outcome === 'reused') throw authErrors.tokenReused();
       throw authErrors.sessionRevoked();
     }
 
     return {
-      access_token: await this.signAccessToken(session.user, session.familyId),
-      token_type: 'Bearer',
-      expires_in: ACCESS_TOKEN_TTL_SECONDS,
-      refresh_token: refreshToken,
+      refreshExpiresAt: result.refreshExpiresAt,
+      tokens: {
+        access_token: result.accessToken,
+        token_type: 'Bearer',
+        expires_in: ACCESS_TOKEN_TTL_SECONDS,
+        refresh_token: result.refreshToken,
+      },
     };
   }
 
@@ -204,11 +191,25 @@ export class AuthService {
     }
 
     const passwordHash = await argon2Hash(dto.new_password, ARGON2_OPTIONS);
-    await this.repository.changePassword(user.id, passwordHash, principal.sid);
+    // `principal.tid`/`sid` are server-derived by AuthGuard from the verified
+    // session (never client-supplied); `forced` is the pre-change flag so the
+    // in-transaction audit row can record forced-change completion (KI-018).
+    await this.repository.changePassword({
+      tenantId: principal.tid,
+      userId: user.id,
+      passwordHash,
+      currentFamilyId: principal.sid,
+      forced: user.mustChangePassword,
+      requestId: randomUUID(),
+    });
   }
 
-  async logout(principal: AuthPrincipal): Promise<void> {
-    await this.repository.revokeFamily(principal.sid);
+  async logout(principal: SessionPrincipal): Promise<void> {
+    await this.repository.revokeFamily({
+      familyId: principal.sid,
+      tenantId: principal.tid,
+      userId: principal.sub,
+    }, principal.sessionId);
   }
 
   async me(principal: AuthPrincipal): Promise<PrincipalView> {
@@ -232,54 +233,6 @@ export class AuthService {
     };
   }
 
-  private async resolveRotated(
-    session: Pick<SessionWithRelations, 'rotatedAt' | 'replacedBySessionId' | 'familyId' | 'user'>,
-    now: Date,
-  ): Promise<AuthTokens> {
-    const elapsedSeconds = (now.getTime() - (session.rotatedAt?.getTime() ?? 0)) / 1000;
-    if (elapsedSeconds <= REFRESH_GRACE_SECONDS && session.replacedBySessionId) {
-      const successor = await this.repository.findSessionById(session.replacedBySessionId);
-      if (!successor || successor.revokedAt || successor.absoluteExpiresAt <= now) {
-        throw authErrors.sessionRevoked();
-      }
-
-      // Recovery: chain one more rotation from the active family row so a
-      // retrying client receives a usable refresh token. Reuse detection
-      // outside the grace window is unchanged.
-      const active = await this.repository.findActiveSessionByFamily(session.familyId);
-      if (active && active.absoluteExpiresAt > now) {
-        const refreshToken = this.issueRefreshToken();
-        const result = await this.repository.rotateSession(active.id, {
-          tenantId: active.tenantId,
-          userId: active.userId,
-          refreshTokenHash: this.hashToken(refreshToken),
-          familyId: active.familyId,
-          expiresAt: this.addDays(now, REFRESH_TOKEN_TTL_DAYS),
-          absoluteExpiresAt: active.absoluteExpiresAt,
-        });
-        if (result.rotated) {
-          return {
-            access_token: await this.signAccessToken(session.user, session.familyId),
-            token_type: 'Bearer',
-            expires_in: ACCESS_TOKEN_TTL_SECONDS,
-            refresh_token: refreshToken,
-          };
-        }
-      }
-
-      // Extremely tight race: hand back a short-lived access token; the next
-      // refresh still resolves through the grace chain.
-      return {
-        access_token: await this.signAccessToken(session.user, session.familyId),
-        token_type: 'Bearer',
-        expires_in: ACCESS_TOKEN_TTL_SECONDS,
-      };
-    }
-
-    await this.repository.revokeFamily(session.familyId);
-    throw authErrors.tokenReused();
-  }
-
   private signAccessToken(
     user: Pick<User, 'id' | 'tenantId' | 'role' | 'mustChangePassword'>,
     familyId: string,
@@ -297,12 +250,32 @@ export class AuthService {
     return randomBytes(32).toString('base64url');
   }
 
-  private hashToken(token: string): string {
-    return createHash('sha256').update(token).digest('hex');
-  }
-
   private addDays(date: Date, days: number): Date {
     return new Date(date.getTime() + days * 86_400_000);
+  }
+
+  /**
+   * `auth.login.failed` audit row (AUTH §9). Written without a surrounding
+   * transaction because the attempt-ledger failure/success finalize already
+   * ran as its own transaction; the audit row is independent and
+   * secret-free (reason category only).
+   */
+  private async recordLoginFailure(input: {
+    requestId: string;
+    userId: string | null;
+    tenantId: string | null;
+    reason: 'invalid_credentials' | 'account_disabled';
+  }): Promise<void> {
+    await this.audit.record(this.prisma, {
+      tenantId: input.tenantId,
+      actorUserId: input.userId,
+      actorType: 'USER',
+      action: 'auth.login.failed',
+      entityType: 'user',
+      entityId: input.userId,
+      requestId: input.requestId,
+      metadata: { reason: input.reason },
+    });
   }
 
   private getDummyHash(): Promise<string> {

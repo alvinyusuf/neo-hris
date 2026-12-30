@@ -3,11 +3,22 @@ id: ACTIVE-WORK
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-19
+updated: 2026-12-30
 tags: [active-work, memory]
 ---
 
 # Active Work
+
+## Current stabilization work (2026-12-30)
+
+| Task | Status | Next action |
+|---|---|---|
+| [[TASK-QA-001]] | DONE | Founder-approved controlled demo RC. Exact-SHA CI 4/4 passed at `f903d93`. See [[TASK-QA-001#Founder acceptance and final CI gate]]. |
+| [[TASK-UAT-001]] | DONE | Preserve the completed correlated acceptance record and its database. |
+
+## Historical Slice 1 work (2026-12-19)
+
+The following task statuses and next actions describe the earlier checkpoint.
 
 ## Active tasks
 | Task ID | Objective | Status | Owner | Blocker | Next action | Source |

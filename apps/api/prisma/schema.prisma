@@ -137,6 +137,7 @@ model Session {
   tenantId            String    @map("tenant_id") @db.Uuid
   userId              String    @map("user_id") @db.Uuid
   refreshTokenHash    String    @unique @map("refresh_token_hash")
+  refreshDerivationKeyVersion Int? @map("refresh_derivation_key_version")
   familyId            String    @map("family_id") @db.Uuid
   replacedBySessionId String?   @map("replaced_by_session_id") @db.Uuid
   expiresAt           DateTime  @map("expires_at") @db.Timestamptz(6)

@@ -12,17 +12,19 @@ import {
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AuthExceptionFilter, authErrors } from './auth.errors';
-import { AuthGuard, AuthPrincipal } from './auth.guard';
+import { AuthGuard, AuthPrincipal, SessionPrincipal } from './auth.guard';
 import { AuthService, AuthTokens, PrincipalView } from './auth.service';
 import {
   assertCsrf,
   clearWebCookies,
+  CSRF_COOKIE,
   parseCookies,
   parseTransport,
   REFRESH_COOKIE,
   RequestLike,
   ResponseLike,
   TRANSPORT_HEADER,
+  webCsrfCookie,
   webLoginCookies,
   webRefreshCookie,
 } from './auth.transport';
@@ -74,13 +76,18 @@ export class AuthController {
   ): Promise<AuthTokens> {
     const transport = parseTransport(transportHeader);
     let refreshToken: string | undefined;
+    let csrfValue: string | undefined;
 
     if (transport === 'web') {
       if (dto.refresh_token) {
         throw authErrors.badRequest('refresh_token must not be sent in the body for web transport.');
       }
       assertCsrf(request);
-      refreshToken = parseCookies(request)[REFRESH_COOKIE];
+      const cookies = parseCookies(request);
+      refreshToken = cookies[REFRESH_COOKIE];
+      // Captured only after assertCsrf proved cookie == header; re-issued
+      // unchanged below so the double-submit value never rotates (F1).
+      csrfValue = cookies[CSRF_COOKIE];
       if (!refreshToken) {
         throw authErrors.unauthenticated();
       }
@@ -91,14 +98,21 @@ export class AuthController {
       refreshToken = dto.refresh_token;
     }
 
-    const result = await this.auth.refresh({ refresh_token: refreshToken });
+    const { tokens, refreshExpiresAt } = await this.auth.refresh({ refresh_token: refreshToken });
     if (transport !== 'web') {
-      return result;
+      return tokens;
     }
-    if (result.refresh_token) {
-      response.setHeader('Set-Cookie', webRefreshCookie(request, result.refresh_token));
+    // Defensive only: assertCsrf guarantees the cookie is present and equal
+    // to the header on this path. No cookie is set on any failure path above
+    // or inside auth.refresh (401/403/503 leave the client jar untouched).
+    if (!csrfValue) {
+      throw authErrors.forbidden();
     }
-    const { refresh_token: _ignored, ...body } = result;
+    response.setHeader('Set-Cookie', [
+      webRefreshCookie(request, tokens.refresh_token, refreshExpiresAt),
+      webCsrfCookie(request, csrfValue, refreshExpiresAt),
+    ]);
+    const { refresh_token: _ignored, ...body } = tokens;
     return body;
   }
 
@@ -116,7 +130,7 @@ export class AuthController {
   @HttpCode(204)
   @UseGuards(AuthGuard)
   async logout(
-    @CurrentPrincipal() principal: AuthPrincipal,
+    @CurrentPrincipal() principal: SessionPrincipal,
     @Headers(TRANSPORT_HEADER) transportHeader: string | undefined,
     @Req() request: RequestLike,
     @Res({ passthrough: true }) response: ResponseLike,
@@ -124,9 +138,13 @@ export class AuthController {
     const transport = parseTransport(transportHeader);
     if (transport === 'web') {
       assertCsrf(request);
+    }
+    // F2: clearing headers are sent only after revocation succeeds, so a
+    // failed logout never strands a live session behind cleared cookies.
+    await this.auth.logout(principal);
+    if (transport === 'web') {
       response.setHeader('Set-Cookie', clearWebCookies(request));
     }
-    await this.auth.logout(principal);
   }
 
   @Get('me')

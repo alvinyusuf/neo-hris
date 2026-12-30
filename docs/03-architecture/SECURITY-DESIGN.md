@@ -4,7 +4,7 @@ type: security-design
 status: proposed
 owner: SA
 created: 2026-12-15
-updated: 2026-12-18
+updated: 2026-12-29
 tags: [hris, security, privacy]
 ---
 
@@ -42,7 +42,7 @@ These are unchanged in intent; the sections below make them concrete.
 Summary of approved controls:
 
 - Hybrid short-lived JWT access token plus rotating opaque refresh token.
-- Refresh tokens are stored hashed only; rotated on every use; reuse revokes the token family and session.
+- Refresh credentials are stored as hashes. The first use rotates to a single immediate successor. Eligible retries inside grace recover that successor, and reuse outside grace revokes the affected family. See [[AUTHENTICATION-ARCHITECTURE#Successor derivation and recovery]].
 - Sessions are revocable; logout, password change, admin reset, and deactivation take effect immediately.
 - Web: refresh token in an `HttpOnly; Secure; SameSite` cookie; access token in memory (never `localStorage`).
 - Flutter: refresh token in platform secure storage; access token in memory.
@@ -85,7 +85,7 @@ Raw SQL is parameterized, tenant-predicated, allowlisted, and reviewed; `$queryR
 ## 6. Transport, cookies, and browser security
 
 - HTTPS is mandatory outside local development (D-011).
-- Web refresh cookie (AUTH-P-07): `HttpOnly; Secure; SameSite=Lax; Path=/auth`, host-only (no `Domain`), `Max-Age` = refresh TTL.
+- Web refresh cookie (AUTH-P-07): `HttpOnly; Secure; SameSite=Lax; Path=/auth`, and host-only (no `Domain`). Login uses `Max-Age` equal to the refresh TTL. Refresh sets a fixed `Expires` from the committed successor expiry.
 - Access tokens are sent as `Authorization: Bearer`, not as cookies, avoiding CSRF on normal API calls.
 - The cookie-driven refresh/logout endpoints require Origin/Referer validation **plus** a double-submit CSRF token (AUTH-P-08); SameSite=Lax alone is not sufficient.
 - Content Security Policy for the web app is recommended but **open**; it is not an approved requirement yet.
@@ -173,3 +173,4 @@ Do not claim legal or regulatory compliance based only on these controls. Payrol
 | 2026-12-18 | Review fix M-3: audit attribution is now nullable `actor_user_id` plus `actor_type` (`USER`, `SYSTEM`); system jobs use `actor_type=SYSTEM` with a descriptive action, never a synthetic UUID. | SA |
 | 2026-12-18 | Recorded D-026: 365-day configurable audit retention is approved with conditions (production requires legal/regulatory verification, no universal-compliance claim). Documented the tenant-scoped, idempotent, audited audit-purge strategy and kept it separate from location purging. | SA |
 | 2026-12-18 | Recorded D-032 (ADR-004 defaults are the approved MVP baseline; Argon2 benchmark before production; production security review mandatory) and D-033 (no raw IP persistence; keyed HMAC-SHA-256 `ip_hash` in audit and sessions; `sessions.ip_address` removed; KI-008 reconciled). | SA |
+| 2026-12-29 | Aligned refresh rotation and reuse semantics with AUTH-P-10 and D-057. | SA |

@@ -3,11 +3,18 @@ id: AGENT-KNOWLEDGE
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-19
+updated: 2026-12-23
 tags: [agent-knowledge, memory]
 ---
 
 # Shared Agent Knowledge
+
+## Post-merge QA and review (2026-12-23)
+
+- Preserve the completed [[TASK-UAT-001]] database. Run fresh migration replay and regression on an explicitly designated isolated database.
+- Record designed scenario counts, local suite execution and remote CI outcomes separately. The previous Android forced-password-change UAT applies to the recorded device and build.
+- Use D-049 in [[DECISION-REGISTER]] for mandatory `company_code` and the approved malformed and missing input mappings.
+- A local workspace may already have generated Prisma artifacts. The merged clean-checkout CI failure and follow-up are in [[TASK-QA-001#Post-merge CI evidence]].
 
 Store stable role-specific discoveries that help future sessions. Each entry needs evidence and a status. This does not replace agent role definitions.
 

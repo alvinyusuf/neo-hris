@@ -49,6 +49,7 @@ describe('SYS security persistence (integration)', () => {
     await prisma.authAttemptEvent.deleteMany();
     await prisma.authAttempt.deleteMany();
     await prisma.ipRateLimit.deleteMany();
+    await prisma.auditLog.deleteMany({ where: { tenantId: TENANT } });
     await prisma.tenant.deleteMany({ where: { id: TENANT } });
     await prisma.tenant.create({
       data: { id: TENANT, name: 'Security Persistence', companyCode: 'sec-persist-test' },
@@ -59,6 +60,7 @@ describe('SYS security persistence (integration)', () => {
     await prisma.authAttemptEvent.deleteMany();
     await prisma.authAttempt.deleteMany();
     await prisma.ipRateLimit.deleteMany();
+    await prisma.auditLog.deleteMany({ where: { tenantId: TENANT } });
     await prisma.tenant.deleteMany({ where: { id: TENANT } });
     await prisma.$disconnect();
   });

@@ -3,15 +3,65 @@ id: AGENT-HANDOFF
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-23
+updated: 2026-12-30
 tags: [handoff, memory]
 ---
 
 # Latest Agent Handoff
 
-## Current acceptance handoff (2026-12-23)
+## Controlled demo RC approval (2026-12-30)
 
-[[TASK-UAT-001]] is complete with 13/13 steps passed. Read-only SQL confirmed the correlated GPS daily projection, leave ledger, and approval audit in neo_hris_e2e. The working-tree changes are pending founder commit. The remaining sections describe the historical 2026-12-19 session.
+The founder approved the controlled MVP demo and Actions 52705393261 passed 4/4 for `f903d93f8d6d9d3178717bf8ac6eb8c5af27610e`. TASK-QA-001 is DONE for that scope. Draft PR #2 remains open for manual handling. The four scenario blocks and production prerequisites retain their dispositions. Acceptance records are local documentation changes. See [[TASK-QA-001#Founder acceptance and final CI gate]].
+
+## Previous physical Android acceptance (2026-12-30)
+
+HEAD and draft PR #2 matched `5139359`, with exact-SHA Actions 52662179580 green 4/4. Final physical Android demo passed 7/7, including the TLS controls, GPS, status/balance and logout. READY FOR CONTROLLED DEMO RC on technical evidence. QA cleanup is complete. TASK-QA-001 remains IN_PROGRESS pending founder final acceptance and verification of the eventual committed SHA. Hosted TLS is a separate production check. See [[TASK-QA-001#Final physical Android acceptance]].
+
+## Previous Batch 3D closure verdict (2026-12-30)
+
+HEAD and draft PR #2 entry baseline `b01ecd1` passed Actions 52482460732. The local dashboard delta passed backend E2E 167/167, Chromium 13/13 and the seven-step synthetic journey with fixture reset. TC-WEB-005 PASS locally. Batch 3D still is NOT READY because the current-build physical Android smoke over trusted HTTPS is unexecuted. TASK-QA-001 remains IN_PROGRESS pending founder acceptance and exact-SHA CI. Preserve UAT and production databases and the four founder-dependent dispositions. See [[TASK-QA-001#Batch 3D dashboard and device closure]].
+
+## Previous Batch 3D verdict (2026-12-29)
+
+Draft PR #2 and HEAD are at `3efbe251`. Actions 52478744067 passed 4/4 and Batch 3C.2 is accepted. Batch 3D is NOT READY because the required HR dashboard returned 404 and no physical Android device was available for current-build HTTPS acceptance. TLS cookies and production-mode reset secrecy passed locally. See [[TASK-QA-001#Batch 3D release candidate verification]] for the Android checklist, verified evidence, dispositions and D-057 rollout gates. Do not start another QA batch. TASK-QA-001 stays IN_PROGRESS pending founder acceptance and exact-SHA CI. Preserve UAT and production databases.
+
+## Previous Batch 3C.2 handoff (2026-12-29)
+
+Draft PR #2 and HEAD are at `506de8b`, with Actions 52467200886 green 4/4. The local Batch 3C.2 closure delta passed focused E2E 20/20, full backend E2E 162/162 and Playwright 9/9. Independent re-review found no open Critical, High or Medium implementation defects in scope. See [[TASK-QA-001#Batch 3C.2 closure verification]] for the remaining anonymous audit policy gap, release risks and catalogue dispositions. Preserve UAT and D-057 rollout prerequisites. Refresh audit stays deferred. TASK-QA-001 is IN_PROGRESS. Founder review and CI on the eventual follow-up SHA precede Batch 3D.
+
+## Current AUTH-P-10 and Manager scope handoff (2026-12-29)
+
+Batch 3C.1b is the accepted draft PR #2 baseline at `d3386c5`. Batch 3C.1c implements D-057 and D-058 locally and the affected catalogue scenarios pass local verification. See [[TASK-QA-001#Batch 3C.1c AUTH-P-10 and Manager scope]]. The next checkpoint is Actions verification on the exact founder-pushed SHA. TASK-QA-001 remains IN_PROGRESS and Batch 3D remains pending. Preserve the accepted UAT database.
+
+## Earlier session security handoff (2026-12-28)
+
+Batch 3C.1 started at `9859c7b` with four passing jobs in Actions run 52246315030. The live session guard correction passed focused regression. Five AUTH-P-10 diagnostic expectations failed and remain open for a separate refresh correction and founder design approval. D-031 self-listing clarification also awaits founder approval. See [[TASK-QA-001#Batch 3C.1 session security and contract adjudication]]. Preserve UAT and verify the next draft PR run after founder push.
+
+## Earlier QA traceability handoff (2026-12-28)
+
+Batch 3A and Batch 3B are closed at `e6fdfc0`, with four green jobs in Actions run 52211201323. [[QA-SCENARIO-TRACEABILITY]] records all 303 catalogue scenarios. [[TASK-QA-001#Prioritized traceability and negative coverage (2026-12-28)]] records direct permission-metadata and insert-only seed regression evidence. D-031 Manager self-list behavior and AUTH-P-10 refresh successor behavior need founder adjudication before closing the affected release assertions. Batch 3D remains pending.
+
+## Earlier Web integration CI handoff (2026-12-28)
+
+Batch 3A is closed with baseline `a5e352f` and accepted Actions run 52209774356. The new isolated Web job passed local migration replay (13/13), insert-only fixture checks, application readiness and Playwright (7/7). Verify the Web integration job on draft PR #2 after founder commit and push. See [[TASK-QA-001#Web integration CI gate (2026-12-28)]].
+
+## Earlier backend integration CI handoff (2026-12-28)
+
+Draft PR #2 baseline `481d218` passed the existing Node and Flutter jobs in GitHub Actions run 52208890415. The dedicated backend job uses ephemeral PostgreSQL 16 and the complete API E2E suite. See [[TASK-QA-001#Backend integration CI gate (2026-12-28)]]. Verify the added job on GitHub after founder review, commit and push.
+
+## Earlier Web attendance handoff (2026-12-28)
+
+[[TASK-QA-001#Web attendance identity (2026-12-24)]] records the correction on baseline `793e534`. Authorized readers now see name and NIP in the event and daily tables. Local attendance E2E passed 12/12 and Playwright passed 7/7. Verify the next GitHub Actions run after founder review, commit and push. UAT remains complete and its database was preserved.
+
+## Earlier mobile regression handoff (2026-12-24)
+
+[[TASK-QA-001#Mobile delayed-401 verification (2026-12-24)]] records the red/green test and locally verified correction on baseline `a1cfc0a`. A delayed expiry from the same session can retry once with the rotated bearer. Superseded sessions cannot retry or clear the replacement, and refresh flights are scoped by generation. Verify GitHub Actions after founder commit/push. Attendance employee identity stays outside this batch.
+
+## Earlier post-merge checkpoint (2026-12-24)
+
+[[TASK-UAT-001]] is complete with 13/13 steps passed and merged in PR #1. The first Independent QA and MVP Stabilization checkpoint on `qa/mvp-stabilization` at `8ffe2d4` is recorded in [[TASK-QA-001]]. Local baseline suites passed with 96 backend, 6 Playwright, and 14 Flutter tests. Focused testing reproduced F-11 through F-13. Next batch: repair the CI Prisma generation gate and address the confirmed mobile session issues using their deterministic repros. Preserve the completed UAT database. The sections below record the historical 2026-12-19 session.
+
+Batch 1 local verification passed on QA baseline `8b5fa5a`. [[TASK-QA-001#Stabilization batch 1 (2026-12-24)]] records the Prisma gate and Flutter session fixes. Next, verify GitHub Actions after founder push, then take up the separate attendance identity Web batch. The previous paragraph records the first checkpoint.
 
 ## Session summary
 - **Date:** 2026-12-19

@@ -12,6 +12,12 @@ export class EmpRepository {
     private readonly audit: AuditService,
   ) {}
 
+  countCurrentEmployees(tenantId: string): Promise<number> {
+    return this.prisma.employee.count({
+      where: { tenantId, status: { in: ['ACTIVE', 'PROBATION', 'CONTRACT'] } },
+    });
+  }
+
   findById(tenantId: string, id: string): Promise<EmployeeWithUser | null> {
     return this.prisma.employee.findFirst({
       where: { tenantId, id },

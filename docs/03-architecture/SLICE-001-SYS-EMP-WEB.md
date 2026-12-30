@@ -4,7 +4,7 @@ type: implementation-plan
 status: approved
 owner: orchestrator
 created: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-29
 tags: [hris, implementation-plan, sys, emp, vertical-slice]
 ---
 
@@ -33,7 +33,7 @@ This plan was approved as the first vertical slice (D-027) and the SYS defaults 
 ## 4. Dependencies
 - Founder approval of this slice and of the SYS defaults: satisfied by D-027 and D-032.
 - Account creation authority (OQ-EMP-05) is resolved by D-029: `user:provision` (HR Admin, Employee role only); Company Admin retains `user:manage` on separate surfaces.
-- EMP status transitions/rehire are deferred by D-030; Manager access is detail-only by D-031; self-service password-change scope is D-034.
+- EMP status transitions/rehire are deferred by D-030; Manager can list only their own record and read direct-report detail under D-031/D-058; self-service password-change scope is D-034.
 - No dependency on Attendance or Leave.
 
 **Concurrency note:** TASK-SYS-003 and TASK-SYS-004 both depend on SYS-002 and touch the SYS module. Run them sequentially, or assign disjoint folders: SYS-003 owns `modules/sys/authz/**` and SYS-004 owns `modules/sys/audit/**` plus `common/audit/**`. No shared file may be edited by both.
@@ -94,7 +94,7 @@ docker-compose.yml   PostgreSQL for local/dev/test
 - **Rollback:** work on `feat/sys-foundation`; migrations reversible on a disposable DB; no production data or destructive commands.
 
 ## 10. Open decisions
-Resolved: OQ-EMP-05 → D-029; status transitions/rehire → D-030 (deferred); Manager list-vs-detail → D-031 (detail-only in Slice 1); password-change session scope → D-034.
+Resolved: OQ-EMP-05 → D-029; status transitions/rehire → D-030 (deferred); Manager list-vs-detail → D-031/D-058 (self-list and direct-report detail); password-change session scope → D-034.
 
 Still open:
 - `employee_no` format; emergency-contact business spec; personal-field visibility.
@@ -115,3 +115,9 @@ Still open:
 - [[FRONTEND-ARCHITECTURE]]
 - [[TEST-STRATEGY]]
 - [[ADR-004-sys-security-parameters]]
+
+## Change history
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-29 | Recorded the Manager list clarification in D-058. | SA |

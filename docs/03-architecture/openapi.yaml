@@ -88,18 +88,24 @@ paths:
     post:
       tags: [Auth]
       operationId: refresh
-      summary: Rotate refresh token and issue a new access token
+      summary: Rotate or recover the immediate refresh successor and issue a new access token
       description: >-
-        Credential transport is web cookie OR mobile request body. The empty
-        security alternative below represents the mobile body-token path, which
-        OpenAPI cannot express as a security scheme. The rotated successor is
-        delivered in Set-Cookie for web and as refresh_token in the JSON body for
-        mobile. Refresh tokens are never logged.
+        The required X-Auth-Transport header selects a Web cookie or a mobile/API
+        request body. The empty security alternative represents the mobile/API
+        body-token path. Web receives the successor in Set-Cookie and mobile/API
+        receive it as refresh_token in JSON. An eligible retry inside grace
+        returns the same immediate successor with its committed expiration.
       security:
         - refreshCookie: []
         - {}
       parameters:
         - $ref: '#/components/parameters/CsrfTokenHeader'
+        - name: X-Auth-Transport
+          in: header
+          required: true
+          schema:
+            type: string
+            enum: [web, mobile, api]
       requestBody:
         required: false
         description: Mobile clients send the refresh token in the body; web clients rely on the cookie.
@@ -109,10 +115,10 @@ paths:
               $ref: '#/components/schemas/RefreshRequest'
       responses:
         '200':
-          description: New access token (and rotated refresh token for mobile)
+          description: New access token and immediate refresh successor (JSON for mobile/API, cookie for Web).
           headers:
             Set-Cookie:
-              description: Rotated refresh cookie for web clients (httpOnly, Secure, SameSite=Lax, Path=/auth).
+              description: Immediate successor cookie for Web (HttpOnly, Secure, SameSite=Lax, Path=/auth) with the committed successor expiry.
               schema:
                 type: string
           content:
@@ -131,6 +137,20 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+        '503':
+          description: An eligible retry cannot recover its successor because the recorded key is temporarily unavailable. Existing credentials, cookies and session state are preserved.
+          content:
+            application/problem+json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Problem'
+                  - type: object
+                    required: [code]
+                    properties:
+                      status:
+                        const: 503
+                      code:
+                        const: AUTH_REFRESH_UNAVAILABLE
 
   /auth/logout:
     post:
@@ -239,10 +259,11 @@ paths:
       operationId: listEmployees
       summary: List employees
       description: >-
-        employee:manage reads tenant-wide; employee:read:own reads self through
-        ESS. Manager list access is not approved (OQ-EMP-12), so
-        employee:read:team is not accepted on the list endpoint. Tenant scope
-        always comes from the principal.
+        employee:manage reads tenant-wide. employee:read:own reads self,
+        including Manager self-list access under D-058. Filters and pagination
+        narrow the tenant and identity scope from the principal. A Manager
+        without a linked employee receives an empty page. The team permission
+        applies only to direct-report detail.
       x-permissions:
         - employee:manage
         - employee:read:own
@@ -1022,6 +1043,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/CursorParam'
         - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/AttendanceIncludeEmployeeParam'
         - name: employee_id
           in: query
           description: Allowed only with attendance:read:tenant.
@@ -1062,6 +1084,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/CursorParam'
         - $ref: '#/components/parameters/LimitParam'
+        - $ref: '#/components/parameters/AttendanceIncludeEmployeeParam'
         - name: employee_id
           in: query
           description: Allowed only with attendance:read:tenant.
@@ -1456,7 +1479,10 @@ paths:
       tags: [Dashboard]
       operationId: getDashboardSummary
       summary: HR dashboard summary
-      description: Headcount, present today, late today, and pending leave requests for the tenant.
+      description: >-
+        Read-only counters for the verified principal's tenant. Requires
+        dashboard:read:tenant (Company Admin or HR Admin). Today is the
+        server's calendar date in the tenant default timezone, with UTC fallback.
       responses:
         '200':
           description: Summary
@@ -1464,6 +1490,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DashboardSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1483,6 +1511,16 @@ components:
       description: httpOnly refresh cookie used by web clients. Mobile sends the token in the request body.
 
   parameters:
+    AttendanceIncludeEmployeeParam:
+      name: include_employee
+      in: query
+      description: >-
+        Request employee name and NIP for the returned page. The projection is provided
+        only to principals with attendance_event:read:tenant and employee:manage.
+        Without both permissions the field is omitted.
+      schema:
+        type: boolean
+        default: false
     IdParam:
       name: id
       in: path
@@ -1810,6 +1848,19 @@ components:
           type: string
           format: date-time
 
+    AttendanceEmployeeProjection:
+      type: object
+      properties:
+        employee:
+          type: [object, 'null']
+          description: Present only for authorized include_employee=true requests; null if unavailable.
+          required: [full_name, employee_no]
+          properties:
+            full_name:
+              type: string
+            employee_no:
+              type: string
+
     AttendanceEventList:
       type: object
       required: [data, pagination]
@@ -1817,7 +1868,9 @@ components:
         data:
           type: array
           items:
-            $ref: '#/components/schemas/AttendanceEvent'
+            allOf:
+              - $ref: '#/components/schemas/AttendanceEvent'
+              - $ref: '#/components/schemas/AttendanceEmployeeProjection'
         pagination:
           $ref: '#/components/schemas/Pagination'
 
@@ -1852,7 +1905,9 @@ components:
         data:
           type: array
           items:
-            $ref: '#/components/schemas/AttendanceDay'
+            allOf:
+              - $ref: '#/components/schemas/AttendanceDay'
+              - $ref: '#/components/schemas/AttendanceEmployeeProjection'
         pagination:
           $ref: '#/components/schemas/Pagination'
 
@@ -2070,16 +2125,25 @@ components:
 
     DashboardSummary:
       type: object
+      additionalProperties: false
       required: [employee_count, present_today, late_today, pending_leave_requests]
       properties:
         employee_count:
           type: integer
+          minimum: 0
+          description: Employees in ACTIVE, PROBATION, or CONTRACT status.
         present_today:
           type: integer
+          minimum: 0
+          description: Distinct employees with a first clock-in on the persisted daily projection matching the dashboard date.
         late_today:
           type: integer
+          minimum: 0
+          description: Present employees whose matching daily projection has the persisted late flag.
         pending_leave_requests:
           type: integer
+          minimum: 0
+          description: Leave requests in PENDING status across the tenant.
 
     EmployeeStatus:
       type: string

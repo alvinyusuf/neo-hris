@@ -13,7 +13,16 @@ import {
   AttendanceEventListQueryDto,
 } from './dto/attendance-list-query.dto';
 
-export interface AttendanceEventView {
+interface EmployeeIdentity {
+  full_name: string;
+  employee_no: string;
+}
+
+interface AttendanceEmployeeProjection {
+  employee?: EmployeeIdentity | null;
+}
+
+export interface AttendanceEventView extends AttendanceEmployeeProjection {
   id: string;
   employee_id: string;
   type: AttendanceEventType;
@@ -26,7 +35,7 @@ export interface AttendanceEventView {
   created_at: string;
 }
 
-export interface AttendanceDayView {
+export interface AttendanceDayView extends AttendanceEmployeeProjection {
   id: string;
   employee_id: string;
   work_date: string;
@@ -39,6 +48,15 @@ export interface AttendanceDayView {
 export interface ClockResult {
   event: AttendanceEventView;
   replayed: boolean;
+}
+
+function includeEmployee(
+  permissions: ReturnType<typeof permissionsForRole>,
+  query: AttendanceDayListQueryDto,
+): boolean {
+  return query.include_employee === 'true' &&
+    permissions.includes(PERMISSIONS.attendanceReadTenant) &&
+    permissions.includes(PERMISSIONS.employeeManage);
 }
 
 function toEventView(event: AttendanceEvent, includeLocation: boolean): AttendanceEventView {
@@ -94,6 +112,17 @@ export class AttService {
     private readonly repository: AttRepository,
     private readonly retention: AttendanceRetentionService,
   ) {}
+
+  async countDashboardAttendance(tenantId: string, now: Date): Promise<{ present: number; late: number }> {
+    const tenant = await this.repository.findTenant(tenantId);
+    const workDate = zonedWorkDate(now, resolveTimezone(null, tenant?.defaultTimezone));
+    // The daily projection has one row per tenant, employee, and work date.
+    const counts = await this.repository.countCheckInsByLateness(tenantId, workDate);
+    return {
+      present: counts.reduce((total, row) => total + row._count._all, 0),
+      late: counts.find((row) => row.isLate)?._count._all ?? 0,
+    };
+  }
 
   async clock(
     type: AttendanceEventType,
@@ -252,8 +281,12 @@ export class AttService {
     const last = page[page.length - 1];
 
     return {
-      data: page.map((event) =>
-        toEventView(event, ownEmployeeId !== null && event.employeeId === ownEmployeeId),
+      data: await this.withEmployeeIdentities(
+        principal.tid,
+        page.map((event) =>
+          toEventView(event, ownEmployeeId !== null && event.employeeId === ownEmployeeId),
+        ),
+        includeEmployee(permissions, query),
       ),
       pagination: {
         next_cursor: hasMore && last ? encodeCursor(last.occurredAt, last.id) : null,
@@ -309,11 +342,33 @@ export class AttService {
     const last = page[page.length - 1];
 
     return {
-      data: page.map(toDayView),
+      data: await this.withEmployeeIdentities(
+        principal.tid,
+        page.map(toDayView),
+        includeEmployee(permissions, query),
+      ),
       pagination: {
         next_cursor: hasMore && last ? encodeCursor(last.workDate, last.id) : null,
         has_more: hasMore,
       },
     };
+  }
+
+  private async withEmployeeIdentities<T extends AttendanceEmployeeProjection & { employee_id: string }>(
+    tenantId: string,
+    page: T[],
+    requested: boolean,
+  ): Promise<T[]> {
+    if (!requested || page.length === 0) {
+      return page;
+    }
+
+    const employeeIds = [...new Set(page.map((row) => row.employee_id))];
+    const employees = await this.repository.listEmployeeIdentities(tenantId, employeeIds);
+    const identities = new Map(employees.map((employee) => [
+      employee.id,
+      { full_name: employee.fullName, employee_no: employee.employeeNo },
+    ]));
+    return page.map((row) => ({ ...row, employee: identities.get(row.employee_id) ?? null }));
   }
 }

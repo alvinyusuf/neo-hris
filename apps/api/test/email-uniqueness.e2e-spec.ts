@@ -16,6 +16,7 @@ const TENANT_B = '92929292-9292-9292-9292-929292929292';
 describe('D-041 functional email uniqueness (integration)', () => {
   beforeAll(async () => {
     await prisma.user.deleteMany({ where: { tenantId: { in: [TENANT_A, TENANT_B] } } });
+    await prisma.auditLog.deleteMany({ where: { tenantId: { in: [TENANT_A, TENANT_B] } } });
     await prisma.tenant.deleteMany({ where: { id: { in: [TENANT_A, TENANT_B] } } });
     await prisma.tenant.createMany({
       data: [
@@ -27,6 +28,7 @@ describe('D-041 functional email uniqueness (integration)', () => {
 
   afterAll(async () => {
     await prisma.user.deleteMany({ where: { tenantId: { in: [TENANT_A, TENANT_B] } } });
+    await prisma.auditLog.deleteMany({ where: { tenantId: { in: [TENANT_A, TENANT_B] } } });
     await prisma.tenant.deleteMany({ where: { id: { in: [TENANT_A, TENANT_B] } } });
     await prisma.$disconnect();
   });

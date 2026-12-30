@@ -559,4 +559,71 @@ describe('Attendance MVP (e2e)', () => {
       .set('Authorization', `Bearer ${token}`)
       .expect(404);
   });
+
+  it('projects the correct employee identity only on opted-in, authorized tenant pages', async () => {
+    const day = '2025-01-02';
+    for (const [tenantId, employeeId, hour] of [
+      [TENANT_A, ids.employeeA, '01'],
+      [TENANT_A, ids.employeeM, '02'],
+      [TENANT_B, ids.employeeB, '03'],
+    ] as const) {
+      const occurredAt = new Date(`${day}T${hour}:00:00Z`);
+      await asTenant(tenantId, () => prisma.attendanceEvent.create({
+        data: { tenantId, employeeId, type: 'IN', occurredAt, idempotencyKey: 'identity-projection' },
+      }));
+      await asTenant(tenantId, () => prisma.attendanceDay.create({
+        data: { tenantId, employeeId, workDate: new Date(day), firstClockInAt: occurredAt },
+      }));
+    }
+
+    const [hr, employee, foreignHr] = await Promise.all([
+      loginAs('att-hr@example.test'),
+      loginAs('att-a@example.test'),
+      loginAs('att-bhr@example.test', 'att-b-test'),
+    ]);
+    for (const endpoint of ['events', 'days']) {
+      const path = `/api/v1/attendance/${endpoint}?from=${day}&to=${day}`;
+      const getPage = (auth: string, suffix = '') => api()
+        .get(path + suffix)
+        .set('Authorization', `Bearer ${auth}`)
+        .expect(200);
+
+      const plain = await getPage(hr);
+      const projected = await getPage(hr, '&include_employee=true');
+      expect(projected.body.data).toHaveLength(2);
+      expect(projected.body.data).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          employee_id: ids.employeeA,
+          employee: { full_name: 'Attendance A', employee_no: 'ATT-A' },
+        }),
+        expect.objectContaining({
+          employee_id: ids.employeeM,
+          employee: { full_name: 'Attendance M', employee_no: 'ATT-M' },
+        }),
+      ]));
+      const withoutIdentity = projected.body.data.map(
+        ({ employee: _employee, ...row }: { employee: unknown }) => row,
+      );
+      expect(plain.body).toEqual({ data: withoutIdentity, pagination: projected.body.pagination });
+
+      const first = await getPage(hr, '&include_employee=true&limit=1');
+      expect(first.body.data).toEqual(projected.body.data.slice(0, 1));
+      expect(first.body.pagination.has_more).toBe(true);
+      expect(first.body.pagination.next_cursor).toEqual(expect.any(String));
+      const next = await getPage(hr, `&include_employee=true&limit=1&cursor=${encodeURIComponent(first.body.pagination.next_cursor)}`);
+      expect(next.body.data).toEqual(projected.body.data.slice(1));
+      expect(next.body.pagination.has_more).toBe(false);
+
+      const own = await getPage(employee, '&include_employee=true');
+      expect(own.body.data).toHaveLength(1);
+      expect(own.body.data[0].employee_id).toBe(ids.employeeA);
+      expect(own.body.data[0]).not.toHaveProperty('employee');
+      const foreign = await getPage(foreignHr, '&include_employee=true');
+      expect(foreign.body.data).toHaveLength(1);
+      expect(foreign.body.data[0]).toMatchObject({
+        employee_id: ids.employeeB,
+        employee: { full_name: 'Attendance B', employee_no: 'ATT-B' },
+      });
+    }
+  });
 });

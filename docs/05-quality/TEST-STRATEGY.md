@@ -4,13 +4,13 @@ type: test-strategy
 status: proposed
 owner: QA
 created: 2026-12-15
-updated: 2026-12-18
+updated: 2026-12-29
 tags: [hris, qa, testing]
 ---
 
 # Test Strategy
 
-> **Status: proposed (owner QA).** This revision adds the SYS contract scenarios (authentication, tenant isolation, audit, work-location/company settings permissions) and their concurrency/idempotency cases, re-verifies SRS traceability, and adds the Slice 1 (SYS + EMP identity on web) scenario set with SRS-EMPLOYEE traceability. **No test in this document has been executed**: no application source code exists yet. Every scenario is `not-run`. Designed scenarios are not evidence that any behavior passes.
+> **Status: proposed (owner QA).** This catalogue contains 303 designed scenarios. [[TASK-QA-001]] records post-merge execution and traceability. [[TASK-UAT-001]] records 13/13 historical acceptance steps for its correlated flow. Map observed results to PASS, FAIL, BLOCKED, NOT RUN or NOT APPLICABLE with justification. Assign PASS only with observed evidence for that scenario.
 
 ## 1. Objective
 
@@ -63,9 +63,9 @@ Each step has at least one failure-path scenario (§5.6, §5.7).
 
 | ID | Scenario | Layer | Expected outcome | Traces to |
 |---|---|---|---|---|
-| TC-AUTH-001 | Login with email + password; email maps to exactly one tenant; no company code | Integration | Success; access + refresh token; tenant from principal | D-019 |
+| TC-AUTH-001 | Login with email + password and canonical company code; email belongs to one tenant | Integration | Success; access + refresh token per transport; tenant from principal | D-019 amended by D-049 |
 | TC-AUTH-002 | Login with company code when the email matches multiple tenants | Integration | Success for the selected tenant | D-019 |
-| TC-AUTH-003 | Ambiguous email without company code | Integration | `401 AUTH_INVALID_CREDENTIALS`; no tenant names disclosed | D-019 |
+| TC-AUTH-003 | Omit company code with an email present in multiple tenants | Integration | `400 COMPANY_CODE_REQUIRED`; no tenant names disclosed | D-049 |
 | TC-AUTH-004 | Wrong password, unknown email, and unknown company code | Security negative | Identical generic error and timing shape; no tenant/user existence disclosure | D-019 |
 | TC-AUTH-005 | Burst of failed logins | Security negative | `429 AUTH_RATE_LIMITED`; threshold is configuration | D-022 |
 | TC-AUTH-006 | Disabled user or tenant | Integration | `403 AUTH_ACCOUNT_DISABLED` | D-005 |
@@ -210,7 +210,7 @@ Baseline: access token 15 minutes; refresh 7 days sliding; absolute session 30 d
 | TC-AUTH-021 | Refresh sliding lifetime (7 days) | Integration | Each successful refresh moves refresh expiry to now + 7 days; a token idle for more than 7 days is rejected with `AUTH_UNAUTHENTICATED` | AUTH §4.4; D-008 |
 | TC-AUTH-022 | Absolute session lifetime (30 days) | Integration | Continuous refreshes cannot extend a session past 30 days from login; at the cap the session is rejected (`AUTH_SESSION_REVOKED`) and re-login is required | AUTH §4.1/§4.5; D-008 |
 | TC-AUTH-023 | Refresh token is stored hashed only | Integration (DB) | `sessions.refresh_token_hash` holds a SHA-256 hash; lookup is constant-time; the raw token appears neither in the database nor in logs | AUTH §5 (AUTH-P-06); DATABASE §4.3; D-008 |
-| TC-AUTH-024 | Simultaneous refresh inside the 30-second grace | Integration (concurrency) | Both requests for the same token inside grace succeed without revoking the family; `sid` is unchanged; exactly one successor row exists; the retry receives the existing successor token (client single-flight is the normal path) | AUTH §4.4/§7 (AUTH-P-10); D-008 |
+| TC-AUTH-024 | Simultaneous refresh inside the 30-second grace | Integration (concurrency) | Both requests succeed with identical immediate successor credentials and unchanged `sid`. The family has exactly two rows and one active tip; the predecessor pointer identifies that successor. The retry preserves the committed timestamps, expiry and revocation state. | AUTH §4.4/§7 (AUTH-P-10); D-008; D-057 |
 | TC-AUTH-025 | Simultaneous refresh outside the grace | Integration (concurrency) | The later presentation of the already-rotated token is treated as reuse: `401 AUTH_TOKEN_REUSED`; the family identified by `sid` and the session are revoked | AUTH §4.4; D-008 |
 | TC-AUTH-026 | Refresh replay after a normal rotation | Integration | Replaying any rotated token after grace revokes the whole family (`sid`); the newest token stops working; `token.reuse_detected` is audited | AUTH §4.4; D-008 |
 | TC-AUTH-027 | Access JWT uses HS256 with `kid` rotation | Integration + contract | Header pins `alg=HS256` and a `kid`; tokens signed with the active and the previous key are accepted, an older/unknown `kid` is rejected; `alg=none` or algorithm substitution is rejected; the 90-day rotation needs no client change | AUTH §4.2/§8.4 (AUTH-P-04); D-008 |
@@ -276,7 +276,7 @@ Baseline: required fields; principal attribution; append-only with no update/del
 | ID | Scenario | Layer | Expected outcome | Traces to |
 |---|---|---|---|---|
 | TC-AUD-001 | Audit record contains the required fields | Integration | A security/business event writes `tenant_id`, `actor_user_id`, `action`, `entity_type`, `entity_id`, redacted `before`/`after`, `request_id`, `ip_hash`, `user_agent`, and `created_at` | DATABASE §4.4 (AUD-P-01); BACKEND §8.7 |
-| TC-AUD-002 | Principal attribution | Integration | `actor_user_id` is the authenticated principal; a client-supplied actor is ignored; system actions use the explicit system actor per AUD-P-02 (DATABASE §4.4 currently says null; reconcile before asserting) | ADR-004 AUD-P-02; DATABASE §4.4; BACKEND §8.7 |
+| TC-AUD-002 | Principal attribution | Integration | `actor_user_id` is the authenticated principal for USER actions; a client-supplied actor is ignored. System actions set `actor_type=SYSTEM`, leave `actor_user_id` null, and use a descriptive action name; they never use a synthetic UUID (ADR-004 AUD-P-02; DATABASE §4.4; BACKEND §8.10) | ADR-004 AUD-P-02; DATABASE §4.4; BACKEND §8.10 |
 | TC-AUD-003 | Audit is append-only | Integration (DB) | The application role cannot UPDATE or DELETE `audit_logs`; no API exists to do so | DATABASE §9; D-008/D-024 |
 | TC-AUD-004 | No secrets in audit payloads | Security negative | Login/reset/change-password rows contain no plaintext or temporary password, token, hash, or cookie | SECURITY §7/§8; D-017 |
 | TC-AUD-005 | No precise location in audit payloads | Security negative | Attendance-related rows contain no precise coordinates, accuracy, or computed distance | SECURITY §9; D-023 |
@@ -327,17 +327,17 @@ These cases complete the concurrency subset referenced by §5.5 and §5.9. Authe
 
 ### 5.14 Slice 1 SYS contract (`TC-SYS-001`+)
 
-Acceptance-level scenarios for [[SLICE-001-SYS-EMP-WEB]] (AC-SLICE-01 … AC-SLICE-09, AC-SYS-AUTH-01 … AC-SYS-AUTH-18, AC-SYS-TEN-01 … AC-SYS-TEN-09). They are a slice view of the SYS contract already catalogued in §5.9–§5.12; the cross-referenced detailed case remains authoritative for expected values. Every scenario is `not-run`.
+Acceptance-level scenarios for [[SLICE-001-SYS-EMP-WEB]] (AC-SLICE-01 … AC-SLICE-09, AC-SYS-AUTH-01 … AC-SYS-AUTH-18, AC-SYS-TEN-01 … AC-SYS-TEN-09). They are a slice view of the SYS contract already catalogued in §5.9–§5.12. Use the cross-referenced cases and approved decisions for expected values, and [[TASK-QA-001]] for current results.
 
 | ID | Scenario | Layer | Expected outcome | Traces to |
 |---|---|---|---|---|
-| TC-SYS-001 | Web login without company code when the email maps to exactly one tenant | Integration + web | Success; access + refresh; tenant resolved from the principal | D-019; AUTH §4.3; TC-AUTH-001 |
+| TC-SYS-001 | Web login with canonical company code when the email belongs to one tenant | Integration + web | Success; Web session established; tenant resolved from the principal | D-049; D-050; TC-AUTH-001 |
 | TC-SYS-002 | Web login with company code when the email matches multiple tenants | Integration + web | Success for the selected tenant only | D-019; AUTH §4.3; TC-AUTH-002 |
-| TC-SYS-003 | Ambiguous email without company code | Security negative | `401 AUTH_INVALID_CREDENTIALS`; no tenant name or membership disclosed | D-019; TC-AUTH-003 |
+| TC-SYS-003 | Submit an email present in multiple tenants without company code | Security negative | `400 COMPANY_CODE_REQUIRED`; no tenant name or membership disclosed | D-049; TC-AUTH-003 |
 | TC-SYS-004 | Unknown email, wrong password, and unknown company code | Security negative | Identical generic `401` shape; no tenant/user existence disclosure | D-019; TC-AUTH-004, TC-AUTH-036 |
 | TC-SYS-005 | Access token after its configured lifetime | Integration | `401 AUTH_TOKEN_EXPIRED`; one refresh restores access; no silent extension | AC-SYS-AUTH-01; TC-AUTH-020 |
 | TC-SYS-006 | Refresh rotation | Integration | Old refresh token stops working; successor works; `sid` (= `sessions.family_id`) is unchanged; only the hash is stored | AC-SYS-AUTH-02; TC-AUTH-016, TC-AUTH-023 |
-| TC-SYS-007 | Concurrent refresh inside the 30-second grace | Integration (concurrency) | Both succeed without family revocation; `sid` is unchanged; exactly one successor exists | AC-SYS-AUTH-03; TC-AUTH-024 |
+| TC-SYS-007 | Concurrent refresh inside the 30-second grace | Integration (concurrency) | Both succeed with the same immediate successor credential and unchanged `sid`. There is one successor and one active tip. The retry preserves the committed timestamps, expiry and revocation state. | AC-SYS-AUTH-03; TC-AUTH-024; D-057 |
 | TC-SYS-008 | Refresh reuse outside the grace | Integration | `401 AUTH_TOKEN_REUSED`; the family (`sid`) and session are revoked; `token.reuse_detected` audited | AC-SYS-AUTH-04; TC-AUTH-025, TC-AUTH-026 |
 | TC-SYS-009 | Refresh after the 30-day absolute session cap | Integration | Refused (`AUTH_SESSION_REVOKED`); re-login required regardless of the sliding window | AC-SYS-AUTH-05; TC-AUTH-022 |
 | TC-SYS-010 | Logout | Integration + web | `204`; refresh cookie expired; the old refresh token is rejected | AUTH §4.5; TC-AUTH-017, TC-AUTH-043 |
@@ -372,7 +372,7 @@ Acceptance-level scenarios for [[SLICE-001-SYS-EMP-WEB]] (AC-SLICE-01 … AC-SLI
 | TC-SYS-039 | `user:provision` targets a tenant B employee, or the client sends `tenant_id` | Security negative | Foreign target `404`; client tenant `400 TENANT_CONTEXT_FORBIDDEN`; no cross-tenant link | D-029; D-009 |
 | TC-SYS-040 | Inspect the audit event after provisioning | Security negative | Row records actor, tenant, target employee, assigned Employee role, and outcome; no password, token, or hash | D-029; AC-SYS-AUD-04 |
 | TC-SYS-041 | Manager reads a direct report's detail | Integration | `200`, read-only, through `employee:read:team` | D-031; D-015; AC-EMP-010 |
-| TC-SYS-042 | Manager calls the employee list endpoint | Security negative | `403 AUTH_FORBIDDEN`; Manager list access is not implemented | D-031; OQ-FE-14 (closed for MVP) |
+| TC-SYS-042 | Manager lists only their own employee record | Integration/security | `200` with only the Manager's linked employee record in the principal's tenant. Search, status/department filters and cursor pagination cannot expose another employee in either tenant. A Manager without a linked employee receives an empty page. | D-031/D-058; AC-EMP-026 |
 | TC-SYS-043 | Manager reads a peer, superior, or another manager's direct report | Security negative | Denied/`404`; no data returned | D-031; AC-EMP-011; NT-18 |
 | TC-SYS-044 | Inspect audit rows after login, failure, and an employee change | Security negative | No raw IP address; only the documented `ip_hash`; no raw-IP field is persisted in audit | D-033; AUD-P-01; SECURITY §7 |
 | TC-SYS-045 | Inspect session rows and their schema after login/refresh | Integration (DB) | No raw IP persisted; `sessions.ip_hash` and `audit_logs.ip_hash` use the same keyed HMAC-SHA-256 representation, so investigation correlation remains possible | D-033; AUTH-P-13 |
@@ -383,7 +383,7 @@ Acceptance-level scenarios for [[SLICE-001-SYS-EMP-WEB]] (AC-SLICE-01 … AC-SLI
 
 ### 5.15 Slice 1 EMP identity (`TC-EMP-001`+)
 
-Employee identity API for [[SRS-EMPLOYEE]] (`FR-EMP-001` … `FR-EMP-019`, `AC-EMP-001` … `AC-EMP-027`) and [[API-CONTRACT]] §13 (`AC-EMP-API-001` … `AC-EMP-API-018`), with two tenants (A, B) and synthetic data. Expected HTTP values follow the contract; where the SRS and contract disagree, the row says so and §8 records the conflict. Every scenario is `not-run`.
+Employee identity API for [[SRS-EMPLOYEE]] (`FR-EMP-001` … `FR-EMP-019`, `AC-EMP-001` … `AC-EMP-027`) and [[API-CONTRACT]] §13 (`AC-EMP-API-001` … `AC-EMP-API-018`), with two tenants (A, B) and synthetic data. Expected HTTP values follow the contract. Where the SRS and contract disagree, the row says so and §8 records the conflict.
 
 | ID | Scenario | Layer | Expected outcome | Traces to |
 |---|---|---|---|---|
@@ -429,13 +429,13 @@ Employee identity API for [[SRS-EMPLOYEE]] (`FR-EMP-001` … `FR-EMP-019`, `AC-E
 
 ### 5.16 Slice 1 web EMP identity (`TC-WEB-EMP-001`+)
 
-Next.js pages from [[FRONTEND-ARCHITECTURE]] §6.1. Permission gating in the UI is usability only; the backend remains authoritative. Every scenario is `not-run`.
+Next.js pages from [[FRONTEND-ARCHITECTURE]] §6.1. The backend remains authoritative for permissions. See [[TASK-QA-001]] for execution status.
 
 | ID | Scenario | Layer | Expected outcome | Traces to |
 |---|---|---|---|---|
 | TC-WEB-EMP-001 | Web login with company code | Web E2E | Session established; employee pages reachable for the selected tenant | AC-SLICE-01; D-019 |
-| TC-WEB-EMP-002 | Web login without company code (unique email) | Web E2E | Session established without asking for a tenant | AC-SLICE-01; D-019 |
-| TC-WEB-EMP-003 | Ambiguous login without company code | Web E2E/security | Generic error; the UI never lists tenants or confirms membership | D-019 |
+| TC-WEB-EMP-002 | Web login with unique email and omitted company code | Web E2E | Company code required; no session established | AC-SLICE-01; D-049 |
+| TC-WEB-EMP-003 | Web login with email present in multiple tenants and omitted company code | Web E2E/security | Company code required; UI does not list tenants or confirm membership | D-049 |
 | TC-WEB-EMP-004 | Inactive account login | Web E2E/security | Generic credential error, or the disabled message only after valid credentials; no existence disclosure | D-005; AC-SYS-AUTH-07/08 |
 | TC-WEB-EMP-005 | Forced change after admin reset | Web E2E | User lands on the change-password screen and cannot reach employee pages until the change completes | AC-SLICE-03; D-014, D-017 |
 | TC-WEB-EMP-006 | Logout | Web E2E | Session cleared; redirect to login; browser Back does not restore an authenticated page | AC-SLICE-02 |
@@ -450,7 +450,7 @@ Next.js pages from [[FRONTEND-ARCHITECTURE]] §6.1. Permission gating in the UI 
 | TC-WEB-EMP-015 | Cross-tenant or unknown employee id in the URL | Web E2E/security | Generic not-found state; the UI does not differentiate the two cases | D-009; AC-EMP-004 |
 | TC-WEB-EMP-016 | Token storage, cookie, CSRF, and expiry | Web E2E/security | No token in `localStorage`; refresh cookie `HttpOnly`; CSRF header on mutations; expired access token refreshes once | AC-SLICE-02; D-008; TC-WEB-006, TC-AUTH-028 |
 | TC-WEB-EMP-017 | Full slice journey | Web E2E | login → employee list → create → detail → edit → status change → logout, with audit rows and no cross-tenant data | AC-SLICE-01…07 |
-| TC-WEB-EMP-018 | Manager navigation | Web E2E | No Karyawan list entry (or the list is blocked); a direct report's detail is reachable read-only; no create/edit/status controls | D-031; PERMISSION-MATRIX |
+| TC-WEB-EMP-018 | Manager navigation | Web E2E | Karyawan shows only the Manager's own record. A direct report's detail remains reachable read-only. Create, edit and status controls are absent. | D-031/D-058; PERMISSION-MATRIX |
 | TC-WEB-EMP-019 | HR Admin provisions an Employee account from employee detail | Web E2E | Provision action is shown with `user:provision`; the role is fixed to Employee with no role selector; the success state shows no password or token; the audit row exists | D-029 |
 
 ## 6. Mandatory negative coverage summary
@@ -643,7 +643,7 @@ Every SYS baseline item maps to at least one scenario. "Source" is the controlli
 | Nested writes / composite FK | TENANT §5.2 | TC-TEN-016, TC-TEN-017, TC-TEN-027 |
 | Raw SQL policy | TENANT §8.2; BACKEND §8.3 | TC-TEN-018 |
 | Cross-tenant error semantics | TENANT §6, §7 | TC-TEN-020 … TC-TEN-024, TC-TEN-029 |
-| Audit fields and attribution | DATABASE §4.4; BACKEND §8.7 | TC-AUD-001, TC-AUD-002 |
+| Audit fields and attribution | DATABASE §4.4; BACKEND §8.10 | TC-AUD-001, TC-AUD-002 |
 | Audit immutability | DATABASE §9 | TC-AUD-003, TC-AUD-013 |
 | Audit redaction | SECURITY §7 … §9; D-017, D-023 | TC-AUD-004, TC-AUD-005, TC-AUD-006, TC-AUD-011 |
 | Audit retention | DATABASE §9; D-023 (legal pending) | TC-AUD-007, TC-AUD-012 |
@@ -665,7 +665,7 @@ Re-verified 2026-12-18 against [[SRS-EMPLOYEE]] after the BA changes (**19 FR, 2
 | FR-EMP-005 | AC-EMP-006 | TC-EMP-026 |
 | FR-EMP-006 | AC-EMP-007, 008, 014 | TC-EMP-027, TC-EMP-028, TC-EMP-033, TC-EMP-038 (blocked) |
 | FR-EMP-007 | AC-EMP-009 | TC-EMP-022 |
-| FR-EMP-008 | AC-EMP-010, 011 | TC-EMP-023, TC-EMP-024, TC-SYS-041, TC-SYS-042, TC-SYS-043 |
+| FR-EMP-008 | AC-EMP-010, 011, 026 | TC-EMP-023, TC-EMP-024, TC-SYS-041, TC-SYS-042, TC-SYS-043 |
 | FR-EMP-009 | AC-EMP-012 | TC-EMP-014, TC-EMP-015, TC-EMP-039, TC-SYS-036 |
 | FR-EMP-010 | AC-EMP-013 | TC-EMP-011, TC-EMP-012 |
 | FR-EMP-011 | AC-EMP-005 | TC-EMP-013 |
@@ -755,7 +755,7 @@ Maps the SYS acceptance criteria used by [[SLICE-001-SYS-EMP-WEB]] to scenarios.
 |---|---|---|
 | D-029 | `user:provision`; HR Admin provisions an Employee account only; Company Admin keeps `user:manage`; tenant-scoped and audited | TC-SYS-036, TC-SYS-037, TC-SYS-038, TC-SYS-039, TC-SYS-040, TC-EMP-039, TC-WEB-EMP-019 |
 | D-030 | Complex lifecycle/rehire deferred; basic create/profile only | TC-EMP-038 (blocked), TC-EMP-028 (terminal deactivation only) |
-| D-031 | Manager detail-only direct-report access; no list | TC-SYS-041, TC-SYS-042, TC-SYS-043, TC-WEB-EMP-018 |
+| D-031 and D-058 | Manager self-list and direct-report detail | TC-SYS-041, TC-SYS-042, TC-SYS-043, TC-WEB-EMP-018 |
 | D-032 | ADR-004 SYS defaults are the approved MVP baseline, still configurable | TC-SYS-001 … TC-SYS-035 and §5.9–§5.13 |
 | D-033 | No raw IP persisted; `sessions.ip_hash` and audit `ip_hash` share one keyed HMAC-SHA-256 representation | TC-SYS-044, TC-SYS-045, TC-SYS-046, TC-SYS-047 |
 | D-034 | Self password change revokes other session families, keeps the current one; audit without secrets | TC-AUTH-050, TC-AUTH-051, TC-AUTH-052, TC-AUTH-053 |
@@ -811,10 +811,10 @@ Maps the canonical EMP contract in [[API-CONTRACT]] §13. Every criterion has at
 | Audit-log retention value | Approved demo value | 365 days is approved for the MVP demo (D-026, D-032), not a claim of universal compliance |
 | Argon2id cost | Testable with benchmark | `AUTH-P-05` is the approved baseline; D-032 requires a benchmark before production release and a pass needs recorded evidence |
 | Work-location read permission | Conflict | ADR-004 says `work_location:manage` or `attendance_config:manage`; API §3 says `employee:manage` or `attendance_config:manage` (TC-WL-005) |
-| Audit actor for system actions | Conflict | ADR-004 `AUD-P-02` says an explicit system actor; DATABASE §4.4 says `actor_user_id` is null for system actions (TC-AUD-002) |
+| Audit actor for system actions | Resolved by confirmation (superseded) | ADR-004 `AUD-P-02`, DATABASE §4.4, and BACKEND §8.10 all specify `actor_type=SYSTEM` with `actor_user_id` null and a descriptive action, never a synthetic UUID; the earlier "explicit system actor vs null" conflict wording is superseded (TC-AUD-002) |
 | Employee status transition matrix | Blocked | D-030 defers complex transitions/rehire; OQ-EMP-04 remains in the issue register; only terminal deactivation is asserted (TC-EMP-027, TC-EMP-028, TC-EMP-038) |
 | Employee update concurrency | Blocked | OQ-EMP-07: no ETag/`updated_at` precondition (TC-EMP-037) |
-| Manager employee list | Out of Slice 1 | D-031 keeps Manager access detail-only; `GET /employees` is not implemented for Manager (TC-SYS-042, TC-WEB-EMP-018) |
+| Manager direct-report list | Out of Slice 1 | D-058 permits only self-list through `GET /employees` (TC-SYS-042, TC-WEB-EMP-018). |
 | Employee + account provisioning authority | Resolved | D-029; `user:provision` and `POST /employees/{id}/account` are published in [[PERMISSION-MATRIX]], [[API-CONTRACT]], and `openapi.yaml`. OQ-EMP-05 remains only for a possible single-call create+provision flow (TC-SYS-036 … TC-SYS-040, TC-WEB-EMP-019) |
 | Personal-field visibility under `employee:manage` | Open | PERMISSION-MATRIX §9: field-level restriction for birth date/address/contact is undecided (TC-EMP-021, TC-EMP-022) |
 | EMP error status conflicts | Conflict | Cross-tenant reference in the body: SRS/API say `422 EMP_INVALID_REFERENCE`, BACKEND §5.6.4 says `404`; path ids remain `404`. Manager self/cycle (`422`), malformed cursor (`400`), and out-of-range limit (`422`) are now aligned (TC-EMP-013) |
@@ -844,14 +844,14 @@ Maps the canonical EMP contract in [[API-CONTRACT]] §13. Every criterion has at
 
 ## 11. Execution reporting
 
-Every run records command, environment, date, expected/actual result, and output. Distinguish `passed`, `failed`, `blocked`, and `not-run`. Never claim a test passed without evidence.
+Every run records command, environment, commit, date, expected/actual result, and output. Classify each case as PASS, FAIL, BLOCKED, NOT RUN or NOT APPLICABLE with justification. Report suite counts separately from scenario IDs mapped to observed evidence.
 
-**Current status: every scenario is `not-run`.** There is no application, build, or test harness in the repository, so no result can be reported.
+**Current phase:** Independent QA and MVP Stabilization. [[TASK-QA-001]] records regression on the merged baseline. Keep the completed [[TASK-UAT-001]] database separate from disposable regression data.
 
 ## 12. Residual gaps and risks
 
-1. All scenarios are designs; none have been executed.
-2. Mobile GPS evidence requires a physical device over HTTPS (D-011) and hardware availability is unconfirmed.
+1. The catalogue is the design inventory. Map observed evidence before reporting scenario-level results.
+2. Physical-device evidence for the local GPS acceptance flow is recorded in [[TASK-UAT-001]]. Hosted testing retains the TLS requirement from D-011.
 3. Five scenarios are blocked on open questions (OQ-ATT-03/04/05/07, OQ-LEV-02); OQ-LEV-05/06/07/08 affect assertions and data setup.
 4. 90-day retention is a demo configuration, not a compliance claim; legal verification is pending (D-023).
 5. Performance and availability have no targets, so they cannot be tested yet.
@@ -860,11 +860,11 @@ Every run records command, environment, date, expected/actual result, and output
 8. AC-ATT-008 is a client UX assertion; unit tests cannot prove it, so it needs widget and physical-device evidence.
 9. Dashboard metric definitions are only at MVP-summary level; TC-WEB-005 may need refinement when counts are specified.
 10. The SYS parameter baseline (token TTLs, rotation grace, HS256/`kid`, cookie/CSRF, rate limits, lockout, audit retention) is approved as the MVP implementation baseline in [[ADR-004-sys-security-parameters]] (D-032) and stays configurable. `AUD-P-04` retention is approved for the demo (D-026) but production legal verification is still pending. Tests may drift if the values change.
-11. No SYS implementation, harness, or environment exists, so all new SYS scenarios are `not-run`; a designed negative test is not proof that the system rejects the request.
+11. SYS negative scenarios require observed behavior of the merged backend or client in the appropriate environment.
 12. Concurrency scenarios need real PostgreSQL row locks and a controllable clock; they cannot be validated on SQLite or with mocked time only.
-13. The Slice 1 scenarios (TC-SYS, TC-EMP, TC-WEB-EMP) are designs; none has been executed, and no SYS, EMP, or web implementation exists.
+13. Map the Slice 1 scenario IDs (TC-SYS, TC-EMP, TC-WEB-EMP) to observable test assertions in the merged implementation.
 14. SRS-EMPLOYEE traceability is complete (19 FR, 27 AC), but some EMP assertions remain blocked: lifecycle transitions/rehire per D-030, update concurrency OQ-EMP-07, and the cross-tenant reference status conflict. See §8.
-15. Web EMP E2E (TC-WEB-EMP) needs a running Next.js app and API against PostgreSQL; no harness or environment exists.
+15. Web EMP E2E (TC-WEB-EMP) requires the running Next.js app and API on isolated PostgreSQL with authorized synthetic fixtures.
 16. IP privacy (D-033) is implemented in the contract: sessions and audit both store keyed HMAC-SHA-256 `ip_hash`, with no raw IP column. The deployment secret and rotation policy are operational responsibilities; tests assert non-reversibility and correlation behavior only.
 17. OQ-EMP-05 remains partially open only for whether employee creation and account provisioning can happen in one call; `user:provision` itself is published as `POST /employees/{id}/account`.
 
@@ -899,6 +899,7 @@ Every run records command, environment, date, expected/actual result, and output
 
 | Date | Change | Author |
 |---|---|---|
+| 2026-12-23 | Aligned six existing authentication cases with the D-049 mandatory company code and D-050 transport contract. Reconciled post-merge reporting status and linked regression and UAT evidence. | Orchestrator |
 | 2026-12-15 | Initial test strategy. | QA |
 | 2026-12-17 | Aligned with decisions D-006 … D-016; added tenant, role, GPS, leave-concurrency, contract, and mobile sections. | SA |
 | 2026-12-17 | QA revision: added the MVP scenario catalogue (AUTH/TEN/ATT/LEV/ROLE/WEB/MOB), mapped every FR/AC/BRULE of both SRS documents, reported zero orphans, recorded blocked/untestable items, and stated that no test has been executed. | QA |
@@ -911,3 +912,4 @@ Every run records command, environment, date, expected/actual result, and output
 | 2026-12-18 | D-034 and error-code residual: added TC-AUTH-050 (self password change revokes other families, current family usable), TC-AUTH-051 (revoked family refresh → `401 AUTH_SESSION_REVOKED`), TC-AUTH-052 (audit records change and revocation count/reason without secrets), and TC-AUTH-053 (absolute expiry uses `AUTH_SESSION_REVOKED`, not `AUTH_SESSION_EXPIRED`); mapped AC-SYS-AUTH-18 in §7.7 and added D-034 to §7.8; updated TC-AUTH-042 and the §8 password-change row. 301 unique test IDs, AC-SYS-AUTH-01 … 18 with zero orphans. No test has been executed. | QA |
 | 2026-12-18 | Final governance cleanup: removed the stale "Blocked" row for self-service password-change session scope (D-034 resolves it; no contradictory statement remains in the file); moved TC-AUTH-053 to AC-SYS-AUTH-17 (absolute expiry) so AC-SYS-AUTH-18 covers D-034 family revocation only; strengthened AC-SYS-AUTH-13 coverage with TC-AUTH-014 and TC-AUTH-040 asserting Argon2id `m=19456, t=2, p=1`; recounted with a hyphenated-domain regex: 301 definition rows, 301 unique definitions, zero duplicates. No test has been executed. | QA |
 | 2026-12-18 | Final traceability cleanup: added TC-SYS-048 (Company Admin with `user:manage` but without `user:provision` → `403`) for AC-EMP-027 and TC-SYS-049 (already-linked account / duplicate login email → `409`); updated SRS-EMPLOYEE to **19 FR / 27 AC**; added EMP API traceability §7.9 for AC-EMP-API-001 … 018 and corrected the §5.15 reference; fixed the §5.14 slice intro to AC-SYS-AUTH-01 … 18 and AC-SLICE-01 … 09; narrowed the D-029 … D-034 propagation claim; aligned TC-AUTH-019/TC-AUTH-042 with D-034 (no fresh login). 303 unique scenario definitions, zero duplicates. No test has been executed. | QA |
+| 2026-12-29 | Updated AUTH-P-10 and Manager self-list assertions under D-057 and D-058, with the same scenario IDs. | QA |

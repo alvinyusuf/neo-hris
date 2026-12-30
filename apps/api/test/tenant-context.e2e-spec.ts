@@ -42,6 +42,8 @@ describe('SYS-002 tenant context (e2e)', () => {
     prisma = app.get(PrismaService);
     tenantContext = app.get(TenantContext);
 
+    await prisma.auditLog.deleteMany({ where: { tenantId: { in: [TENANT_A, TENANT_B] } } });
+
     await prisma.tenant.deleteMany({ where: { id: { in: [TENANT_A, TENANT_B] } } });
     await prisma.tenant.createMany({
       data: [
@@ -69,6 +71,7 @@ describe('SYS-002 tenant context (e2e)', () => {
     for (const tenantId of [TENANT_A, TENANT_B]) {
       await tenantContext.runAsync({ tenantId }, () => prisma.employee.deleteMany());
     }
+    await prisma.auditLog.deleteMany({ where: { tenantId: { in: [TENANT_A, TENANT_B] } } });
     await prisma.tenant.deleteMany({ where: { id: { in: [TENANT_A, TENANT_B] } } });
     await app.close();
   });

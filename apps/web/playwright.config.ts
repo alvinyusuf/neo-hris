@@ -6,6 +6,8 @@ export default defineConfig({
   timeout: 45_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,
+  // The suites share demo login identities and a persistent attempt ledger.
+  workers: 1,
   retries: 0,
   reporter: [['list']],
   use: {

@@ -4,7 +4,7 @@ type: system-design
 status: proposed
 owner: BE
 created: 2026-12-17
-updated: 2026-12-20
+updated: 2026-12-29
 tags: [hris, backend, nestjs, prisma, architecture]
 ---
 
@@ -62,7 +62,7 @@ Requirements come from [[HRIS-MVP-demo]] (approved scope, Annex A), [[SRS-ATTEND
 | D-026 Audit retention | 365-day configurable demo retention for audit logs; production retention requires legal/regulatory verification; no universal compliance claimed (§8.10). |
 | D-029 Employee account provisioning | A dedicated `user:provision` permission lets HR Admin provision an Employee login for an existing employee, assigning only the Employee role. Other roles are rejected (`403`). HR Admin does not get `user:manage`; Company Admin retains full user/role management. Tenant-scoped and audited (§4.2, §8.7). |
 | D-030 Employee lifecycle scope | Slice 1 implements basic employee creation and profile management only. Complex status-transition and rehire rules are deferred (OQ-EMP-04); the backend must not encode them (§5.6.3). |
-| D-031 Manager employee visibility | Manager access is detail-only under direct-report scope (`employee:read:team`); no manager employee list in Slice 1 (§5.6.8). |
+| D-031 Manager employee visibility | D-058 permits Manager self-list via `employee:read:own`; D-031 retains direct-report detail via `employee:read:team` (§5.6.8). |
 | D-032 SYS technical defaults | ADR-004 defaults are the approved MVP baseline and stay configurable; Argon2id must be benchmarked before production; a production security review is mandatory (§8.8). |
 | D-033 IP privacy | Raw IP addresses are never persisted. Audit and sessions store a keyed HMAC-SHA-256 `ip_hash`; the session IP column is reconciled to `ip_hash` (KI-008) (§8.10). |
 
@@ -386,7 +386,7 @@ Canonical status enum: `ACTIVE`, `PROBATION`, `CONTRACT`, `RESIGNED`, `INACTIVE`
 | Method | Behavior |
 |---|---|
 | `create(dto)` | Validate DTO; resolve tenant from context; normalize/trim `employee_no` and `full_name`; default `status` to `ACTIVE` and allow only `ACTIVE`/`PROBATION`/`CONTRACT`; check `employee_no` duplicate → `409 EMP_DUPLICATE_EMPLOYEE_NO`; resolve optional ORG/manager references tenant-scoped (invalid, inactive, or cross-tenant → `422 EMP_INVALID_REFERENCE`); account creation is a separate SYS operation under `user:provision` (D-029, §4.2/§5.6.7), not a nested field; write audit `employee.created`; return the employee. |
-| `list(query)` | Require `employee:manage` (admin); tenant-scoped cursor pagination with `status` and `department_id` filters (§5.6.9); maximum `limit` 100; never returns another tenant's rows. Managers have **no list** (D-031). |
+| `list(query)` | Use tenant-wide scope for `employee:manage` and own-record scope for `employee:read:own`. Tenant-scoped cursor pagination, `search`, `status` and `department_id` further constrain the allowed rows (§5.6.9); maximum `limit` 100. A Manager without a linked employee receives an empty page (D-058). |
 | `getById(id)` | Allow `employee:manage`, `employee:read:team` (detail-only, only when `target.manager_id == principal.employeeId`, D-031), or `employee:read:own` (only when `id == principal.employeeId`); tenant-scoped lookup; missing or cross-tenant **path** resource → `404`. |
 | `update(id, dto)` | Require `employee:manage` (self-service updates are not in MVP); partial update; validate same-tenant ORG/manager references (`422 EMP_INVALID_REFERENCE`); `manager_id == id` → `422 EMP_MANAGER_SELF`; manager cycle → `422 EMP_MANAGER_CYCLE`; `employee_no` not updatable here; write audit `employee.updated`. |
 | `changeStatus(id, status)` | **DEFERRED (D-030)**: not implemented in Slice 1 beyond the documented data rule. `deactivated_at` is set for `RESIGNED`/`INACTIVE` ([[DATABASE-DESIGN#4.8.1]]); the transition matrix, account/session side effects, and rehire are TODO pending OQ-EMP-04 (§5.6.3). When implemented, an invalid transition is `409 EMP_INVALID_STATUS_TRANSITION` and the audit is `employee.status.changed` with before/after status only. |
@@ -422,7 +422,7 @@ Every method takes the principal from context; none accepts `tenant_id` as an ar
 
 - Route permissions are coarse (`employee:manage`, `employee:read:team`, `employee:read:own`); object scope is enforced in `EmployeeService`.
 - `employee:read:team` is **detail-only** (D-031): a manager may call `getById` only for employees with `manager_id == principal.employeeId`; a manager cannot read peers, superiors, or other managers' reports (D-015, [[PERMISSION-MATRIX#5. Object-level rules]]).
-- There is no manager employee-list endpoint in Slice 1 (D-031); `list` is admin-only under `employee:manage`.
+- Manager `list` uses only the linked own record through `employee:read:own` (D-058). Apply tenant and own-record scope even when filtering or paginating.
 - In the MVP matrix, `employee:manage` is granted only to Company Admin and HR Admin. The team read scope must still be enforced when called internally.
 - `employee:read:own` (`getById` for the principal's own employee) is restricted to `id == principal.employeeId`.
 - No self-approval and no scope widening through query parameters; a `manager_id` filter never overrides the principal scope.
@@ -463,7 +463,7 @@ Testable at the API/integration layer with real PostgreSQL and two tenants (A, B
 | AC-EMP-BE-007 | HR Admin | Provisions an Employee account for an existing employee via `user:provision` | Account created with `users.employee_id` set and only the `EMPLOYEE` role; `user.provisioned` audited; no plaintext password returned. |
 | AC-EMP-BE-008 | HR Admin | Requests a non-Employee role (Manager/HR Admin/Company Admin) through `user:provision` | `403`; no account or role change. Company Admin keeps full `user:manage`. |
 | AC-EMP-BE-009 | Employee principal | Reads their own employee record | `200` via `employee:read:own`; reads another employee's record → `404`/`403` per contract, never data. |
-| AC-EMP-BE-010 | Manager principal | Requests a direct report detail vs. a non-report detail | Direct report allowed via `employee:read:team` (detail-only); non-report denied; no manager list endpoint (D-031). |
+| AC-EMP-BE-010 | Manager principal | Requests direct-report detail and non-report detail, then lists employees | Direct report allowed via `employee:read:team` (detail-only); non-report denied; list contains at most the Manager's own employee record (D-058). |
 | AC-EMP-BE-011 | HR Admin | Requests `limit = 101` | `422 VALIDATION_FAILED`; maximum is 100. |
 | AC-EMP-BE-012 | 25 employees in tenant A | Lists with `limit = 20` twice using the returned cursor | First page 20 rows with `has_more = true`; second page 5 rows with `has_more = false`; no duplicates or gaps. |
 | AC-EMP-BE-013 | Active employee | A status change is requested | **DEFERRED (D-030)**: the transition matrix/rehire are not implemented in Slice 1; `deactivated_at` follows [[DATABASE-DESIGN#4.8.1]] once implemented. |
@@ -587,7 +587,7 @@ This is the backend's configured baseline for authentication. It enforces D-008,
 | Session-row cleanup | Expiry/revocation based | Cleanup must never delete the family anchor row before `absolute_expires_at`. Expired or revoked rows may be purged afterward, subject to audit/security-investigation needs; the exact retention period for revoked/expired rows remains open. |
 | Access-token signing | HS256, 256-bit secret, `kid` header, active + previous key, 90-day rotation | The active key signs; the previous key only verifies during rotation overlap. Unknown `kid`, `alg: none`, or a non-HS256 algorithm is rejected. Secrets come from environment/secret manager. |
 | Password hashing | Argon2id, `m=19456` KiB, `t=2`, `p=1`, salt 16 B, hash 32 B | Used for passwords and temporary passwords; verification uses the stored parameters and is tuned upward after benchmarking, never below the baseline. Benchmark before production release (D-032). A dummy verification runs when the account is not found to equalize timing. |
-| Refresh cookie (web) | `HttpOnly; Secure; SameSite=Lax; Path=/auth;` no `Domain`; `Max-Age` = refresh TTL | `Secure` may be relaxed only for localhost development. Set and cleared only by the server; the refresh token never appears in a JSON response body on web. Access token is `Authorization: Bearer`, not a cookie. |
+| Refresh cookie (web) | `HttpOnly; Secure; SameSite=Lax; Path=/auth;` no `Domain`; login `Max-Age` = refresh TTL; refresh `Expires` = committed successor expiry | `Secure` may be relaxed only for localhost development. Set and cleared only by the server; the refresh token never appears in a JSON response body on web. Access token is `Authorization: Bearer`, not a cookie. |
 | CSRF defense | Origin/Referer validation **and** double-submit token | Applied to cookie-authenticated refresh/logout requests; a missing or mismatched origin or double-submit value is rejected. Bearer-authenticated API calls are not cookie-authenticated and need no CSRF token. |
 | Login rate limit | 5 failed attempts / 15 min per account | Exceeding it returns `429 AUTH_RATE_LIMITED`. A 15-minute temporary lockout applies after 10 failed attempts in the window; there is no permanent lock. |
 | Login rate limit | 20 attempts / 15 min per IP | Same `429` response; evaluated independently of the account limit. |
@@ -657,7 +657,7 @@ Each criterion is testable at the API/integration layer with real PostgreSQL unl
 |---|---|---|---|
 | AC-SYS-AUTH-01 | A valid session | 15 minutes pass without refresh | The access token is rejected with `401 AUTH_TOKEN_EXPIRED`; one refresh restores access. |
 | AC-SYS-AUTH-02 | A valid refresh token | A refresh succeeds | The old token is rotated, a new one is issued, and only hashes are stored. |
-| AC-SYS-AUTH-03 | A rotated refresh token | It is re-presented within 30 seconds | The successor result is returned; the family is not revoked. |
+| AC-SYS-AUTH-03 | A rotated refresh token | It is re-presented within 30 seconds | The same immediate successor credential is returned without family revocation, further rotation or a change to committed timestamps or expiry (D-057). |
 | AC-SYS-AUTH-04 | A rotated refresh token | It is re-presented after 30 seconds | The family and session are revoked, `token.reuse_detected` is audited, and `401 AUTH_TOKEN_REUSED` is returned. |
 | AC-SYS-AUTH-05 | A session authenticated 30 days ago | Refresh is attempted | Refresh is refused and re-login is required regardless of the sliding window. |
 | AC-SYS-AUTH-06 | The signing key is rotated | A token signed with the previous `kid` is presented during overlap | It verifies; after overlap it is rejected; an unknown `kid` is always rejected. |
@@ -831,7 +831,7 @@ These items are outside this document's ownership and are recorded here for the 
 |---|---|---|
 | Account-creation authority (OQ-EMP-05) | D-029: `user:provision`; HR Admin provisions an Employee account for an existing employee, Employee role only, tenant-scoped and audited; Company Admin keeps `user:manage`. | RESOLVED |
 | Status-transition matrix and rehire (OQ-EMP-04) | D-030: deferred outside Slice 1; basic creation and profile management only. | DEFERRED (documented) |
-| Manager employee list vs. detail (OQ-EMP-12) | D-031: detail-only under `employee:read:team`; no list. | RESOLVED |
+| Manager employee list vs. detail (OQ-EMP-12) | D-058: self-list under `employee:read:own`; D-031: direct-report detail under `employee:read:team`. | RESOLVED |
 | SYS technical defaults | D-032: ADR-004 defaults approved as the MVP baseline, configurable; Argon2id benchmark before production; production security review mandatory. | RESOLVED |
 | Raw session IP vs. audit `ip_hash` (KI-008) | D-033: no raw IP; keyed HMAC-SHA-256 `ip_hash` in audit and sessions; the session column is reconciled to `ip_hash`. | RESOLVED (strategy); DATABASE column rename tracked outside this document |
 
@@ -869,3 +869,4 @@ These items are outside this document's ownership and are recorded here for the 
 | 2026-12-18 | TASK-SYS-001 H-1 fix: documented `absolute_expires_at` as the immutable family anchor copied to successors and `rotated_at` on the predecessor; refresh is refused after the absolute cap regardless of sliding expiry; the 30-second grace is bounded by `rotated_at`; cleanup never deletes the anchor before `absolute_expires_at`. Updated §4.2/§8.8, added `AC-SYS-AUTH-17`, and noted the schema/migration change belongs to implementation. Status remains proposed. | BE |
 | 2026-12-18 | Finalized the error-code residual and D-034: replaced the non-canonical session-expired code with the canonical `AUTH_SESSION_REVOKED` (401); documented self-service password change revoking all other active session families while preserving the current family, with other families' refresh failing as revoked and `auth.password.changed` plus revocation counts/reason audited without secrets. Updated §4.2/§8.8 and added `AC-SYS-AUTH-18`. Status remains proposed. | BE |
 | 2026-12-20 | D-049: login contract updated to mandatory canonical `company_code` (no cross-tenant email search), 400/422 mappings documented, and `AC-SYS-AUTH-19…23` added for the approved target. Status remains proposed pending implementation. | orchestrator |
+| 2026-12-29 | Aligned Manager list and detail enforcement with D-058 and refresh retry acceptance with D-057. | BE |

@@ -3,11 +3,56 @@ id: MEMORY-CHANGELOG
 type: persistent-memory-log
 status: approved
 owner: orchestrator
-updated: 2026-12-19
+updated: 2026-12-30
 tags: [memory, changelog]
 ---
 
 # Memory Changelog
+
+## 2026-12-30 - Controlled demo RC founder acceptance
+
+Recorded founder approval, exact-SHA CI 4/4 at `f903d93` and controlled-demo-only closure of TASK-QA-001. See [[TASK-QA-001#Founder acceptance and final CI gate]].
+
+## 2026-12-30 - Final physical Android acceptance
+
+Recorded the 7/7 physical demo, QA-only TLS positive and negative controls, cleanup, and controlled demo readiness. See [[TASK-QA-001#Final physical Android acceptance]].
+
+## 2026-12-30 - Batch 3D dashboard and device closure
+
+Recorded the dashboard PASS, full local gates, correlated synthetic journey and fixture reset. The release remains held for physical Android acceptance and founder/exact-SHA gates. See [[TASK-QA-001#Batch 3D dashboard and device closure]].
+
+## 2026-12-29 - Batch 3D release candidate verification
+
+Accepted the exact-SHA 3C.2 closure baseline, recorded fresh TLS and logging evidence, and retained the demo release hold for the missing dashboard and physical Android acceptance. See [[TASK-QA-001#Batch 3D release candidate verification]].
+
+## 2026-12-29 - Batch 3C.2 closure verification
+
+Recorded the targeted auth corrections, fresh local gates, independent re-review and scenario dispositions in [[TASK-QA-001#Batch 3C.2 closure verification]].
+
+## 2026-12-29 - Batch 3C.2 Wave-1 verification
+
+Recorded local Playwright, exact-SHA CI, the independent review, scenario dispositions and open follow-up from [[TASK-QA-001#Wave-1 checkpoint on 506de8b]].
+
+## 2026-12-29 — Batch 3C.2 wave-1 fixes (local, uncommitted)
+
+- Implemented/verified locally on top of accepted baseline `7741322`: F1 CSRF same-value re-issue on Web refresh (committed successor expiry), F2 logout cookie clear after successful revocation only, KI-018 password-change audit in-tx, and founder-approved login success/failure + logout audit rows (refresh audit deferred, KI-019). Evidence: API typecheck/build PASS, unit 23/23, batch3c2 16/16, affected E2E 74/74, full backend E2E 158/158 (18 suites), web typecheck PASS, Flutter 31/31 PASS. Playwright/Actions for new SHA pending. Subagents hit usage limits; orchestrator completed verification and recorded this fact.
+
+## 2026-12-29 — Batch 3C.1c Actions verification; Batch 3C.2 baseline gate
+
+- Recorded run 52439959373 (4/4 jobs PASS on `7741322e2424c305fb5ea1e52885f65e4a8e9cdc`) in [[TASK-QA-001#Post-push Actions evidence (Batch 3C.1c, 2026-12-29)]] with independent QA re-verification, and reconciled [[CURRENT-STATE]], [[ACTIVE-WORK]], [[KNOWN-ISSUES]] and [[AGENT-HANDOFF]]. Batch 3C.2 opened on this baseline (security, tenant isolation, transaction integrity); the five BLOCKED scenarios remain visible pending founder decisions.
+
+## 2026-12-29 — Batch 3C.1c AUTH-P-10 and Manager scope
+
+- Recorded D-057 and D-058 in [[DECISION-REGISTER]], reconciled the three affected catalogue dispositions in [[QA-SCENARIO-TRACEABILITY]], and updated active state and handoff from [[TASK-QA-001#Batch 3C.1c AUTH-P-10 and Manager scope]].
+
+## 2026-12-29 — Batch 3C.1b Actions verification
+
+- Reconciled [[CURRENT-STATE]], [[ACTIVE-WORK]], [[KNOWN-ISSUES]] and [[AGENT-HANDOFF]] with the verified draft PR head and [[TASK-QA-001#Post-push Actions evidence (2026-12-29)]]. AUTH-P-10 and D-031 remain open.
+
+## 2026-12-23 — Post-merge stabilization baseline
+
+- Reconciled [[CURRENT-STATE]], [[ACTIVE-WORK]], [[KNOWN-ISSUES]], [[AGENT-KNOWLEDGE]] and [[AGENT-HANDOFF]] with PR #1, the completed [[TASK-UAT-001]] record and the start of Independent QA and MVP Stabilization.
+- Updated [[TASK-QA-001]] and [[TEST-STRATEGY]] to distinguish approved D-049 login behavior, historical evidence and new regression execution. Founder decisions remain as recorded in [[DECISION-REGISTER]].
 
 ## 2026-12-19 - Knowledge synchronization after commit 4b172a0
 - Reconciled Memory to the verified Git state: branch `feat/sys-foundation`, HEAD `4b172a0` (identical to origin); `.obsidian/workspace.json` is the only local modification.

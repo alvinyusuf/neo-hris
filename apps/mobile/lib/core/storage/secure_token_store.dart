@@ -8,14 +8,25 @@ import '../../features/auth/domain/auth_contracts.dart';
 /// The access token is intentionally NOT stored here: it lives in memory only.
 /// Shared preferences and any plaintext store must never be used for tokens.
 class SecureTokenStore implements TokenStore {
-  SecureTokenStore({FlutterSecureStorage? storage})
-      : _storage = storage ??
-            const FlutterSecureStorage(
-              aOptions: AndroidOptions(encryptedSharedPreferences: true),
-              iOptions: IOSOptions(
-                accessibility: KeychainAccessibility.first_unlock_this_device,
-              ),
-            );
+  factory SecureTokenStore({FlutterSecureStorage? storage}) =>
+      storage == null
+          ? _platformStore
+          : (_injectedStores[storage] ??= SecureTokenStore._(storage));
+
+  SecureTokenStore._(this._storage);
+
+  static final _injectedStores = Expando<SecureTokenStore>();
+
+  // All default providers target this same physical key. Keep one facade so
+  // controller ownership and mutation ordering span provider recreation.
+  static final _platformStore = SecureTokenStore._(
+    const FlutterSecureStorage(
+      aOptions: AndroidOptions(encryptedSharedPreferences: true),
+      iOptions: IOSOptions(
+        accessibility: KeychainAccessibility.first_unlock_this_device,
+      ),
+    ),
+  );
 
   static const String _refreshTokenKey = 'auth.refresh_token';
 

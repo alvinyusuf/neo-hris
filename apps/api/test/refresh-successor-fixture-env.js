@@ -1,0 +1,4 @@
+process.env.AUTH_REFRESH_SUCCESSOR_KEYS ??= JSON.stringify([
+  [1, 'CgsMDQ4PEBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCk='],
+]);
+process.env.AUTH_REFRESH_SUCCESSOR_KEY_ACTIVE_VERSION ??= '1';

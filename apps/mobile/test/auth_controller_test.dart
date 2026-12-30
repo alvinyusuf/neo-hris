@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neo_hris_mobile/core/providers.dart';
@@ -57,7 +58,7 @@ class _FakeGateway implements AuthGateway {
   }
 
   @override
-  Future<Map<String, dynamic>> me() async {
+  Future<Map<String, dynamic>> me({required String accessToken}) async {
     meCalls += 1;
     if (requiresPasswordChange) {
       throw StateError('A password change is required.');
@@ -66,10 +67,11 @@ class _FakeGateway implements AuthGateway {
   }
 
   @override
-  Future<void> logout() async {}
+  Future<void> logout({required String? accessToken}) async {}
 
   @override
   Future<void> changePassword({
+    required String accessToken,
     required String currentPassword,
     required String newPassword,
   }) async {
@@ -77,7 +79,78 @@ class _FakeGateway implements AuthGateway {
   }
 }
 
+DioException _unavailableRefresh() {
+  final request = RequestOptions(path: '/auth/refresh');
+  return DioException.badResponse(
+    statusCode: 503,
+    requestOptions: request,
+    response: Response<Map<String, dynamic>>(
+      requestOptions: request,
+      statusCode: 503,
+      data: {'code': 'AUTH_REFRESH_UNAVAILABLE'},
+    ),
+  );
+}
+
 void main() {
+  test('bootstrap keeps secure storage and allows manual restore after 503',
+      () async {
+    final gateway = _FakeGateway()..refreshCalled = Completer<void>();
+    final store = _MemoryTokenStore()..token = 'existing-refresh';
+    final runtime = AuthRuntime();
+    final controller = AuthController(gateway, store, runtime);
+
+    final bootstrap = controller.bootstrap();
+    await gateway.refreshCalled!.future;
+    gateway.refreshCompleter!.completeError(_unavailableRefresh());
+    await bootstrap;
+
+    expect(gateway.refreshCalls, 1);
+    expect(controller.state.restoreUnavailable, isTrue);
+    expect(controller.state.bootstrapping, isFalse);
+    expect(runtime.accessToken, isNull);
+    expect(store.token, 'existing-refresh');
+
+    gateway.refreshCalled = Completer<void>();
+    gateway.refreshCompleter = Completer<AuthSession>();
+    final retry = controller.bootstrap();
+    await gateway.refreshCalled!.future;
+    gateway.refreshCompleter!.complete(
+      const AuthSession(
+        accessToken: 'fresh-access',
+        refreshToken: 'fresh-refresh',
+        mustChangePassword: false,
+      ),
+    );
+    await retry;
+
+    expect(gateway.refreshCalls, 2);
+    expect(controller.state.restoreUnavailable, isFalse);
+    expect(controller.state.isAuthenticated, isTrue);
+    expect(store.token, 'fresh-refresh');
+  });
+
+  test('active refresh preserves session and secure storage on 503', () async {
+    final gateway = _FakeGateway()..refreshCalled = Completer<void>();
+    final store = _MemoryTokenStore();
+    final runtime = AuthRuntime();
+    final controller = AuthController(gateway, store, runtime);
+    await controller.login(companyCode: 'demo', email: 'a@b.c', password: 'x');
+    final generation = runtime.sessionGeneration;
+
+    final refresh = controller.refreshAccessToken();
+    final failed = expectLater(refresh, throwsA(isA<DioException>()));
+    await gateway.refreshCalled!.future;
+    gateway.refreshCompleter!.completeError(_unavailableRefresh());
+    await failed;
+
+    expect(gateway.refreshCalls, 1);
+    expect(identical(runtime.sessionGeneration, generation), isTrue);
+    expect(controller.state.isAuthenticated, isTrue);
+    expect(runtime.accessToken, 'access-1');
+    expect(store.token, 'refresh-1');
+  });
+
   test('first login defers profile loading until password change', () async {
     final gateway = _FakeGateway()..requiresPasswordChange = true;
     final runtime = AuthRuntime();
@@ -120,10 +193,11 @@ void main() {
   test('a refresh completing after logout does not restore the session', () async {
     final store = _MemoryTokenStore()..token = 'refresh-0';
     final runtime = AuthRuntime();
-    final gateway = _FakeGateway();
+    final gateway = _FakeGateway()..refreshCalled = Completer<void>();
     final controller = AuthController(gateway, store, runtime);
 
     final refreshing = controller.refreshAccessToken();
+    await gateway.refreshCalled!.future;
     await controller.logout();
 
     gateway.refreshCompleter!.complete(
@@ -216,7 +290,7 @@ void main() {
 
   test('a pending refresh after provider disposal completes safely', () async {
     final store = _MemoryTokenStore()..token = 'refresh-0';
-    final gateway = _FakeGateway();
+    final gateway = _FakeGateway()..refreshCalled = Completer<void>();
     final container = ProviderContainer(
       overrides: [
         secureTokenStoreProvider.overrideWithValue(store),
@@ -227,7 +301,7 @@ void main() {
     final controller = container.read(authControllerProvider.notifier);
 
     final refreshing = controller.refreshAccessToken();
-    await Future<void>.delayed(Duration.zero);
+    await gateway.refreshCalled!.future;
     container.dispose();
 
     gateway.refreshCompleter!.complete(const AuthSession(

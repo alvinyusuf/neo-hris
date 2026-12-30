@@ -104,6 +104,10 @@ function decodeCursor(cursor: string): { createdAt: Date; id: string } | null {
 export class EmpService {
   constructor(private readonly repository: EmpRepository) {}
 
+  countCurrentEmployees(tenantId: string): Promise<number> {
+    return this.repository.countCurrentEmployees(tenantId);
+  }
+
   async create(principal: AuthPrincipal, dto: EmployeeCreateDto): Promise<EmployeeResponse> {
     const employeeNo = dto.employee_no.trim();
     const fullName = dto.full_name.trim();

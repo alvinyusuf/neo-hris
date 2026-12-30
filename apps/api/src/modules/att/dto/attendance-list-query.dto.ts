@@ -1,8 +1,12 @@
 import { AttendanceEventType } from '@prisma/client';
 import { Type } from 'class-transformer';
-import { IsDateString, IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
+import { IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
 
-export class AttendanceEventListQueryDto {
+export class AttendanceDayListQueryDto {
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  include_employee?: 'true' | 'false';
+
   @IsOptional()
   @IsUUID()
   employee_id?: string;
@@ -14,10 +18,6 @@ export class AttendanceEventListQueryDto {
   @IsOptional()
   @IsDateString()
   to?: string;
-
-  @IsOptional()
-  @IsEnum(AttendanceEventType)
-  type?: AttendanceEventType;
 
   @IsOptional()
   @IsString()
@@ -31,27 +31,8 @@ export class AttendanceEventListQueryDto {
   limit?: number;
 }
 
-export class AttendanceDayListQueryDto {
+export class AttendanceEventListQueryDto extends AttendanceDayListQueryDto {
   @IsOptional()
-  @IsUUID()
-  employee_id?: string;
-
-  @IsOptional()
-  @IsDateString()
-  from?: string;
-
-  @IsOptional()
-  @IsDateString()
-  to?: string;
-
-  @IsOptional()
-  @IsString()
-  cursor?: string;
-
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  limit?: number;
+  @IsEnum(AttendanceEventType)
+  type?: AttendanceEventType;
 }

@@ -7,6 +7,7 @@ import { bootstrapSession, logout } from "@/lib/api";
 import { usePrincipal } from "@/lib/use-session";
 
 const NAV = [
+  { href: "/dashboard", label: "Dashboard", permission: "dashboard:read:tenant" },
   { href: "/employees", label: "Karyawan", permission: "employee:read:own" },
   { href: "/attendance", label: "Kehadiran", permission: "attendance_event:read:self" },
   { href: "/leave", label: "Cuti", permission: "leave_request:read:own" },
@@ -18,6 +19,10 @@ export default function AppShellLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [ready, setReady] = useState(false);
+  const [restoreError, setRestoreError] = useState(false);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -30,11 +35,15 @@ export default function AppShellLayout({ children }: { children: ReactNode }) {
         return;
       }
       setReady(true);
+    }).catch(() => {
+      if (!cancelled) {
+        setRestoreError(true);
+      }
     });
     return () => {
       cancelled = true;
     };
-  }, [router]);
+  }, [router, restoreAttempt]);
 
   useEffect(() => {
     if (ready && principal?.must_change_password && pathname !== "/change-password") {
@@ -43,6 +52,19 @@ export default function AppShellLayout({ children }: { children: ReactNode }) {
   }, [ready, principal, pathname, router]);
 
   if (!ready || !principal) {
+    if (restoreError) {
+      return (
+        <main className="page">
+          <p role="alert">Layanan sesi sementara tidak tersedia.</p>
+          <button type="button" onClick={() => {
+            setRestoreError(false);
+            setRestoreAttempt((attempt) => attempt + 1);
+          }}>
+            Coba pulihkan sesi
+          </button>
+        </main>
+      );
+    }
     return (
       <main className="page">
         <p className="status-message" role="status">
@@ -58,8 +80,16 @@ export default function AppShellLayout({ children }: { children: ReactNode }) {
     : NAV.filter((item) => can(item.permission));
 
   async function handleLogout() {
-    await logout();
-    router.replace("/login");
+    setLoggingOut(true);
+    setLogoutError(false);
+    try {
+      await logout();
+      router.replace("/login");
+    } catch {
+      setLogoutError(true);
+    } finally {
+      setLoggingOut(false);
+    }
   }
 
   return (
@@ -83,13 +113,14 @@ export default function AppShellLayout({ children }: { children: ReactNode }) {
           </nav>
           <div className="site-nav" style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
             <span className="hint">{principal.employee?.full_name ?? principal.role}</span>
-            <button type="button" onClick={handleLogout}>
+            <button type="button" onClick={handleLogout} disabled={loggingOut}>
               Keluar
             </button>
           </div>
         </div>
       </header>
       <main id="main-content" className="page">
+        {logoutError && <p role="alert">Sesi belum berhasil diakhiri. Coba keluar lagi.</p>}
         {children}
       </main>
     </>

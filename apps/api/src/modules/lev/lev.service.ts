@@ -108,6 +108,10 @@ export class LevService {
     private readonly audit: AuditService,
   ) {}
 
+  countPendingRequests(tenantId: string): Promise<number> {
+    return this.prisma.leaveRequest.count({ where: { tenantId, status: 'PENDING' } });
+  }
+
   async listTypes(principal: AuthPrincipal) {
     const types = await this.prisma.leaveType.findMany({
       where: { tenantId: principal.tid },

@@ -1,8 +1,14 @@
 import { Module } from '@nestjs/common';
+import { AttModule } from '../att/att.module';
+import { EmpModule } from '../emp/emp.module';
+import { LevModule } from '../lev/lev.module';
+import { AuthModule } from '../sys/auth/auth.module';
+import { RptController } from './rpt.controller';
+import { RptService } from './rpt.service';
 
-/**
- * RPT: dashboard/reporting read-only composition.
- * Skeleton only in Slice 1.
- */
-@Module({})
+@Module({
+  imports: [AuthModule, EmpModule, AttModule, LevModule],
+  controllers: [RptController],
+  providers: [RptService],
+})
 export class RptModule {}

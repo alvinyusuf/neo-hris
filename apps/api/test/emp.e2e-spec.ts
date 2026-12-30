@@ -284,13 +284,39 @@ describe('Employee management MVP (e2e)', () => {
 
     await getEmployee(managerToken, employeeEmployeeId).expect(200);
     await getEmployee(managerToken, otherEmployeeId).expect(403);
+    await getEmployee(managerToken, tenantBEmployeeId).expect(404);
 
-    const managerList = await api()
-      .get('/api/v1/employees')
-      .set('Authorization', `Bearer ${managerToken}`)
-      .expect(200);
+    const listAsManager = (query: Record<string, string | number> = {}) => api()
+      .get('/api/v1/employees').query(query)
+      .set('Authorization', `Bearer ${managerToken}`).expect(200);
+    const managerList = await listAsManager({ limit: 1 });
     expect(managerList.body.data).toHaveLength(1);
     expect(managerList.body.data[0].id).toBe(managerEmployeeId);
+    expect(managerList.body.pagination).toEqual({ has_more: false, next_cursor: null });
+
+    const beforeAllRows = Buffer.from(`2099-01-01T00:00:00.000Z|${employeeEmployeeId}`).toString('base64url');
+    const afterAllRows = Buffer.from(`1970-01-01T00:00:00.000Z|${tenantBEmployeeId}`).toString('base64url');
+    expect((await listAsManager({ cursor: beforeAllRows, limit: 100 })).body.data
+      .map((employee: EmployeeBody) => employee.id)).toEqual([managerEmployeeId]);
+    const excludedFilters: Record<string, string>[] = [
+      { cursor: afterAllRows },
+      { search: 'Employee Seed' },
+      { department_id: tenantBDepartmentId },
+      { status: 'RESIGNED' },
+    ];
+    for (const filter of excludedFilters) {
+      expect((await listAsManager(filter)).body.data).toEqual([]);
+    }
+
+    await prisma.user.update({ where: { id: USER_MANAGER }, data: { employeeId: null } });
+    try {
+      expect((await listAsManager()).body).toEqual({
+        data: [],
+        pagination: { has_more: false, next_cursor: null },
+      });
+    } finally {
+      await prisma.user.update({ where: { id: USER_MANAGER }, data: { employeeId: managerEmployeeId } });
+    }
   });
 
   it('updates allowed fields, applies status deactivation, and blocks rehire', async () => {

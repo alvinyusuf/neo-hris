@@ -20,11 +20,12 @@ abstract class AuthGateway {
 
   Future<AuthSession> refresh(String refreshToken);
 
-  Future<Map<String, dynamic>> me();
+  Future<Map<String, dynamic>> me({required String accessToken});
 
-  Future<void> logout();
+  Future<void> logout({required String? accessToken});
 
   Future<void> changePassword({
+    required String accessToken,
     required String currentPassword,
     required String newPassword,
   });
