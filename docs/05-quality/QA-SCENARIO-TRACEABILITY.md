@@ -24,10 +24,10 @@ One row per unique scenario defined in [[TEST-STRATEGY]] §5. The scenario catal
 
 | Result | Catalogue scenarios |
 |---|---:|
-| PASS | 68 |
+| PASS | 70 |
 | FAIL | 0 |
 | BLOCKED | 4 |
-| NOT RUN | 229 |
+| NOT RUN | 227 |
 | NOT APPLICABLE | 2 |
 | Total | 303 |
 
@@ -167,11 +167,11 @@ PASS is scoped to the stated evidence. FAIL means observed behavior differs from
 
 | Scenario ID | Requirement or approved decision | Result | Evidence and checkpoint |
 |---|---|---|---|
-| TC-MOB-001 | AC-ATT-001, D-011 | NOT RUN | [[TASK-QA-001#Batch 3D release candidate verification]]. No physical Android device was listed by ADB. The local mobile HTTP transport accepted synthetic GPS but did not exercise device HTTPS, GPS or the UI. Historical UAT remains separate. |
-| TC-MOB-002 | FR-ATT-002 | PASS | [[TASK-UAT-001]] steps 8 and 13 · UAT checkpoint (CI where separately identified). Historical UAT only. Physical-device OUT correlated with the daily projection. |
+| TC-MOB-001 | AC-ATT-001, D-011 | PASS | [[TASK-QA-001#Final physical Android acceptance]]. Physical SM-A266B Android 17, exact baseline QA debug APK, short-lived app-scoped QA TLS. Login, forced change and actual GPS clock-in passed; persisted accuracy 12.7 m. |
+| TC-MOB-002 | FR-ATT-002 | PASS | [[TASK-QA-001#Final physical Android acceptance]]. Current physical GPS OUT returned 201 and appeared with the daily last-out in the same tenant. Historical UAT remains separate. |
 | TC-MOB-003 | AC-ATT-003/004 | NOT RUN | No assertion matched to the complete criterion at this checkpoint. |
-| TC-MOB-004 | AC-LEV-001 | PASS | [[TASK-UAT-001]] step 10 · UAT checkpoint (CI where separately identified). Historical UAT only. Request ID, PENDING status, and displayed balance recorded. |
-| TC-MOB-005 | AC-LEV-004, FR-LEV-008; operative reference D-007/D-018 | NOT RUN | [[TASK-UAT-001]] steps 10, 12 and 13 · UAT checkpoint (CI where separately identified). Historical UI showed APPROVED and 11 available; approval moved pending into used. Displayed available was already reduced on submission, so do not assert a second decrement on approval. |
+| TC-MOB-004 | AC-LEV-001 | PASS | [[TASK-QA-001#Final physical Android acceptance]]. Current Android submitted one working day and displayed PENDING and 11 available. |
+| TC-MOB-005 | AC-LEV-004, FR-LEV-008; operative reference D-007/D-018 | PASS | [[TASK-QA-001#Final physical Android acceptance]]. Current Android displayed APPROVED and 11 available after assigned Manager approval. Committed balance reconciled from 12 entitlement to 1 used and 0 pending, with the day reserved at submission. |
 | TC-MOB-006 | AC-ATT-008 | NOT RUN | No assertion matched to the complete criterion at this checkpoint. |
 | TC-MOB-007 | D-008 | NOT RUN | No assertion matched to the complete criterion at this checkpoint. |
 | TC-MOB-008 | AC-ATT-003/004 | NOT RUN | No assertion matched to the complete criterion at this checkpoint. |
@@ -475,9 +475,13 @@ The exact-SHA baseline `3efbe251` passed four jobs in [Actions run 52478744067](
 
 The accepted baseline is `b01ecd1` with [Actions run 52482460732](https://github.com/alvinyusuf/neo-hris/actions/runs/52482460732) green 4/4. Dashboard remediation passed full backend E2E 167/167, Chromium 13/13, and a fresh correlated seven-step synthetic journey with a verified fixture reset. TC-WEB-005 changed to PASS on local execution. Four founder-dependent scenarios remain BLOCKED. The physical Android case stays NOT RUN. See [[TASK-QA-001#Batch 3D dashboard and device closure]].
 
+## Final physical Android evidence
+
+Exact-SHA Actions 52662179580 passed for `5139359`. A physical Android completed all seven correlated demo steps using the isolated, certificate-validating QA APK and real GPS. TC-MOB-001/005 passed, and TC-MOB-002/004 have current-build evidence. See [[TASK-QA-001#Final physical Android acceptance]].
+
 ## Recommendation
 
-Batch 3C.1c resolves the three historical FAIL dispositions above under D-057 and D-058. The 70-test local focused run established their complete assertions. See [[TASK-QA-001#Batch 3C.1c AUTH-P-10 and Manager scope]]. Batch 3D resolved the dashboard failure locally. The agreed demo remains NOT READY pending trusted-HTTPS physical device acceptance and founder/exact-SHA gates.
+Batch 3C.1c resolves the three historical FAIL dispositions above under D-057 and D-058. The 70-test local focused run established their complete assertions. See [[TASK-QA-001#Batch 3C.1c AUTH-P-10 and Manager scope]]. Batch 3D resolved the dashboard failure locally. The current physical acceptance is now complete. The technical verdict is READY FOR CONTROLLED DEMO RC, with founder acceptance and verification of the eventual committed SHA pending.
 
 ## Related documents
 
@@ -495,3 +499,4 @@ Batch 3C.1c resolves the three historical FAIL dispositions above under D-057 an
 | 2026-12-29 | Added four closure PASS dispositions from the local disposable database suite and retained the four founder-dependent blocks. | orchestrator |
 | 2026-12-29 | Recorded Batch 3D exact-SHA baseline and local operational dispositions. | orchestrator |
 | 2026-12-30 | Recorded the direct dashboard PASS and retained the four founder-dependent blocks. | orchestrator |
+| 2026-12-30 | Recorded the final current-build physical Android journey and QA TLS evidence. | orchestrator |

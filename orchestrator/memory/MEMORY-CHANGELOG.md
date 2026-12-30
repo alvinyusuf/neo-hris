@@ -9,6 +9,10 @@ tags: [memory, changelog]
 
 # Memory Changelog
 
+## 2026-12-30 - Final physical Android acceptance
+
+Recorded the 7/7 physical demo, QA-only TLS positive and negative controls, cleanup, and controlled demo readiness. See [[TASK-QA-001#Final physical Android acceptance]].
+
 ## 2026-12-30 - Batch 3D dashboard and device closure
 
 Recorded the dashboard PASS, full local gates, correlated synthetic journey and fixture reset. The release remains held for physical Android acceptance and founder/exact-SHA gates. See [[TASK-QA-001#Batch 3D dashboard and device closure]].

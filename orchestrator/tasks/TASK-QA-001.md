@@ -388,6 +388,34 @@ TC-WEB-005 moved from FAIL to PASS. KI-020 is verified locally. The catalogue ha
 
 **Verdict: NOT READY FOR CONTROLLED DEMO RC.** Current-build physical Android acceptance over trusted HTTPS remains outstanding. Founder acceptance and exact-SHA remote CI for the dashboard delta are pending. TASK-QA-001 stays IN_PROGRESS. No staging, commit, push, merge, deployment, or UAT or production database operations occurred.
 
+## Final physical Android acceptance
+
+**Verdict: READY FOR CONTROLLED DEMO RC.** On 2026-12-30 the working tree started clean, and local HEAD, the remote-tracking branch and GitHub draft PR #2 head matched `51393592eba962f5586f9871f712d08c7ce57e72`. [Actions run 52662179580](https://github.com/alvinyusuf/neo-hris/actions/runs/52662179580) passed all four jobs for this SHA, including backend 167/167, Chromium 13/13 and Flutter 31/31. KI-020 and the separately verified synthetic 7/7 journey remain accepted.
+
+### Environment and TLS evidence
+
+- Authorized physical Samsung SM-A266B, Android 17, ADB state `device`. Built the current Flutter checkout as a separate debug QA application, `com.neoprism.neo_hris_mobile.acceptance`, with a temporary test harness. APK SHA-256 `736b95a66a524ed1cf53bc72461d5ae9e8b6fe6c641998bc2dc372a42a4f1dc8`. Normal application TLS behavior and the existing device app and data were preserved.
+- Verified PostgreSQL `current_database() = neo_hris_test` on a new loopback-only disposable instance. Replayed 14/14 migrations and inserted synthetic fixtures. Production API and Web builds passed, health and login returned 200, and all API, browser and proxy listeners were verified loopback-only.
+- Used temporary ADB reverse mappings and a 24-hour QA CA and server certificate with IP SAN `127.0.0.1`. The debug-only Dart SecurityContext trusted only that QA CA and retained chain and hostname verification. The device reported `valid=PASS unknown_ca=PASS hostname_mismatch=PASS`: valid health returned 200, an untrusted CA was rejected, and a QA-CA-signed certificate with a mismatched SAN was rejected. Both negative probes required HandshakeException before login became available. No system trust modification, public listener, or certificate-validation bypass was used. This verifies temporary local QA TLS. Hosted production TLS and log infrastructure remain separate release checks.
+
+### Correlated physical demo journey
+
+| MVP step | Observed result |
+|---|---|
+| 1. HR creates employee and account | Real Chromium HR created and assigned a synthetic employee and provisioned a temporary credential with mandatory password change. |
+| 2. Android authenticates and records GPS attendance | Real UI showed forced password change, then opened Beranda after the API returned 204. Profil showed the matching synthetic name, NIP and EMPLOYEE role. Founder granted Precise location. Initial clock-in was correctly rejected outside seeded Demo HQ. The center of that disposable location was aligned to the observed physical fix, keeping the approved radius and accuracy limits. Android then displayed IN and OUT confirmations, each HTTP 201, with persisted GPS accuracy 12.7 m each. No precise coordinates were retained in this record. |
+| 3. HR sees attendance | Real HR browser showed the same employee's two event rows and daily projection with IN/OUT. Dashboard was 3 employee / 1 present / 1 late / 0 pending. |
+| 4. Employee requests leave | Real Android submitted one working day, 2026-12-30. Android showed PENDING and 11 days available. HR dashboard pending increased to 1. |
+| 5. Manager approves | Assigned Manager used Chromium to approve the exact submitted request. Committed balance was 12 entitlement, 1 used, 0 pending and 11 available. |
+| 6. Employee sees decision and balance | After refresh, actual Android showed APPROVED, one working day and 11 available. Pending had already reserved that day under D-007. |
+| 7. HR sees dashboard | Final real HR dashboard showed 3 employee / 1 present / 1 late / 0 pending. Android logout returned 204 and showed Masuk; all three associated session rows were revoked. |
+
+Physical journey **7/7 PASS**. No new Critical or High blocker observed. Historical [[TASK-UAT-001]] 13/13 and the earlier synthetic 7/7 remain separate. The QA package, its USB mappings, QA processes, disposable database, certificates and keys, synthetic credentials, logs and temporary build artifacts were removed. Verified the original app remained installed. Production and UAT databases were not accessed.
+
+[[QA-SCENARIO-TRACEABILITY]] now counts 70 PASS, 0 FAIL, 4 BLOCKED, 227 NOT RUN and 2 NOT APPLICABLE. TC-MOB-001 and TC-MOB-005 moved to PASS and TC-MOB-002/004 gained fresh evidence. The four founder-dependent blocks, deferred refresh audit, production anonymous attribution policy gap and D-057 rollout requirements retain their dispositions.
+
+TASK-QA-001 stays IN_PROGRESS pending founder final acceptance and exact-SHA verification of the eventual committed record. This technical readiness verdict covers the controlled demo. This session performed no staging, commit, push, merge, or deployment.
+
 ## Historical Slice 1 task definition (2026-12-18)
 
 The following original task definition and progress log record the pre-merge scope.

@@ -13,7 +13,7 @@ tags: [active-work, memory]
 
 | Task | Status | Next action |
 |---|---|---|
-| [[TASK-QA-001]] | IN_PROGRESS | Dashboard and reset verified locally. Trusted-HTTPS physical Android acceptance still blocks the controlled demo, and founder acceptance and exact-SHA remote CI for the dashboard delta are pending. See [[TASK-QA-001#Batch 3D dashboard and device closure]]. |
+| [[TASK-QA-001]] | IN_PROGRESS | Technical verdict READY FOR CONTROLLED DEMO RC. Physical Android acceptance and QA cleanup complete. Founder final acceptance and exact-SHA CI for the eventual committed record remain pending. See [[TASK-QA-001#Final physical Android acceptance]]. |
 | [[TASK-UAT-001]] | DONE | Preserve the completed correlated acceptance record and its database. |
 
 ## Historical Slice 1 work (2026-12-19)

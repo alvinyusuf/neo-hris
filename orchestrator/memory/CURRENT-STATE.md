@@ -11,8 +11,8 @@ tags: [project-state, memory]
 
 ## Current baseline (2026-12-30)
 
-- Draft PR #2 and stabilization branch matched `b01ecd1` at Batch 3D closure entry. Exact-SHA Actions run 52482460732 passed four jobs. The dashboard remediation remains local.
-- Batch 3D still is NOT READY. KI-020 dashboard remediation and TC-WEB-005 passed locally with the correlated synthetic journey and fixture reset. Physical Android acceptance over trusted HTTPS remains NOT RUN. Catalogue totals are 68 PASS, 0 FAIL, 4 BLOCKED, 229 NOT RUN and 2 NOT APPLICABLE. See [[TASK-QA-001#Batch 3D dashboard and device closure]].
+- Draft PR #2 and stabilization branch matched `5139359` at final Android acceptance. Exact-SHA Actions run 52662179580 passed four jobs. Dashboard remediation and the synthetic journey are accepted.
+- Batch 3D technical verdict is READY FOR CONTROLLED DEMO RC. Current physical Android journey over device-validated QA HTTPS passed 7/7. Catalogue totals are 70 PASS, 0 FAIL, 4 BLOCKED, 227 NOT RUN and 2 NOT APPLICABLE. See [[TASK-QA-001#Final physical Android acceptance]].
 - **Phase:** Independent QA and MVP Stabilization within the founder-approved MVP scope.
 - PR #1 merged feature HEAD `a5bf362a5ee7b32362e364cc5d51abfddd55c2a0` into main at `8ffe2d410acfc1b9c2737403a1b50f3fc2b2fdd9`, the starting point for `qa/mvp-stabilization`.
 - Backend, Web and Android support the correlated employee, GPS attendance and leave workflow. [[TASK-UAT-001]] passed 13/13. Functional acceptance covers the recorded scenario. Independent QA, security assurance and release authorization remain separate gates.

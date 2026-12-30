@@ -58,7 +58,7 @@ A concise index of unresolved issues. Detailed issue/task records remain the sou
 | KI-019 | Audit defect | Token-refresh audit remains deferred per founder decision. The outstanding policy trade-off is the audit volume and 365-day retention requirement alongside D-057 grace recovery without writes. | Medium | Deferred | Founder via orchestrator | Revisit as a named follow-up. Login/logout review and evidence are tracked below. | [[TASK-QA-001]] |
 | KI-019-status | Audit scope | Login IP accounting, login attempt correlation and logout session attribution/atomicity passed targeted local tests. AUTH section 9 still needs founder/SA confirmation of unknown actor representation and pseudonym handling under AUD-P-02. | Medium | Policy gap open | Founder/SA via orchestrator | Preserve safe null-attribution behavior pending the policy decision. Closure-delta CI passed on `3efbe251` in Actions run 52478744067. | [[TASK-QA-001#Batch 3C.2 closure verification]] |
 
-| KI-020 | MVP release blocker | The dashboard remediation passed the real HR journey on disposable data. TC-WEB-005 PASS locally. | High | Verified locally | QA/orchestrator | Retain local evidence and verify exact-SHA CI after authorized publication. Physical device acceptance is tracked separately. | [[TASK-QA-001#Batch 3D dashboard and device closure]] |
+| KI-020 | MVP release blocker | Dashboard remediation passed the real HR journey, exact-SHA CI on `5139359` and the final correlated physical acceptance. TC-WEB-005 PASS. | High | Resolved | QA/orchestrator | Retain the dashboard regression evidence. | [[TASK-QA-001#Final physical Android acceptance]] |
 
 ## Rules
 - Include only verified issues, risks, or explicit documentation gaps.

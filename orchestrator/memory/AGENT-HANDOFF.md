@@ -9,7 +9,11 @@ tags: [handoff, memory]
 
 # Latest Agent Handoff
 
-## Batch 3D closure verdict (2026-12-30)
+## Final physical Android acceptance (2026-12-30)
+
+HEAD and draft PR #2 matched `5139359`, with exact-SHA Actions 52662179580 green 4/4. Final physical Android demo passed 7/7, including the TLS controls, GPS, status/balance and logout. READY FOR CONTROLLED DEMO RC on technical evidence. QA cleanup is complete. TASK-QA-001 remains IN_PROGRESS pending founder final acceptance and verification of the eventual committed SHA. Hosted TLS is a separate production check. See [[TASK-QA-001#Final physical Android acceptance]].
+
+## Previous Batch 3D closure verdict (2026-12-30)
 
 HEAD and draft PR #2 entry baseline `b01ecd1` passed Actions 52482460732. The local dashboard delta passed backend E2E 167/167, Chromium 13/13 and the seven-step synthetic journey with fixture reset. TC-WEB-005 PASS locally. Batch 3D still is NOT READY because the current-build physical Android smoke over trusted HTTPS is unexecuted. TASK-QA-001 remains IN_PROGRESS pending founder acceptance and exact-SHA CI. Preserve UAT and production databases and the four founder-dependent dispositions. See [[TASK-QA-001#Batch 3D dashboard and device closure]].
 
