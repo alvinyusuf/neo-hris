@@ -9,6 +9,10 @@ tags: [memory, changelog]
 
 # Memory Changelog
 
+## 2026-12-30 - Controlled demo RC founder acceptance
+
+Recorded founder approval, exact-SHA CI 4/4 at `f903d93` and controlled-demo-only closure of TASK-QA-001. See [[TASK-QA-001#Founder acceptance and final CI gate]].
+
 ## 2026-12-30 - Final physical Android acceptance
 
 Recorded the 7/7 physical demo, QA-only TLS positive and negative controls, cleanup, and controlled demo readiness. See [[TASK-QA-001#Final physical Android acceptance]].

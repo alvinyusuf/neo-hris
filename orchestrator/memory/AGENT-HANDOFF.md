@@ -9,7 +9,11 @@ tags: [handoff, memory]
 
 # Latest Agent Handoff
 
-## Final physical Android acceptance (2026-12-30)
+## Controlled demo RC approval (2026-12-30)
+
+The founder approved the controlled MVP demo and Actions 52705393261 passed 4/4 for `f903d93f8d6d9d3178717bf8ac6eb8c5af27610e`. TASK-QA-001 is DONE for that scope. Draft PR #2 remains open for manual handling. The four scenario blocks and production prerequisites retain their dispositions. Acceptance records are local documentation changes. See [[TASK-QA-001#Founder acceptance and final CI gate]].
+
+## Previous physical Android acceptance (2026-12-30)
 
 HEAD and draft PR #2 matched `5139359`, with exact-SHA Actions 52662179580 green 4/4. Final physical Android demo passed 7/7, including the TLS controls, GPS, status/balance and logout. READY FOR CONTROLLED DEMO RC on technical evidence. QA cleanup is complete. TASK-QA-001 remains IN_PROGRESS pending founder final acceptance and verification of the eventual committed SHA. Hosted TLS is a separate production check. See [[TASK-QA-001#Final physical Android acceptance]].
 

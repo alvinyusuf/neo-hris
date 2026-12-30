@@ -3,7 +3,7 @@ id: KNOWLEDGE-DECISIONS
 type: decision-register
 status: approved
 owner: orchestrator
-updated: 2026-12-29
+updated: 2026-12-30
 tags: [hris, decisions]
 ---
 
@@ -87,6 +87,10 @@ Detailed business rules live in [[BRD-ATTENDANCE]], [[BRD-LEAVE]], and the SRS d
 - **Confirmed 2026-12-17:** D-002 (see D-020), D-003 (see D-021); reconfirmed 2026-12-18 by D-028.
 - **Deferred:** see below.
 
+## Controlled demo release approval
+
+On 2026-12-30 the founder approved the controlled MVP demo RC subject to final CI. The gate passed for `f903d93f8d6d9d3178717bf8ac6eb8c5af27610e` in [Actions run 52705393261](https://github.com/alvinyusuf/neo-hris/actions/runs/52705393261). The founder accepted dashboard KI-020 closure, physical Android 7/7, the synthetic journey 7/7, local QA TLS controls and zero open Critical/High findings in the controlled-demo scope. The four existing BLOCKED scenarios retain their dispositions. Production TLS, hosted logging, refresh audit policy, anonymous audit attribution and D-057 rollout prerequisites remain outside this approval. See [[TASK-QA-001#Founder acceptance and final CI gate]].
+
 ## Deferred decisions
 
 | Item | Reason | Revisit when |
@@ -141,3 +145,4 @@ Use [[TEMPLATE-ADR]] for technical decisions and update this register with links
 | 2026-12-21 | Registered D-053 (versioned HMAC identity-key management with fail-closed configuration and rotation that preserves lockout budgets) and D-054 (PostgreSQL-backed D-046 IP throttling; no Redis). | orchestrator |
 | 2026-12-22 | Registered D-055 (attendance timezone fallback: work location → tenant → UTC) and D-056 (server-generated UTC timestamps are authoritative). | orchestrator |
 | 2026-12-29 | Registered D-057 (AUTH-P-10 successor recovery) and D-058 (D-031 Manager self-list clarification). | orchestrator |
+| 2026-12-30 | Recorded founder approval for the controlled MVP demo RC after its exact-SHA CI gate. | orchestrator |

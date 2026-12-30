@@ -1,7 +1,7 @@
 ---
 id: TASK-QA-001
 type: task
-status: in_progress
+status: done
 owner: qa
 created: 2026-12-18
 updated: 2026-12-30
@@ -416,6 +416,14 @@ Physical journey **7/7 PASS**. No new Critical or High blocker observed. Histori
 
 TASK-QA-001 stays IN_PROGRESS pending founder final acceptance and exact-SHA verification of the eventual committed record. This technical readiness verdict covers the controlled demo. This session performed no staging, commit, push, merge, or deployment.
 
+## Founder acceptance and final CI gate
+
+**DONE for the controlled MVP demo only.** On 2026-12-30 the founder accepted KI-020 closure, the 7/7 physical Android and synthetic journeys, both positive and negative local QA TLS checks, and the absence of open Critical/High findings in demo scope. The catalogue remains 70 PASS, 0 FAIL, 4 BLOCKED, 227 NOT RUN and 2 NOT APPLICABLE. TC-ATT-013, TC-ATT-018, TC-LEV-033 and TC-EMP-037 retain their BLOCKED dispositions. See [[DECISION-REGISTER#Controlled demo release approval]].
+
+Local HEAD, origin/qa/mvp-stabilization and draft PR #2 head matched `f903d93f8d6d9d3178717bf8ac6eb8c5af27610e` on a clean starting tree. [Actions run 52705393261](https://github.com/alvinyusuf/neo-hris/actions/runs/52705393261) completed successfully on that SHA with 4/4 jobs. Node lint/typecheck/build, backend integration, Chromium integration and Flutter analyze/test all succeeded. The merge-readiness verdict applies to the verified SHA for the controlled demo. PR #2 remains open and draft for manual handling.
+
+Production TLS, hosted logging, refresh audit policy, anonymous audit attribution and D-057 rollout prerequisites are outside this approval. This closure changed documentation only. No application QA expansion, staging, merge, deployment, production database access or UAT database access occurred.
+
 ## Historical Slice 1 task definition (2026-12-18)
 
 The following original task definition and progress log record the pre-merge scope.
@@ -459,7 +467,7 @@ No claim of passing without observed output.
 - 2026-12-18: Task record created; blocked until scaffold acceptance and Docker availability.
 
 ## Final report
-Pending.
+See [[TASK-QA-001#Founder acceptance and final CI gate]].
 
 ## Related documents
 [[SLICE-001-SYS-EMP-WEB]], [[TEST-STRATEGY]].
