@@ -3,7 +3,7 @@ id: KNOWLEDGE-INDEX
 type: knowledge-index
 status: approved
 owner: orchestrator
-updated: 2026-12-28
+updated: 2026-12-30
 tags: [hris, knowledge-base, obsidian]
 ---
 
@@ -87,6 +87,7 @@ All new Markdown docs must start from an appropriate template in `docs/99-templa
 
 ## Tooling
 - [[OBSIDIAN-SETUP]]
+- [[ui-ux-designer|UI/UX Designer]] for usability work, prototypes and design handoff. See [[ORCHESTRATOR#5. Workflows by task]].
 
 A link marked TODO/planned is a forward reference, not proof the document exists. Create it from its template before using it as an implementation contract.
 
@@ -95,3 +96,4 @@ A link marked TODO/planned is a forward reference, not proof the document exists
 | Date | Change | Author |
 |---|---|---|
 | 2026-12-28 | Indexed the Batch 3C scenario-level QA traceability report. | qa |
+| 2026-12-30 | Indexed the UI/UX designer agent. | orchestrator |

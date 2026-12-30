@@ -28,7 +28,7 @@ The following snapshot describes the earlier checkpoint. Use the current baselin
 - Git branch `feat/sys-foundation`, HEAD `4b172a0` (identical to `origin/feat/sys-foundation`; `origin/main` is `4a42c36`). Working tree clean except the unrelated `.obsidian/workspace.json`. Commit `4b172a0` contains the TASK-DB-002 implementation and the SYS-001 Phase 0 documentation through D-048.
 - Slice 1 scaffold exists: `apps/api`, `apps/web`, `apps/mobile`, `packages/shared`, Prisma schema, package manifests, Docker Compose, and CI. No feature implementation exists.
 - Stack is scaffolded (NestJS, Next.js, Flutter skeleton, PostgreSQL Compose, Prisma, modular monolith).
-- Agent definitions: orchestrator, pm, ba, sa, fe, be, qa, reviewer, and mobile-engineer.
+- Agent definitions: orchestrator, pm, ba, sa, ui-ux-designer, fe, be, qa, reviewer, and mobile-engineer.
 
 ## Documentation baseline
 - [x] Product knowledge and MVP boundary approved with Annex A (`HRIS-MVP-demo.md`).

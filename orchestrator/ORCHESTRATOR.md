@@ -28,6 +28,7 @@ At every fresh session/task start: read root `AGENTS.md`, this protocol, `docs/0
 | API change | BA (if behavior changes) → SA → BE + affected FE → QA → Reviewer |
 | Database change | BA (if business semantics) → SA → BE → QA migration checks → Reviewer |
 | UI-only | BA if behavior unclear → FE → QA → Reviewer |
+| UI/UX redesign | UI/UX designer audits and prototypes → review design with founder → FE or mobile-engineer implements → QA → Reviewer |
 | Product discovery | PM → BA → founder decision → decision register |
 | Architecture change | SA → founder approval → developers → QA → ADR/memory update |
 | Documentation only | Responsible agent → Reviewer → index/memory check |

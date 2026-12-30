@@ -9,6 +9,10 @@ tags: [memory, changelog]
 
 # Memory Changelog
 
+## 2026-12-30 - UI/UX Designer agent
+
+Registered [[ui-ux-designer]] and its redesign workflow in [[ORCHESTRATOR]]. Its first design focus is Web HR. Redesign execution has not started.
+
 ## 2026-12-30 - Controlled demo RC founder acceptance
 
 Recorded founder approval, exact-SHA CI 4/4 at `f903d93` and controlled-demo-only closure of TASK-QA-001. See [[TASK-QA-001#Founder acceptance and final CI gate]].

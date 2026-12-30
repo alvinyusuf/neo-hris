@@ -40,6 +40,7 @@ Use the specialist subagents in `.opencode/agents/`:
 - `pm`: product direction, scope, roadmap, prioritization.
 - `ba`: business process, BRD, SRS, user stories, acceptance criteria.
 - `sa`: architecture, data model, API contracts, ADRs, security design.
+- `ui-ux-designer`: usability audits, user flows, wireframes, prototypes, and design handoff.
 - `fe`: web frontend implementation.
 - `mobile-engineer`: Flutter/Dart mobile ESS implementation.
 - `be`: backend implementation.

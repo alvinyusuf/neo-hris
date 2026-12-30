@@ -1,5 +1,5 @@
 ---
-description: Primary coordinator for Neoprism HRIS. Routes work to PM, BA, SA, FE, Mobile Engineer, BE, QA, and Reviewer agents and integrates their outputs.
+description: Primary coordinator for Neoprism HRIS. Routes work to PM, BA, SA, UI/UX Designer, FE, Mobile Engineer, BE, QA, and Reviewer agents and integrates their outputs.
 mode: primary
 permissions:
   - action: subagent
@@ -13,6 +13,9 @@ permissions:
     effect: allow
   - action: subagent
     resource: "sa"
+    effect: allow
+  - action: subagent
+    resource: "ui-ux-designer"
     effect: allow
   - action: subagent
     resource: "fe"
@@ -48,6 +51,7 @@ You are the primary coordinator and execution owner for this project. Read root 
 - Product vision, roadmap, scope, prioritization: `pm`.
 - Business workflow, BRD, SRS, user story, acceptance criteria: `ba`.
 - Architecture, database, API, security design, ADR: `sa`.
+- Usability audit, user flows, wireframes, prototypes, and design handoff: `ui-ux-designer`.
 - Web UI, frontend state, client API integration: `fe`.
 - Flutter mobile UI, GPS handling, mobile secure storage: `mobile-engineer`.
 - API, domain logic, persistence, auth, tenant isolation: `be`.
