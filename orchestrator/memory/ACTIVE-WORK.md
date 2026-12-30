@@ -3,17 +3,17 @@ id: ACTIVE-WORK
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-29
+updated: 2026-12-30
 tags: [active-work, memory]
 ---
 
 # Active Work
 
-## Current stabilization work (2026-12-29)
+## Current stabilization work (2026-12-30)
 
 | Task | Status | Next action |
 |---|---|---|
-| [[TASK-QA-001]] | IN_PROGRESS | Batch 3D completed with NOT READY. The approved dashboard and trusted-HTTPS physical Android acceptance block demo readiness. Preserve the four founder-dependent dispositions. See [[TASK-QA-001#Batch 3D release candidate verification]]. |
+| [[TASK-QA-001]] | IN_PROGRESS | Dashboard and reset verified locally. Trusted-HTTPS physical Android acceptance still blocks the controlled demo, and founder acceptance and exact-SHA remote CI for the dashboard delta are pending. See [[TASK-QA-001#Batch 3D dashboard and device closure]]. |
 | [[TASK-UAT-001]] | DONE | Preserve the completed correlated acceptance record and its database. |
 
 ## Historical Slice 1 work (2026-12-19)

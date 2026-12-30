@@ -3,11 +3,15 @@ id: MEMORY-CHANGELOG
 type: persistent-memory-log
 status: approved
 owner: orchestrator
-updated: 2026-12-29
+updated: 2026-12-30
 tags: [memory, changelog]
 ---
 
 # Memory Changelog
+
+## 2026-12-30 - Batch 3D dashboard and device closure
+
+Recorded the dashboard PASS, full local gates, correlated synthetic journey and fixture reset. The release remains held for physical Android acceptance and founder/exact-SHA gates. See [[TASK-QA-001#Batch 3D dashboard and device closure]].
 
 ## 2026-12-29 - Batch 3D release candidate verification
 

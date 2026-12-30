@@ -4,7 +4,7 @@ type: test-report
 status: draft
 owner: QA
 created: 2026-12-28
-updated: 2026-12-29
+updated: 2026-12-30
 tags: [hris, qa, report, traceability]
 ---
 
@@ -24,8 +24,8 @@ One row per unique scenario defined in [[TEST-STRATEGY]] §5. The scenario catal
 
 | Result | Catalogue scenarios |
 |---|---:|
-| PASS | 67 |
-| FAIL | 1 |
+| PASS | 68 |
+| FAIL | 0 |
 | BLOCKED | 4 |
 | NOT RUN | 229 |
 | NOT APPLICABLE | 2 |
@@ -160,7 +160,7 @@ PASS is scoped to the stated evidence. FAIL means observed behavior differs from
 | TC-WEB-002 | NT-07 | NOT RUN | No assertion matched to the complete criterion at this checkpoint. |
 | TC-WEB-003 | AC-ATT-012 | PASS | [[TASK-QA-001#Batch 3D release candidate verification]]. Fresh Chromium HR rendered both correlated GPS event rows and the daily summary from the real API. Prior tenant-scope and historical UAT evidence remain valid. |
 | TC-WEB-004 | AC-LEV-004 | PASS | [[TASK-QA-001#Batch 3D release candidate verification]]. Fresh Chromium Manager approved the exact direct-report request. The mobile transport read APPROVED and the reconciled balance. |
-| TC-WEB-005 | MVP step 7 | FAIL | [[TASK-QA-001#Batch 3D release candidate verification]]. The logged-in HR Admin received HTTP 404 at /dashboard. The build has neither a dashboard route nor the reporting implementation needed for MVP step 7. |
+| TC-WEB-005 | MVP step 7 | PASS | [[TASK-QA-001#Batch 3D dashboard and device closure]]. Real HR dashboard rendered all four persisted tenant counts during the fresh correlated journey. The counts reflected provisioning, attendance, pending leave and exact approval. Chromium regression also verified the four/zero values and authorization. |
 | TC-WEB-006 | D-008; operative reference D-050 | PASS | [[TASK-QA-001#Batch 3D release candidate verification]]. Actual Chromium TLS 1.3 verified Secure/HttpOnly refresh and Secure CSRF cookies, CSRF rejection checks, rotation, same-value CSRF expiry renewal and logout cookie clearance. |
 
 ### TC-MOB
@@ -471,9 +471,13 @@ The local closure suite passed 20/20 on fresh PostgreSQL with 14/14 migrations. 
 
 The exact-SHA baseline `3efbe251` passed four jobs in [Actions run 52478744067](https://github.com/alvinyusuf/neo-hris/actions/runs/52478744067). Fresh TLS and production-mode reset logging checks closed TC-WEB-006 and TC-AUTH-011 within their recorded scope. TC-WEB-005 is an observed failure. Four founder-dependent scenarios remain BLOCKED and current-build physical Android acceptance remains NOT RUN. See [[TASK-QA-001#Batch 3D release candidate verification]].
 
+## Batch 3D dashboard closure evidence
+
+The accepted baseline is `b01ecd1` with [Actions run 52482460732](https://github.com/alvinyusuf/neo-hris/actions/runs/52482460732) green 4/4. Dashboard remediation passed full backend E2E 167/167, Chromium 13/13, and a fresh correlated seven-step synthetic journey with a verified fixture reset. TC-WEB-005 changed to PASS on local execution. Four founder-dependent scenarios remain BLOCKED. The physical Android case stays NOT RUN. See [[TASK-QA-001#Batch 3D dashboard and device closure]].
+
 ## Recommendation
 
-Batch 3C.1c resolves the three historical FAIL dispositions above under D-057 and D-058. The 70-test local focused run established their complete assertions. See [[TASK-QA-001#Batch 3C.1c AUTH-P-10 and Manager scope]]. Batch 3D later recorded the dashboard failure and the new operational verification evidence above. The agreed demo scope remains NOT READY.
+Batch 3C.1c resolves the three historical FAIL dispositions above under D-057 and D-058. The 70-test local focused run established their complete assertions. See [[TASK-QA-001#Batch 3C.1c AUTH-P-10 and Manager scope]]. Batch 3D resolved the dashboard failure locally. The agreed demo remains NOT READY pending trusted-HTTPS physical device acceptance and founder/exact-SHA gates.
 
 ## Related documents
 
@@ -490,3 +494,4 @@ Batch 3C.1c resolves the three historical FAIL dispositions above under D-057 an
 | 2026-12-29 | Recorded Batch 3C.2 Wave-1 dispositions against exact-SHA Actions evidence. | orchestrator |
 | 2026-12-29 | Added four closure PASS dispositions from the local disposable database suite and retained the four founder-dependent blocks. | orchestrator |
 | 2026-12-29 | Recorded Batch 3D exact-SHA baseline and local operational dispositions. | orchestrator |
+| 2026-12-30 | Recorded the direct dashboard PASS and retained the four founder-dependent blocks. | orchestrator |

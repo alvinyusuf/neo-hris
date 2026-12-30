@@ -4,7 +4,7 @@ type: task
 status: in_progress
 owner: qa
 created: 2026-12-18
-updated: 2026-12-29
+updated: 2026-12-30
 priority: high
 tags: [hris, task, qa]
 ---
@@ -363,6 +363,30 @@ For the controlled demo only, TC-ATT-013 remains blocked on clock-out without cl
 Before any D-057 rollout, provision the versioned successor key on every reader before enabling a new writer version. Drain incompatible writers within their grace window and retain old keys through all referencing grace windows and deployment and clock-skew margins. Confirm deployment-specific HTTPS and log collection with synthetic control markers before treating local evidence as hosted production coverage. [[DEVELOPMENT]] documents the successor variables and launcher prerequisites.
 
 TASK-QA-001 remains IN_PROGRESS pending founder acceptance and exact-SHA CI for the eventually accepted release candidate. No application code changed in Batch 3D. No staging, commit, push, merge, deployment, or access to UAT or production databases occurred.
+
+## Batch 3D dashboard and device closure
+
+On 2026-12-29, the working tree started clean and local HEAD, the remote-tracking branch, and the GitHub branch on open draft PR #2 matched `b01ecd1b867559cb015887d3c225aef398cf2140`. [Actions run 52482460732](https://github.com/alvinyusuf/neo-hris/actions/runs/52482460732) passed all four jobs for that SHA. The dashboard changes are local verification evidence. Batch 3D's earlier findings remain the accepted starting point.
+
+### Dashboard scope and review
+
+RPT now composes EMP, ATT and LEV read contracts behind `GET /api/v1/dashboard/summary`. The Web dashboard and navigation show four indicators for Company Admin and HR Admin. Manager and Employee cannot read the API or see dashboard values. The read uses the verified principal's tenant exclusively and returns `400 TENANT_CONTEXT_FORBIDDEN` for a client-supplied tenant selector in the query, header or body. The independent reviewer identified this response-contract issue and verified its correction in the final code. No remaining implementation findings were reported in the bounded dashboard scope.
+
+Headcount includes ACTIVE, PROBATION and CONTRACT employees. Present is the distinct employee count of persisted daily rows with a first clock-in for the server's calendar date in the tenant default IANA timezone, with UTC fallback. Late is the subset flagged late in those rows. Pending is all of the tenant's requests currently in PENDING status. The dashboard matches that date against stored work dates and preserves ATT's work-location time policy under D-055. A location work date may differ from the dashboard date at a timezone boundary. See [[API-CONTRACT#Dashboard summary]].
+
+### Verification
+
+- On fresh verified loopback `neo_hris_test` instances, Prisma validation and replay of all 14 migrations passed. Full backend E2E passed **167/167 across 19 suites**, including five new dashboard cases for exact counts, empty data, two-tenant isolation, spoof rejection, permissions, deduplication, date boundaries and pending status through actual submission and approval.
+- Repository lint and typecheck, API unit **23/23**, API/Web production builds, Flutter analyze and Flutter **31/31** passed.
+- Authorized ADB discovery initially listed a physical SM-A266B. The device disconnected during the closure run and was detected again on the 2026-12-30 retry as SM-A266B running Android 17, with ADB state `device`. No device-trusted HTTPS endpoint verified against a disposable database was available. Current APK installation and the physical smoke remain **NOT RUN**. No certificate trust settings were changed. The existing [[TASK-QA-001#Physical Android verification checklist]] still governs the smoke; historical [[TASK-UAT-001]] 13/13 remains separate.
+
+- Chromium passed **13/13** against production API/Web builds on a fresh, separately seeded disposable database with E2E_SEED=0. The initial browser run had two test-only locator failures because the Next route announcer also has an alert role. Scoping the authorization assertions to the main region resolved both on the fresh rerun.
+- All seven correlated synthetic demo steps passed on a separate fresh database using Chromium HR/Manager UI and mobile HTTP transport with synthetic GPS, including mandatory password change, profile, clock IN/OUT, attendance display, leave submission, exact approval, balance reconciliation and logout. In headcount/present/late/pending order, dashboard API and visible values moved from `[2,0,0,0]` to `[3,1,1,0]` after provisioning and attendance, `[3,1,1,1]` after submission, and `[3,1,1,0]` after approval. The journey checked the persisted lateness flag and ended with 1 used, 0 pending and 11 available leave days. The Android UI and real GPS remain outside this evidence.
+- The existing guarded reseed command ran only on the journey disposable target. A fresh HR session returned dashboard values to `[2,0,0,0]`; the scenario employee, account, attendance projection and leave request were absent after reset.
+
+TC-WEB-005 moved from FAIL to PASS. KI-020 is verified locally. The catalogue has 68 PASS, 0 FAIL, 4 BLOCKED, 229 NOT RUN and 2 NOT APPLICABLE. The four founder-dependent dispositions and the existing production-readiness limitations remain recorded. Anonymous audit attribution stays open for production, refresh audit stays deferred, and D-057 rollout prerequisites still apply.
+
+**Verdict: NOT READY FOR CONTROLLED DEMO RC.** Current-build physical Android acceptance over trusted HTTPS remains outstanding. Founder acceptance and exact-SHA remote CI for the dashboard delta are pending. TASK-QA-001 stays IN_PROGRESS. No staging, commit, push, merge, deployment, or UAT or production database operations occurred.
 
 ## Historical Slice 1 task definition (2026-12-18)
 

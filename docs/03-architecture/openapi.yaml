@@ -1479,7 +1479,10 @@ paths:
       tags: [Dashboard]
       operationId: getDashboardSummary
       summary: HR dashboard summary
-      description: Headcount, present today, late today, and pending leave requests for the tenant.
+      description: >-
+        Read-only counters for the verified principal's tenant. Requires
+        dashboard:read:tenant (Company Admin or HR Admin). Today is the
+        server's calendar date in the tenant default timezone, with UTC fallback.
       responses:
         '200':
           description: Summary
@@ -1487,6 +1490,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DashboardSummary'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -2120,16 +2125,25 @@ components:
 
     DashboardSummary:
       type: object
+      additionalProperties: false
       required: [employee_count, present_today, late_today, pending_leave_requests]
       properties:
         employee_count:
           type: integer
+          minimum: 0
+          description: Employees in ACTIVE, PROBATION, or CONTRACT status.
         present_today:
           type: integer
+          minimum: 0
+          description: Distinct employees with a first clock-in on the persisted daily projection matching the dashboard date.
         late_today:
           type: integer
+          minimum: 0
+          description: Present employees whose matching daily projection has the persisted late flag.
         pending_leave_requests:
           type: integer
+          minimum: 0
+          description: Leave requests in PENDING status across the tenant.
 
     EmployeeStatus:
       type: string

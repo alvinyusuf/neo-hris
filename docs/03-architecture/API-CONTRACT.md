@@ -4,7 +4,7 @@ type: api-contract-index
 status: proposed
 owner: SA
 created: 2026-12-15
-updated: 2026-12-29
+updated: 2026-12-30
 tags: [hris, api, openapi, rest]
 ---
 
@@ -136,6 +136,27 @@ Detailed schemas are in `openapi.yaml`. Summary:
 - `CompanySettings`: tenant profile and policy defaults (single resource).
 - `Employee`: canonical EMP fields. `user_id` is **read-only and derived** from `users.employee_id`; `deactivated_at` is server-managed; `tenant_id` is never returned (it comes from the principal).
 - `EmployeeAccount` (D-029): `user_id`, `employee_id`, `email`, `role`, `status`, `must_change_password`, `created_at`. It never contains a password or password hash.
+
+### Dashboard summary
+
+`GET /dashboard/summary` returns four nonnegative integers for the authenticated
+principal's tenant. Company Admin and HR Admin have `dashboard:read:tenant`.
+Manager and Employee receive `403`. A client-supplied tenant selector receives
+`400 TENANT_CONTEXT_FORBIDDEN`.
+
+| Field | Definition |
+|---|---|
+| `employee_count` | Employees in `ACTIVE`, `PROBATION`, or `CONTRACT` status. |
+| `present_today` | Distinct employees whose persisted daily attendance row for the dashboard date contains a first clock-in. An OUT-only row contributes zero. |
+| `late_today` | The subset of present employees with `is_late = true` on the same persisted daily row. |
+| `pending_leave_requests` | Leave requests currently in `PENDING` status across the tenant, independent of the request date range. |
+
+The dashboard date is the server's current calendar date in the tenant default
+timezone, with UTC fallback. ATT matches that date to the stored `work_date`.
+Work-location timezone resolution for writing attendance days follows D-055.
+At a timezone boundary a location's projected work date may differ from the
+tenant dashboard date. Attendance and leave counts are independent of the
+current employee status filter used for headcount. See [[HRIS-MVP-demo]].
 
 ## 6. Validation rules
 
@@ -343,3 +364,5 @@ Canonical EMP contract, 2026-12-18. These are design-level acceptance criteria; 
 | 2026-12-18 | Contract reconciliation: AMB-02 finalized (`AUTH_PASSWORD_POLICY` = `400`; `422 VALIDATION_FAILED` only for non-policy validation) and AMB-04 finalized (`sid` = refresh-token family id, chained by `replaced_by_session_id`). | SA |
 | 2026-12-20 | D-049: login contract aligned to mandatory canonical `company_code` for Web/Mobile/API (`LoginRequest` required), registered `COMPANY_CODE_REQUIRED` (400), and removed the ambiguity-without-code meaning from `AUTH_INVALID_CREDENTIALS`. OpenAPI aligned; `AUTH_ATTEMPT_IN_PROGRESS` remains unregistered (M5). | orchestrator |
 | 2026-12-29 | Registered AUTH_REFRESH_UNAVAILABLE under D-057 and clarified Manager self-list scope under D-058. | SA |
+| 2026-12-29 | Defined the four tenant dashboard aggregates and the dashboard date boundary. | BE |
+| 2026-12-30 | Documented the dashboard's rejection of client-supplied tenant context. | orchestrator |

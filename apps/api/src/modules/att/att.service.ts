@@ -113,6 +113,17 @@ export class AttService {
     private readonly retention: AttendanceRetentionService,
   ) {}
 
+  async countDashboardAttendance(tenantId: string, now: Date): Promise<{ present: number; late: number }> {
+    const tenant = await this.repository.findTenant(tenantId);
+    const workDate = zonedWorkDate(now, resolveTimezone(null, tenant?.defaultTimezone));
+    // The daily projection has one row per tenant, employee, and work date.
+    const counts = await this.repository.countCheckInsByLateness(tenantId, workDate);
+    return {
+      present: counts.reduce((total, row) => total + row._count._all, 0),
+      late: counts.find((row) => row.isLate)?._count._all ?? 0,
+    };
+  }
+
   async clock(
     type: AttendanceEventType,
     principal: AuthPrincipal,

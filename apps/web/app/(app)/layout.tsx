@@ -7,6 +7,7 @@ import { bootstrapSession, logout } from "@/lib/api";
 import { usePrincipal } from "@/lib/use-session";
 
 const NAV = [
+  { href: "/dashboard", label: "Dashboard", permission: "dashboard:read:tenant" },
   { href: "/employees", label: "Karyawan", permission: "employee:read:own" },
   { href: "/attendance", label: "Kehadiran", permission: "attendance_event:read:self" },
   { href: "/leave", label: "Cuti", permission: "leave_request:read:own" },

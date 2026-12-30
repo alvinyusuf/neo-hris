@@ -27,7 +27,7 @@ export const PERMISSIONS = {
   attendancePolicyManage: 'attendance_policy:manage',
   attendanceConfigManage: 'attendance_config:manage',
   companySettingsManage: 'company_settings:manage',
-  dashboardRead: 'dashboard:read',
+  dashboardRead: 'dashboard:read:tenant',
   auditLogRead: 'audit_log:read',
 } as const;
 
