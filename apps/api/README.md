@@ -1,6 +1,15 @@
+---
+id: API-README
+type: engineering-guide
+status: draft
+owner: orchestrator
+tags: [hris]
+updated: 2026-12-30
+---
+
 # @neo-hris/api
 
-NestJS modular-monolith API for Neoprism HRIS. This is the Slice 1 scaffold: health endpoint, Prisma baseline schema, and empty SYS/EMP/ORG/ATT/LEV/RPT module shells. No attendance or leave business logic is implemented here yet.
+NestJS modular-monolith API for Neora. This is the Slice 1 scaffold: health endpoint, Prisma baseline schema, and empty SYS/EMP/ORG/ATT/LEV/RPT module shells. No attendance or leave business logic is implemented here yet.
 
 ## Requirements
 
@@ -71,3 +80,9 @@ prisma/
   schema.prisma           Slice 1 baseline schema
   migrations/README.md    migration notes (partial unique indexes)
 ```
+
+## Change history
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-30 | Updated the product display name under D-059. | orchestrator |

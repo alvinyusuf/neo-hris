@@ -1,4 +1,15 @@
-# Neoprism HRIS — Multi-Agent Project Foundation v2.1
+---
+id: REPOSITORY-README
+type: operating-guide
+status: draft
+owner: orchestrator
+tags: [hris]
+updated: 2026-12-30
+---
+
+# Neora
+
+Neora is the HRIS product owned by NEOPRISM. See [[NEORA-PRODUCT-IDENTITY]] for terminology, technical identifiers and historical references. The accepted Controlled Demo RC scope is recorded in [[HRIS-MVP-demo]].
 
 This package includes OpenCode specialist agents, Obsidian-compatible project docs/templates, and a repository-backed persistent memory lifecycle.
 
@@ -20,3 +31,9 @@ This package includes OpenCode specialist agents, Obsidian-compatible project do
 The repository is the shared durable store. New sessions and subagents must explicitly read relevant memory files; no hidden chat context is assumed to transfer. Specialists report proposed updates; the orchestrator verifies and consolidates snapshots. See `orchestrator/memory/README.md` and [[MEMORY-PROTOCOL]].
 
 Memory summaries are not substitutes for approved requirements, architecture contracts, task records, Git history, or test evidence. Never store secrets or real employee personal data.
+
+## Change history
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-30 | Introduced the official Neora identity and demo scope. | orchestrator |

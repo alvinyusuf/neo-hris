@@ -4,14 +4,14 @@ type: engineering-guide
 status: draft
 owner: orchestrator
 created: 2026-12-18
-updated: 2026-12-29
+updated: 2026-12-30
 tags: [hris, development]
 ---
 
 # Development Guide
 
 Engineering documentation is written in English (D-013). This guide covers local
-setup for the Neoprism HRIS monorepo. Product and business documentation lives in
+setup for the Neora monorepo (`neo-hris`). Product and business documentation lives in
 `docs/`.
 
 ## 1. Prerequisites
@@ -259,3 +259,4 @@ database.
 | Date | Change | Author |
 |---|---|---|
 | 2026-12-29 | Documented successor key prerequisites, safe launcher target selection and the trusted HTTPS requirement for physical GPS acceptance. | orchestrator |
+| 2026-12-30 | Updated product display name under D-059. | orchestrator |

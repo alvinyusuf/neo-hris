@@ -4,7 +4,7 @@ type: system-design
 status: draft
 owner: mobile-engineer
 created: 2026-12-17
-updated: 2026-12-29
+updated: 2026-12-30
 tags: [hris, mobile, flutter, ess, architecture]
 ---
 
@@ -15,7 +15,7 @@ tags: [hris, mobile, flutter, ess, architecture]
 ## 1. Context and scope
 
 ### 1.1 Purpose
-Define the architecture of the Neoprism HRIS mobile ESS app so the MVP demo journey can run on a real device ([[HRIS-MVP-demo]] §2) on a foundation that can grow into the commercial product.
+Define the architecture of the Neora mobile ESS app so the MVP demo journey can run on a real device ([[HRIS-MVP-demo]] §2) on a foundation that can grow into the commercial product.
 
 ### 1.2 Product context
 - The mobile app is **Employee-only** self-service. The web app (Next.js) serves HR Admin, Manager, Company Admin, and administrative flows ([[HRIS-MVP-demo]] §5). Responsibilities are not mixed (D-010).
@@ -390,3 +390,4 @@ Status enum values shown to the user come from the server contract (TODO) and ar
 | 2026-12-18 | Reviewed founder decisions D-029–D-033. D-029 (Employee provisioning) and D-031 (Manager detail-only) are web/admin concerns with no mobile behavior change; the app remains Employee-only. D-032 confirmed the ADR-004 token/session defaults already reflected in §8. Added IP-privacy guidance (D-033) to §2.1, §8.6, and §9. | mobile-engineer |
 | 2026-12-18 | Fixed L-5 under D-034: clarified the `AUTH_SESSION_REVOKED` parenthetical to "(logout, admin reset, password change in another session family, or admin revocation)", and documented in §8.4 that the app keeps its current session family after its own successful password change (no local session clear). | mobile-engineer |
 | 2026-12-29 | Documented transient AUTH_REFRESH_UNAVAILABLE handling for refresh retries and session restore. | mobile-engineer |
+| 2026-12-30 | Updated product display name under D-059. | orchestrator |

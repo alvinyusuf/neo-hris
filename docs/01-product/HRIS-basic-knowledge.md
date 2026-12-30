@@ -1,10 +1,12 @@
 ---
+tags: [hris, product]
 id: HRIS-PRODUCT-001
 type: product-overview
 status: draft
 owner: PM
-version: 0.4
-updated: 2026-12-18
+version: 0.5
+created: 2026-12-17
+updated: 2026-12-30
 tags:
   - hris
   - product
@@ -12,13 +14,13 @@ aliases:
   - HRIS Basic Knowledge
 ---
 
-# HRIS — Basic Knowledge Project
+# Neora — Gambaran Produk
 
-> Status: Draf v0.4. Bagian bertanda **(usulan)** belum diputuskan dan perlu dikonfirmasi. Revisi v0.4: §2 diselaraskan dengan set peran MVP yang disetujui (D-005, D-025).
+> Status: Draf v0.5. Bagian bertanda **(usulan)** belum diputuskan dan perlu dikonfirmasi. Nama produk telah disetujui melalui D-059.
 
 ## 1. Ringkasan
 
-HRIS (Human Resource Information System) ini adalah aplikasi untuk mengelola data karyawan, organisasi, kehadiran, cuti, dan administrasi HR dalam satu sistem.
+Neora adalah Human Resource Information System (HRIS) milik NEOPRISM untuk mengelola data karyawan, organisasi, kehadiran, cuti, dan administrasi HR dalam satu sistem. Ketentuan nama produk tercatat di [[NEORA-PRODUCT-IDENTITY]].
 
 Tujuan produk:
 
@@ -384,9 +386,17 @@ Teknisnya, modul aktif dan masa berlaku dibaca dari **license key** yang ditanda
 
 ---
 
+## Change history
+
+| Tanggal | Perubahan | Penulis |
+|---|---|---|
+| 2026-12-18 | Revisi v0.4 menyelaraskan §2 dengan set peran MVP yang disetujui (D-005, D-025). | PM |
+| 2026-12-30 | Revisi v0.5 menerapkan nama Neora (D-059). Visi, urutan pengerjaan, dan status usulan tetap berlaku. | PM |
+
 ## Related knowledge
 
 - [[INDEX]]
+- [[NEORA-PRODUCT-IDENTITY]]
 - [[HRIS-MVP-demo]]
 - [[GLOSSARY]]
 - [[DECISION-REGISTER]]

@@ -9,7 +9,13 @@ tags: [active-work, memory]
 
 # Active Work
 
-## Current stabilization work (2026-12-30)
+## Product Experience Refinement
+
+| Task | Status | Next action |
+|---|---|---|
+| [[TASK-PRODUCT-001]] | REVIEW | Founder reviews the uncommitted reconciliation and decides which brand and sequence proposals to approve. |
+
+## Closed stabilization work (2026-12-30)
 
 | Task | Status | Next action |
 |---|---|---|
@@ -46,3 +52,9 @@ Founder decisions D-025–D-037 registered 2026-12-18. QA designed 303 MVP test 
 - Status values: `BACKLOG`, `READY`, `IN_PROGRESS`, `REVIEW`, `BLOCKED`, `DONE`.
 - Move completed detail to task records/issues; do not accumulate finished work here.
 - Link each task to its canonical record.
+
+## Change history
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-30 | Added the product identity review gate. | orchestrator |

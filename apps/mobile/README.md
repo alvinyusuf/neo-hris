@@ -1,6 +1,15 @@
-# Neo HRIS Mobile (ESS)
+---
+id: MOBILE-README
+type: engineering-guide
+status: draft
+owner: orchestrator
+tags: [hris]
+updated: 2026-12-30
+---
 
-Flutter/Dart employee self-service app for Neo HRIS. Employee-only; the web app
+# Neora Mobile (ESS)
+
+Flutter/Dart employee self-service app for Neora. Employee-only; the web app
 (Next.js) serves HR Admin, Manager, and Company Admin flows.
 
 ## Status
@@ -62,3 +71,9 @@ flutter run --dart-define=API_BASE_URL=https://<your-api-host>
 - Access token: in memory only.
 - Refresh token: platform secure storage (iOS Keychain / Android Keystore).
 - Shared preferences must never be used for tokens or credentials.
+
+## Change history
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-30 | Updated the product display name under D-059. | orchestrator |

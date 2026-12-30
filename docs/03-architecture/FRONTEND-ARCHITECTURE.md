@@ -4,7 +4,7 @@ type: system-design
 status: draft
 owner: FE
 created: 2026-12-17
-updated: 2026-12-29
+updated: 2026-12-30
 tags: [hris, frontend, nextjs, architecture, web]
 ---
 
@@ -16,7 +16,7 @@ tags: [hris, frontend, nextjs, architecture, web]
 
 ### 1.1 Purpose
 
-Define how the Neoprism HRIS **web** application is structured, how it authenticates against the backend, how it fetches and mutates data, how it presents the MVP screens, and how it is tested. It is a design document, not implementation evidence.
+Define how the Neora **web** application is structured, how it authenticates against the backend, how it fetches and mutates data, how it presents the MVP screens, and how it is tested. It is a design document, not implementation evidence.
 
 ### 1.2 In scope (web)
 
@@ -555,3 +555,4 @@ Aligned with [[TEST-STRATEGY]].
 | 2026-12-18 | Applied founder decisions D-029–D-033: added the `user:provision` Employee-account provisioning flow on employee detail with a fixed Employee role, permission gating, states, and audit note (§6.1.11, endpoint TODO); limited status/rehire UI to basic profile management with deferred transitions hidden or disabled (D-030); made Manager access detail-only with no employee list (D-031); recorded ADR-004 defaults as the baseline with no UI change (D-032); and confirmed no raw IP display (D-033). Removed OQ-FE-14 and added OQ-FE-15 for the unpublished provisioning contract. | FE |
 | 2026-12-18 | Reconciled §6.1.11 with the published provisioning contract `POST /employees/{id}/account` (`user:provision`): `email` + admin-supplied `temporary_password`, server-fixed Employee role, `201` with the Employee account and no plaintext password, `403` for other roles, cross-tenant `404`, duplicate-link `409`. Removed OQ-FE-15 as resolved. | FE |
 | 2026-12-29 | Aligned Manager Karyawan navigation and existing read-only scopes with the D-031 clarification in D-058. | FE |
+| 2026-12-30 | Updated product display name under D-059. | orchestrator |

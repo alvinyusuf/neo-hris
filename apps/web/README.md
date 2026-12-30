@@ -1,6 +1,15 @@
+---
+id: WEB-README
+type: engineering-guide
+status: draft
+owner: orchestrator
+tags: [hris]
+updated: 2026-12-30
+---
+
 # @neo-hris/web
 
-Next.js App Router frontend for Neoprism HRIS (web).
+Next.js App Router frontend for Neora (web).
 
 ## Requirements
 
@@ -55,3 +64,9 @@ lib/
 - No business rules live in the UI; the backend remains authoritative.
 - Permission gating, shared Zod schemas, and the provisioning flow described in
   the frontend architecture are not implemented in this scaffold.
+
+## Change history
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-30 | Updated the product display name under D-059. | orchestrator |
