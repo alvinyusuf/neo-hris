@@ -1,7 +1,7 @@
 ---
 id: NEORA-COMPONENT-CATALOG
 type: product-brief
-status: proposed
+status: approved
 owner: ui-ux-designer
 created: 2026-12-31
 updated: 2026-12-31
@@ -22,7 +22,7 @@ Desainer produk, BA, SA, serta tim Web dan Android pada tahap yang diotorisasi.
 
 Setiap pola dapat dipakai kembali dengan struktur, keadaan, dan perilaku aksesibel yang konsisten. Komponen menerima data dan status dari alur terkait.
 
-## Usulan
+## Spesifikasi yang disetujui
 
 | ID / komponen | Struktur dan varian | Keadaan dan pedoman interaksi | Contoh paritas |
 |---|---|---|---|
@@ -52,7 +52,7 @@ Setiap pola dapat dipakai kembali dengan struktur, keadaan, dan perilaku aksesib
 
 ### Prioritas, properti, ukuran dan binding
 
-Semua entri berstatus **PROPOSED**, dengan ID sebagai kontrak desain lintas platform. Satuan usulan adalah CSS px untuk Web dan dp untuk dimensi Android, dengan sp untuk teks. Ukuran kontrol menunjuk area interaksi dan merupakan minimum desain, sehingga wrap dan text scaling dapat memperbesar dimensi. Default Web 44 untuk kontrol utama dan Android 48; variasi ukuran tidak mengurangi target yang berlaku. Peran token mengikuti katalog. Hover hanya untuk pointer yang mendukungnya. Gunakan kontrol platform dan semantik native saat tersedia.
+Semua keluarga disetujui sebagai spesifikasi desain NDS V0.1 dalam D-067, dengan ID sebagai kontrak desain lintas platform. Satuan usulan adalah CSS px untuk Web dan dp untuk dimensi Android, dengan sp untuk teks. Ukuran kontrol menunjuk area interaksi dan merupakan minimum desain, sehingga wrap dan text scaling dapat memperbesar dimensi. Default Web 44 untuk kontrol utama dan Android 48; variasi ukuran tidak mengurangi target yang berlaku. Peran token mengikuti katalog. Hover hanya untuk pointer yang mendukungnya. Gunakan kontrol platform dan semantik native saat tersedia.
 
 | ID / prioritas | Properti, sizing dan token | Adaptasi serta anti-pattern |
 |---|---|---|
@@ -103,7 +103,7 @@ Validasi aksesibilitas pada komposisi nyata, termasuk fokus, teks besar, kontras
 
 ## Keputusan yang diperlukan dari founder
 
-Tinjau pola yang diusulkan sebelum pekerjaan desain layar atau penggunaan dalam implementasi.
+Katalog disetujui. Workflows baru, penggunaan C12 yang bersyarat, desain layar dan implementasi memerlukan otorisasi sesuai tahap. Artefak editable Figma belum diverifikasi.
 
 ## Dokumen terkait
 
@@ -114,3 +114,4 @@ Tinjau pola yang diusulkan sebelum pekerjaan desain layar atau penggunaan dalam 
 | Tanggal | Perubahan | Penulis |
 |---|---|---|
 | 2026-12-31 | Menyusun katalog komponen untuk fondasi UX-02. | ui-ux-designer |
+| 2026-12-31 | Mencatat persetujuan founder atas spesifikasi desain NDS V0.1 dan batas verifikasi. | orchestrator |

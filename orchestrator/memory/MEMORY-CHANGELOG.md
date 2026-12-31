@@ -10,6 +10,10 @@ tags: [memory, changelog]
 
 # Memory Changelog
 
+## 2026-12-31 - UX-02.1 founder acceptance and manual preflight
+
+Recorded approvals D-065–D-069 and marked UX-02.1 DONE within [[TASK-UX-003]]. Founder selected manual Figma editor authoring and is the designated operator. UX-02.2 and the overall task remain BLOCKED pending [[NEORA-NDS-FIGMA-AUTHORING-GUIDE|preflight evidence]] and separate authoring authorization.
+
 ## 2026-12-31 - UX-02.1 specification review
 
 Verified the published NDS specification commit and registered two internal milestones under [[TASK-UX-003]]. [[NEORA-NDS-FOUNDER-REVIEW]] is ready for founder review. UX-02.2 and the overall task remain BLOCKED on editable Figma authoring and verification.

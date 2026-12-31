@@ -20,7 +20,7 @@ tags: [project-state, memory]
 - [[TASK-PRODUCT-002]] is DONE and integrated through PR #4. The founder accepted the working masters, [[NEORA-COLOR-PALETTE|V0.2]], and the direction recorded in D-060 through D-064. Earlier feature checkpoint and workflow evidence remain in the task record.
 - [[TASK-UX-001]] is DONE and integrated through PR #5. The accepted nine-route Web inventory and 21 entries retain all eight OPEN gaps and the recorded QA dispositions. Earlier feature publication evidence remains in the task record.
 - [[TASK-UX-002]] is DONE and integrated through PR #6. Five Mobile routes, 17 parity entries, and six V3 surfaces remain accepted. All seven Mobile and eight Web gaps remain OPEN. Existing QA dispositions and historical publication records are preserved.
-- [[TASK-UX-003]] remains BLOCKED overall. The five proposed NDS specifications were published on the feature branch at `e1c38db2f959968df951f0ec6588602bafafbe1e`. UX-02.1 is in REVIEW with [[NEORA-NDS-FOUNDER-REVIEW|five pending approval packages]]. UX-02.2 remains BLOCKED on editable Figma authoring and verification. UX-03 and implementation remain gated.
+- [[TASK-UX-003]] remains BLOCKED overall. UX-02.1 is DONE. Founder approved the five packages published at `ae1595385e6a1fddcb0317f671b4296365366deb` as NDS V0.1 (D-065–D-069). UX-02.2 is BLOCKED pending [[NEORA-NDS-FIGMA-AUTHORING-GUIDE|manual preflight]], with founder as operator. Closure documentation remains local. UX-03 and implementation remain gated.
 - PR #1 merged feature HEAD `a5bf362a5ee7b32362e364cc5d51abfddd55c2a0` into main at `8ffe2d410acfc1b9c2737403a1b50f3fc2b2fdd9`, the starting point for `qa/mvp-stabilization`.
 - Backend, Web and Android support the correlated employee, GPS attendance and leave workflow. [[TASK-UAT-001]] passed 13/13. Functional acceptance covers the recorded scenario. Independent QA, security assurance and release authorization remain separate gates.
 - [[TASK-QA-001]] tracks fresh regression, focused defect reproduction and CI evidence. M2 and M3 keep their closed dispositions and M5 remains accepted. Approved policies are in [[DECISION-REGISTER]].
@@ -83,3 +83,4 @@ Record inspection date, branch/commit, verified capabilities with evidence, inco
 | 2026-12-31 | Recorded the published UX-01B baseline and founder-accepted closure. | orchestrator |
 | 2026-12-31 | Verified the PR #6 main baseline and recorded the UX-02 Figma blocker. | orchestrator |
 | 2026-12-31 | Recorded the published NDS specs and internal milestone statuses. | orchestrator |
+| 2026-12-31 | Recorded approved NDS V0.1 and the pending manual Figma preflight. | orchestrator |

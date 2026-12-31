@@ -1,22 +1,22 @@
 ---
 id: NEORA-DESIGN-TOKENS
 type: system-design
-status: proposed
+status: approved
 owner: ui-ux-designer
 created: 2026-12-31
 updated: 2026-12-31
 tags: [neora, nds, design-tokens]
 ---
 
-# Neora Design System — Usulan Token V0.1
+# Neora Design System — Spesifikasi Token V0.1
 
 ## Konteks dan batas
 
-Web HR didahulukan, diikuti Android ESS. D-060–D-064 menetapkan master merek, acuan V0.2, urutan desain, target WCAG 2.2 AA dan tinjauan token. [[NEORA-COLOR-PALETTE]] tetap menjadi rujukan fill aset serta asal warna. Token berikut adalah usulan aplikasi untuk [[TASK-UX-003]], tanpa perubahan runtime, API, data, atau peran.
+Web HR didahulukan, diikuti Android ESS. D-060–D-064 menetapkan master merek, acuan V0.2, urutan desain, target WCAG 2.2 AA dan tinjauan token. [[NEORA-COLOR-PALETTE]] tetap menjadi rujukan fill aset serta asal warna. Token NDS V0.1 berikut disetujui sebagai spesifikasi desain melalui D-065–D-067 untuk [[TASK-UX-003]]. Brand V0.2 tetap menjadi versi terpisah. Verifikasi Figma dan runtime masih terbuka.
 
 ## Lapisan warna
 
-| Peran | Token | Nilai usulan |
+| Peran | Token | Nilai desain disetujui |
 |---|---|---|
 | Merek | `brand.*` | Ikuti persis enam fill V0.2 dan pasangan wordmark/latar kerja pada [[NEORA-COLOR-PALETTE]]. |
 | Permukaan | `ui.background`, `ui.surface`, `ui.surface.subtle`, `ui.surface.info` | `#F1F4FF`, `#FFFFFF`, `#F9FBFC`, `#EDF2FE` |
@@ -64,7 +64,7 @@ Gunakan nama dot-path dengan namespace `primitive`, `ui`, `semantic`, atau `comp
 | `primitive.brand.inverse-wordmark` | `#F8FAFC` |
 | `primitive.brand.inverse-backdrop` | `#111727` |
 
-Primitive `primitive.brand.*` merekam fill V0.2 dan referensi latar invers. Latar primer merek memakai `primitive.neutral.50`. Aset SVG tetap menjadi sumber visual. Semua alias UI di bawah berstatus PROPOSED.
+Primitive `primitive.brand.*` merekam fill V0.2 dan referensi latar invers. Latar primer merek memakai `primitive.neutral.50`. Aset SVG tetap menjadi sumber visual. Semua alias UI berikut disetujui untuk spesifikasi desain Light.
 
 | Alias COLOR | Referensi |
 |---|---|
@@ -107,7 +107,7 @@ Primitive `primitive.brand.*` merekam fill V0.2 dan referensi latar invers. Lata
 | `semantic.neutral.foreground` | `primitive.neutral.600` |
 | `semantic.neutral.background` | `primitive.neutral.100` |
 
-Overlay modal menggunakan `ui.scrim.base` dengan `opacity.scrim = 0.48` (FLOAT; usulan). Fungsi scrim adalah memisahkan modal, bukan permukaan teks. Ukur komposit aktual bila teks atau kontrol tetap terlihat di sekitarnya. Destructive menggunakan merah default, dengan penanda garis atau ukuran untuk interaksi; jangan mengurangi kontras dengan opacity. Untuk tombol secondary, gunakan batas esensial `ui.border.control`; selected memakai penanda `ui.action.selected.indicator` plus label/state programatik.
+Overlay modal menggunakan `ui.scrim.base` dengan `opacity.scrim = 0.48` (FLOAT). Fungsi scrim adalah memisahkan modal, bukan permukaan teks. Ukur komposit aktual bila teks atau kontrol tetap terlihat di sekitarnya. Destructive menggunakan merah default, dengan penanda garis atau ukuran untuk interaksi; jangan mengurangi kontras dengan opacity. Untuk tombol secondary, gunakan batas esensial `ui.border.control`; selected memakai penanda `ui.action.selected.indicator` plus label/state programatik.
 
 Contoh alias khusus komponen jika reuse membutuhkan override adalah `component.button.primary.background → ui.primary` dan `component.field.border.invalid → semantic.danger.foreground`. Gunakan alias semantik langsung bila perilaku sama. Tidak ada loop atau alias antarplatform.
 
@@ -125,7 +125,7 @@ Rasio dihitung dari luminansi relatif sRGB WCAG, yaitu `(Lterang + 0.05) / (Lgel
 | Aksi utama hover | `#253247` | 12.92 | 12.44 | 11.76 | 11.52 |
 | Aksi utama pressed | `#080F1C` | 19.17 | 18.47 | 17.46 | 17.10 |
 
-Muted Slate lama gagal untuk teks biasa pada Ice dan Info. Slate Border gagal untuk batas esensial; pakai `ui.border.control`. Indikator fokus terang dan tautan lolos pada empat permukaan. Gunakan ring minimal 2 unit visual usulan dengan jarak 2 unit; pada kontrol gelap di permukaan terang jarak memakai warna permukaan sehingga ring tetap terukur terhadap latar terang. Pada area navy pakai ring putih dengan jarak berwarna navy. Putih terhadap warna aksi default, hover dan pressed masing-masing 17.79, 12.92, dan 19.17. Perbedaan fill antar-state kecil, sehingga gunakan garis, ikon, atau perubahan bentuk yang jelas bila state perlu dibedakan; jangan turunkan opacity untuk tombol sedang diproses.
+Muted Slate lama gagal untuk teks biasa pada Ice dan Info. Slate Border gagal untuk batas esensial; pakai `ui.border.control`. Indikator fokus terang dan tautan lolos pada empat permukaan. Gunakan ring minimal 2 unit visual dengan jarak 2 unit; pada kontrol gelap di permukaan terang jarak memakai warna permukaan sehingga ring tetap terukur terhadap latar terang. Pada area navy pakai ring putih dengan jarak berwarna navy. Putih terhadap warna aksi default, hover dan pressed masing-masing 17.79, 12.92, dan 19.17. Perbedaan fill antar-state kecil, sehingga gunakan garis, ikon, atau perubahan bentuk yang jelas bila state perlu dibedakan; jangan turunkan opacity untuk tombol sedang diproses.
 
 | `semantic.<role>.foreground/background` | Depan | Latar | Rasio | Makna |
 |---|---|---|---:|---|
@@ -153,7 +153,7 @@ Figur utama Royal Blue, Graphite dan Soft Indigo pada Cloud masing-masing 8.58, 
 
 ## Tipografi
 
-Inter diusulkan untuk konsistensi Web dan Mobile, dengan fallback `system-ui, sans-serif` di Web dan font platform di Flutter. Sumber resmi Inter memakai SIL Open Font License 1.1. Sebelum bundling, pilih versi rilis dan sertakan pemberitahuan hak cipta serta lisensi distribusi tersebut. Jika memodifikasi, periksa syarat Reserved Font Name yang dinyatakan pada distribusi terpilih. [Lisensi resmi Inter](https://github.com/rsms/inter/blob/master/LICENSE.txt)
+Inter disetujui sebagai arah tipografi untuk konsistensi Web dan Mobile, dengan fallback `system-ui, sans-serif` di Web dan font platform di Flutter. Sumber resmi Inter memakai SIL Open Font License 1.1. Sebelum bundling, pilih versi rilis dan sertakan pemberitahuan hak cipta serta lisensi distribusi tersebut. Jika memodifikasi, periksa syarat Reserved Font Name yang dinyatakan pada distribusi terpilih. [Lisensi resmi Inter](https://github.com/rsms/inter/blob/master/LICENSE.txt)
 
 | Token | Ukuran / tinggi baris | Bobot | Pemakaian |
 |---|---|---:|---|
@@ -167,19 +167,19 @@ Inter diusulkan untuk konsistensi Web dan Mobile, dengan fallback `system-ui, sa
 | `type.supporting` | 12 / 16 | 400 | Bantuan dan metadata hanya bila tetap terbaca saat uji skala |
 | `type.numeric` | 24 / 32 | 600 | Metric; gunakan angka tabular jika tersedia |
 
-Pertimbangkan 14/20 untuk metadata tabel Web yang padat dan pertahankan 16/24 sebagai default body/input yang mudah dibaca. Display 32/40 dievaluasi pada 600 dan 700; 700 usulan untuk judul pembuka terbatas. Pakai letter spacing default font. Gunakan rem di Web dan ukuran teks yang mengikuti skala sistem di Flutter. Validasi nama/konten ID dan EN, angka, pembesaran, dan perubahan jarak baris tanpa memotong isi atau menyembunyikan aksi. Pakai angka tabular untuk pembandingan bila tersedia. Bandingkan Inter dengan fallback system-first untuk biaya loading dan perbedaan metrik. Rencana mendatang adalah font Web teroptimasi dan fallback selama pemuatan serta bundel Android versi yang dikunci. Belum ada font yang ditambahkan.
+Pertimbangkan 14/20 untuk metadata tabel Web yang padat dan pertahankan 16/24 sebagai default body/input yang mudah dibaca. Display 32/40 dievaluasi pada 600 dan 700; 700 disetujui untuk judul pembuka terbatas. Pakai letter spacing default font. Gunakan rem di Web dan ukuran teks yang mengikuti skala sistem di Flutter. Validasi nama/konten ID dan EN, angka, pembesaran, dan perubahan jarak baris tanpa memotong isi atau menyembunyikan aksi. Pakai angka tabular untuk pembandingan bila tersedia. Bandingkan Inter dengan fallback system-first untuk biaya loading dan perbedaan metrik. Rencana mendatang adalah font Web teroptimasi dan fallback selama pemuatan serta bundel Android versi yang dikunci. Belum ada font yang ditambahkan.
 
 ## Tata letak, bentuk, ikon dan gerak
 
 - `space.<n>` (FLOAT): 4, 8, 12, 16, 20, 24, 32, 40, 48, 64. Gunakan 4–8 inline, 12–16 antarfield, 16–24 isi kartu, 24–32 antarbagian, 16/24/40 padding kontainer berdasarkan lebar. Inset berasal dari platform. Kontrol Web ditargetkan ≥44 CSS px dan Android ≥48 dp, terpisah dari ukuran ikon. WCAG 2.2 AA 2.5.8 menilai target minimum 24 × 24 CSS px atau pengecualian kriterianya.
 - `radius.<n>` (FLOAT): 0 untuk permukaan edge-to-edge, 4 untuk aksen kecil, 8 kontrol, 12 kartu, 16 panel/dialog, penuh untuk chip (setengah tinggi aktual). `border.default = 1`, `border.emphasis = 2` (FLOAT). Gunakan warna kontrol untuk batas esensial.
-- `elevation.base` 0 (tanpa bayangan), `elevation.raised` efek Web offset 0/1, blur 2, navy 10% (Android 1 dp), `elevation.popover` 0/4 blur 16 navy 16% (Android 4 dp), `elevation.dialog` 0/8 blur 24 navy 20% (Android 8 dp), `elevation.overlay` scrim dan levelling di atas surface. Terapkan efek sebagai style, dengan warna dan skala berbeda yang tetap usulan. Selalu sediakan batas yang terukur saat diperlukan.
+- `elevation.base` 0 (tanpa bayangan), `elevation.raised` efek Web offset 0/1, blur 2, navy 10% (Android 1 dp), `elevation.popover` 0/4 blur 16 navy 16% (Android 4 dp), `elevation.dialog` 0/8 blur 24 navy 20% (Android 8 dp), `elevation.overlay` scrim dan levelling di atas surface. Terapkan efek sebagai style, sesuai skala desain masing-masing platform. Selalu sediakan batas yang terukur saat diperlukan.
 - `icon`: 16 pendukung, 20 aksi padat, 24 navigasi. Pakai ikon garis yang konsisten. Beri nama aksesibel pada tombol ikon dan sembunyikan ikon dekoratif dari pembaca layar. Pertahankan simbol merek asli.
 - `motion`: 0 reduced, 120 ms feedback, 200 ms pergantian ringan dan 280 ms transisi panel. Hormati preferensi pengurangan gerak; status dan hasil aksi tersedia segera melalui teks, fokus dan pengumuman yang relevan.
 
 ## Pemetaan implementasi mendatang
 
-Di Web, petakan token semantik ke CSS custom properties seperti `--ui-text-secondary`, `--ui-border-control`, dan `--semantic-danger-foreground`. Di Flutter Material 3, petakan `ui.primary`/invers ke `primary`/`onPrimary`, `ui.surface`/teks utama ke `surface`/`onSurface`, dan garis kontrol ke `outline`. Simpan warna status dan fokus khusus dalam ekstensi tema agar kontras pasangan tetap eksplisit. Periksa state overlay secara terpisah setelah komposit. Pemetaan ini bersifat dokumentasi; integrasi mengikuti persetujuan founder dan audit [[NEORA-UX-PARITY-PLAN]].
+Di Web, petakan token semantik ke CSS custom properties seperti `--ui-text-secondary`, `--ui-border-control`, dan `--semantic-danger-foreground`. Di Flutter Material 3, petakan `ui.primary`/invers ke `primary`/`onPrimary`, `ui.surface`/teks utama ke `surface`/`onSurface`, dan garis kontrol ke `outline`. Simpan warna status dan fokus khusus dalam ekstensi tema agar kontras pasangan tetap eksplisit. Periksa state overlay secara terpisah setelah komposit. Pemetaan ini bersifat dokumentasi; integrasi memerlukan otorisasi implementasi tersendiri dan mengikuti audit [[NEORA-UX-PARITY-PLAN]].
 
 ## Dokumen terkait
 
@@ -190,3 +190,4 @@ Di Web, petakan token semantik ke CSS custom properties seperti `--ui-text-secon
 | Tanggal | Perubahan | Penulis |
 |---|---|---|
 | 2026-12-31 | Menyusun usulan token dan mengukur kontras warna solid. | SA |
+| 2026-12-31 | Mencatat persetujuan founder atas spesifikasi desain NDS V0.1 dan batas verifikasi. | orchestrator |

@@ -1,7 +1,7 @@
 ---
 id: QA-REPORT-NEORA-DESIGN-001
 type: test-report
-status: proposed
+status: approved
 owner: BA
 created: 2026-12-31
 updated: 2026-12-31
@@ -12,7 +12,7 @@ tags: [hris, ux, validation]
 
 ## Cakupan pengujian
 
-UX-02 TASK-UX-003 menelusuri komponen usulan terhadap matriks paritas Web dan Mobile ESS. Urutan validasi Web lebih dulu, kemudian Mobile. Pemeriksaan kolom terakhir adalah skenario penerimaan yang diusulkan. Status semua skenario tersebut **belum dijalankan**. ID, bukti historis dan disposisi asli diwarisi dari matriks dan [[QA-SCENARIO-TRACEABILITY]].
+UX-02 TASK-UX-003 menelusuri komponen yang disetujui D-067 terhadap matriks paritas Web dan Mobile ESS. Urutan validasi Web lebih dulu, kemudian Mobile. D-068 menyetujui persyaratan evaluasi NDS V0.1. Kolom terakhir berisi skenario penerimaan yang direncanakan. Status semua skenario tersebut **belum dijalankan**. ID, bukti historis dan disposisi asli diwarisi dari matriks dan [[QA-SCENARIO-TRACEABILITY]].
 
 ## Lingkungan
 
@@ -22,7 +22,7 @@ Pemeriksaan dokumentasi pada baseline audit. Validasi implementasi memerlukan bu
 
 ### Web
 
-| ID matriks | Komponen usulan | Invarian | Skenario penerimaan tertunda |
+| ID matriks | Komponen yang disetujui | Invarian | Skenario penerimaan tertunda |
 |---|---|---|---|
 | WEB-PAR-001 | NDS-C05, NDS-C13 | Entry kembali menuju Login | Buka URL akar tanpa sesi. Pastikan tidak ada perubahan entry atau redirect. |
 | WEB-PAR-002 | NDS-C01, NDS-C02, NDS-C08 | Kode perusahaan, email dan password; kegagalan generik | Periksa label yang persisten, keyboard, focus dan pengumuman kesalahan. |
@@ -48,7 +48,7 @@ Pemeriksaan dokumentasi pada baseline audit. Validasi implementasi memerlukan bu
 
 ### Mobile ESS
 
-| ID matriks | Komponen usulan | Invarian | Skenario penerimaan tertunda |
+| ID matriks | Komponen yang disetujui | Invarian | Skenario penerimaan tertunda |
 |---|---|---|---|
 | MOB-PAR-001 | NDS-C05, NDS-C13, NDS-C15 | Welcome tetap REFERENCE ONLY | Gunakan master V0.2 bila desain Welcome mendapat otorisasi terpisah; pertahankan gate sesi. |
 | MOB-PAR-002 | NDS-C05, NDS-C09, NDS-C11 | Arah startup, secure storage dan retry | Periksa restore normal/kosong/503 dan pemulihan perangkat. |
@@ -110,7 +110,7 @@ Bukti backend tidak memberi bukti presentasi atau aksesibilitas UI. Bukti satu a
 
 ## Rekomendasi
 
-Tinjau fondasi dan kontras, pilih pola minimum dari prioritas Web, serta selesaikan authoring/inspeksi Figma sebelum penerimaan penuh. UX-03 dan implementasi memerlukan otorisasi berbeda. Ketika validasi runtime diotorisasi, catat lingkungan, langkah, hasil aktual, bukti, dan gap sisa setiap skenario.
+Gunakan spesifikasi yang disetujui dan selesaikan preflight lalu authoring/inspeksi Figma sebelum penerimaan penuh. Lihat [[NEORA-NDS-FIGMA-AUTHORING-GUIDE]]. UX-03 dan implementasi memerlukan otorisasi berbeda. Ketika validasi runtime diotorisasi, catat lingkungan, langkah, hasil aktual, bukti, dan gap sisa setiap skenario.
 
 ## Dokumen terkait
 
@@ -122,3 +122,4 @@ Tinjau fondasi dan kontras, pilih pola minimum dari prioritas Web, serta selesai
 |---|---|---|
 | 2026-12-31 | Menautkan 38 baris paritas ke komponen usulan dan skenario validasi. | BA |
 | 2026-12-31 | Mencatat validator kontras, target AA, batas Figma, dan status QA yang dipertahankan. | orchestrator |
+| 2026-12-31 | Mencatat persetujuan founder atas spesifikasi desain NDS V0.1 dan batas verifikasi. | orchestrator |

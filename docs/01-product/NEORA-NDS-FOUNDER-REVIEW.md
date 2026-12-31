@@ -1,7 +1,7 @@
 ---
 id: NDS-FOUNDER-REVIEW-001
 type: product-brief
-status: proposed
+status: approved
 owner: orchestrator
 created: 2026-12-31
 updated: 2026-12-31
@@ -12,15 +12,15 @@ tags: [neora, nds, ux, founder-review]
 
 ## Tujuan dan batas penerimaan
 
-**DESIGN FIRST — IMPLEMENTATION LATER. MVP FIRST — REFINEMENT LATER.** UX-02.1 menyiapkan lima paket yang dapat disetujui atau direvisi secara independen. Ini adalah ringkasan keputusan dari lima spesifikasi usulan yang sudah terbit pada commit `e1c38db2f959968df951f0ec6588602bafafbe1e`. 27 primitive warna, 38 alias, 16 keluarga komponen, 21 entri Web, 17 entri Mobile, dan sepuluh aset asli tetap menjadi baseline. Dokumen sumber tetap mengendalikan rincian. Tidak ada perubahan nilai atau inventaris yang diusulkan di luar baseline. Slice awal adalah urutan authoring, sehingga komponen di luar slice tetap tercatat.
+**DESIGN FIRST — IMPLEMENTATION LATER. MVP FIRST — REFINEMENT LATER.** Founder menyetujui kelima paket UX-02.1 dari baseline review ae1595385e6a1fddcb0317f671b4296365366deb. D-065–D-069 berlaku untuk NDS V0.1, terpisah dari brand V0.2. Ini adalah ringkasan keputusan dari lima spesifikasi usulan yang sudah terbit pada commit `e1c38db2f959968df951f0ec6588602bafafbe1e`. 27 primitive warna, 38 alias, 16 keluarga komponen, 21 entri Web, 17 entri Mobile, dan sepuluh aset asli tetap menjadi baseline. Dokumen sumber tetap mengendalikan rincian. Tidak ada perubahan nilai atau inventaris yang diusulkan di luar baseline. Slice awal adalah urutan authoring, sehingga komponen di luar slice tetap tercatat.
 
 | Paket | Pokok | Rekomendasi | Bukti | Status founder |
 |---|---|---|---|---|
-| NDS-R-A | Arsitektur dan warna (P1, P2) | Primitive → semantic Light → alias komponen selektif, dengan batas penggunaan kontras | [[NEORA-DESIGN-TOKENS]] | PENDING |
-| NDS-R-B | Tipografi, jarak, bentuk (P3, P4, P5) | Inter + fallback platform, body 16/24, ritme 4 unit dan dimensi adaptif | [[NEORA-DESIGN-TOKENS]] · [[NEORA-PLATFORM-ADAPTATION]] | PENDING |
-| NDS-R-C | Komponen dan interaksi (P6, P7) | Pertahankan 16 keluarga dan authoring sesuai alur prioritas | [[NEORA-COMPONENT-CATALOG]] · [[NEORA-DESIGN-VALIDATION]] | PENDING |
-| NDS-R-D | Platform dan aksesibilitas (P8, P10) | Web-first, semantik bersama dan adaptasi native, dengan spesifikasi untuk target D-063 | [[NEORA-PLATFORM-ADAPTATION]] · [[NEORA-DESIGN-VALIDATION]] | PENDING |
-| NDS-R-E | Figma dan cara authoring (P9) | Sembilan halaman, reuse dulu, slice manual bila akses editor terverifikasi, kemudian perluas setelah verifikasi | [[NEORA-DESIGN-SYSTEM-FOUNDATION]] · rencana slice di bawah | PENDING |
+| NDS-R-A | Arsitektur dan warna (P1, P2) | Primitive → semantic Light → alias komponen selektif, dengan batas penggunaan kontras | [[NEORA-DESIGN-TOKENS]] | APPROVED |
+| NDS-R-B | Tipografi, jarak, bentuk (P3, P4, P5) | Inter + fallback platform, body 16/24, ritme 4 unit dan dimensi adaptif | [[NEORA-DESIGN-TOKENS]] · [[NEORA-PLATFORM-ADAPTATION]] | APPROVED |
+| NDS-R-C | Komponen dan interaksi (P6, P7) | Pertahankan 16 keluarga dan authoring sesuai alur prioritas | [[NEORA-COMPONENT-CATALOG]] · [[NEORA-DESIGN-VALIDATION]] | APPROVED |
+| NDS-R-D | Platform dan aksesibilitas (P8, P10) | Web-first, semantik bersama dan adaptasi native, dengan spesifikasi untuk target D-063 | [[NEORA-PLATFORM-ADAPTATION]] · [[NEORA-DESIGN-VALIDATION]] | APPROVED |
+| NDS-R-E | Figma dan cara authoring (P9) | Sembilan halaman, reuse dulu, slice manual bila akses editor terverifikasi, kemudian perluas setelah verifikasi | [[NEORA-DESIGN-SYSTEM-FOUNDATION]] · rencana slice di bawah | APPROVED |
 
 ## NDS-R-A — Arsitektur dan warna
 
@@ -50,7 +50,7 @@ Pertahankan dua koleksi utama `NDS Primitives / Value` dan `NDS Semantics / Ligh
 
 Bukti sRGB dari katalog yang terbit: Muted Slate `#64748B` gagal sebagai teks sekunder di Ice/Info (4.33/4.25), sedangkan `#475569` lulus (6.90/6.76). `#E2E8F0` pada empat surface berada di 1.10–1.23 sehingga cocok hanya sebagai divider dekoratif apabila garis tidak dibutuhkan untuk mengenali kontrol. `#64748B` sebagai batas kontrol mencapai 4.25–4.76. Fokus biru di surface terang 5.98–6.70. Label aksi primer pada default/hover/pressed mencapai 17.79/12.92/19.17. Success/Warning pada Info generik gagal (4.47/4.48). Pakai pasangan status sendiri dan label teks. Hasil spesifikasi tidak menjamin kombinasi komposit, focus not obscured, atau tampilannya pada implementasi.
 
-**Pertanyaan A:** Setujui arsitektur Light, peran dan nilai UI di atas, serta pembatasan pairing kontras, atau tentukan peran yang perlu direvisi?
+**Disetujui — D-065 — Arsitektur dan warna.**
 
 ## NDS-R-B — Tipografi, jarak, dan bentuk
 
@@ -79,7 +79,7 @@ Gunakan tracking default dan angka tabular jika tersedia. Body 16/24 tetap defau
 
 Nilai jarak dan bentuk dapat dibawa ke CSS serta ThemeData tanpa menyamakan dimensi desktop dan touch. Utamakan batas surface daripada bayangan berlebih. Ukuran usulan harus tetap memungkinkan text scale dan reflow.
 
-**Pertanyaan B:** Setujui Inter sebagai kandidat, body 16/24, serta skala adaptif di atas, atau pilih system-first atau ukuran tertentu untuk ditinjau?
+**Disetujui — D-066 — Tipografi, jarak, dan bentuk.**
 
 ## NDS-R-C — Komponen dan interaksi
 
@@ -106,7 +106,7 @@ Pertahankan konsolidasi 16 keluarga. Gunakan ikon Material yang ada di Android d
 
 ID Cxx merujuk ke NDS-Cxx. Library minimum setelah slice: author C01–04, C07–11, C13, C05–06, C14–16 sesuai kebutuhan yang tercatat. Dashboard memakai C04/09/10/11/14/15. Karyawan dan provisioning memakai C01/02/03/06/08/16. Approval cuti memakai C01/06/07/08. Login Mobile memakai C01/02/08/11/13/15, presensi C01/04/06/08/09/11, cuti C01/03/04/06/07/08/10, dan profil C01/04/06/08/14. C12 bersyarat dan dapat memakai pola platform. Checkbox, radio, tab dan avatar tetap ditunda sampai ada kebutuhan yang dibuktikan. Keuntungan reuse dibanding pemisahan setiap pattern adalah lebih sedikit kombinasi dan lebih konsisten, dengan trade-off spesifikasi properti dan adapter perlu lengkap.
 
-**Pertanyaan C:** Setujui 16 keluarga, prioritas per alur, konsolidasi kontrol, dan arah ikon/motion, atau sebutkan keluarga yang perlu penyesuaian?
+**Disetujui — D-067 — Komponen dan interaksi.**
 
 ## NDS-R-D — Platform dan aksesibilitas
 
@@ -116,7 +116,7 @@ Android mengutamakan CTA terjangkau ibu jari, ruang vertikal terkendali, 48 × 4
 
 Rekomendasi layout adaptif mempertahankan Admin Web dan self-service Android tanpa memaksa tabel ke Mobile. Trade-off yang diterima adalah verifikasi kedua adapter secara terpisah. Bukti saat ini adalah kontras terhitung dan spesifikasi statis. Inspeksi Figma, browser, Flutter, teknologi bantu, serta perangkat masih terpisah. Tidak ada klaim konformansi. Target D-063 sudah disetujui. Pemetaan 38 entri mengikat state dan scope ke bukti. [[NEORA-DESIGN-VALIDATION]]
 
-**Pertanyaan D:** Setujui persyaratan desain dan kriteria evaluasi platform ini sebagai cara mengejar target D-063, atau minta revisi pada kriteria tertentu?
+**Disetujui — D-068 — Platform dan aksesibilitas.**
 
 ## NDS-R-E — Arsitektur dan strategi Figma
 
@@ -130,7 +130,7 @@ Pertahankan struktur sembilan halaman: 00 Cover & Documentation, 01 Brand Assets
 
 Fakta yang diketahui tentang akun/file berasal dari sesi historis dan error Starter. Edit rights, policy development plugin, kapasitas collections/modes dan lokasi draft belum terverifikasi; dokumentasi API membuktikan adanya method, sedangkan kelayakan akun memerlukan preflight. Starter memiliki batas file/folder dan fitur team library. Plugin lokal tidak mengubah entitlement plan. [MCP rate limits](https://developers.figma.com/docs/figma-mcp-server/rate-limits-access/) · [Starter plan](https://help.figma.com/hc/en-us/articles/13838684089751-Starter-plan-overview) · [Plugin setup](https://developers.figma.com/docs/plugins/plugin-quickstart-guide/) · [Variables](https://developers.figma.com/docs/plugins/working-with-variables/) · [Component properties](https://developers.figma.com/docs/plugins/working-with-component-properties/)
 
-**Pertanyaan E:** Setujui sembilan halaman dan strategi slice manual setelah akses editor diverifikasi, atau pilih menunggu MCP atau meminta proposal implementasi plugin terpisah? Persetujuan paket tidak membuktikan authoring tersedia.
+**Disetujui — D-069 — Figma dan authoring manual oleh founder.**
 
 ### Rancangan plugin bersyarat
 
@@ -158,7 +158,7 @@ Slice lulus saat dua koleksi dan alias terverifikasi; instance mempertahankan bi
 
 Semua WEB-GAP-01–08 dan MOB-GAP-001–007 tetap OPEN. TC-ATT-018, TC-ATT-013, TC-LEV-033 dan TC-EMP-037 tetap BLOCKED. TC-MOB-003/006/007/008 tetap NOT RUN untuk kriteria penuh. UAT 13/13 dan penerimaan perangkat 7/7 mempertahankan batas historis. Sembilan rute Web, lima rute Flutter, enam surface V3, dan Welcome reference-only tidak berubah. Penerimaan paket tidak mengubah D-058–D-064, kebijakan, atau status tugas sebelumnya.
 
-UX-02.1 dapat ditinjau terpisah. UX-02.2 tetap BLOCKED hingga metode authoring/edit rights/kemampuan verifikasi terbukti dan slice diotorisasi. UX-02 keseluruhan tetap BLOCKED. Tahap berikutnya mengharuskan penyelesaian dan penerimaan UX-02, publikasi dan integrasi terverifikasi, serta otorisasi terpisah.
+UX-02.1 DONE setelah penerimaan founder. Founder memilih editor manual dan menjadi operator (D-069). Lihat [[NEORA-NDS-FIGMA-AUTHORING-GUIDE]]. UX-02.2 tetap BLOCKED hingga metode authoring/edit rights/kemampuan verifikasi terbukti dan slice diotorisasi. UX-02 keseluruhan tetap BLOCKED. Tahap berikutnya mengharuskan penyelesaian dan penerimaan UX-02, publikasi dan integrasi terverifikasi, serta otorisasi terpisah.
 
 ## Dokumen terkait
 
@@ -169,3 +169,4 @@ UX-02.1 dapat ditinjau terpisah. UX-02.2 tetap BLOCKED hingga metode authoring/e
 | Tanggal | Perubahan | Penulis |
 |---|---|---|
 | 2026-12-31 | Menggabungkan P1–P10 menjadi lima paket founder, membandingkan metode Figma, dan menetapkan slice verifikasi usulan. | orchestrator |
+| 2026-12-31 | Mencatat persetujuan founder atas spesifikasi desain NDS V0.1 dan batas verifikasi. | orchestrator |

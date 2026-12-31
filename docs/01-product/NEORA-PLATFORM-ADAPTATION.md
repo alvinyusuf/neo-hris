@@ -1,7 +1,7 @@
 ---
 id: NEORA-PLATFORM-ADAPTATION
 type: product-brief
-status: proposed
+status: approved
 owner: ui-ux-designer
 created: 2026-12-31
 updated: 2026-12-31
@@ -22,7 +22,7 @@ Tim desain produk dan reviewer yang menilai rancangan bagi empat peran MVP di We
 
 Urutan Web-first dipertahankan. Setiap adaptasi menjaga tugas, akses, dan konteks dari audit yang diterima.
 
-## Usulan
+## Spesifikasi adaptasi yang disetujui
 
 | Pola | Web HR | Android ESS |
 |---|---|---|
@@ -71,7 +71,7 @@ Pola navigasi Android, perilaku Back/resume, dan komposisi viewport kecil perlu 
 
 ## Keputusan yang diperlukan dari founder
 
-Tinjau usulan adaptasi, lalu otorisasi perancangan UX-03 secara terpisah.
+D-068 menyetujui spesifikasi adaptasi NDS V0.1. Verifikasi editor, browser, Android dan teknologi bantu masih terbuka. UX-03 memerlukan otorisasi terpisah.
 
 ## Dokumen terkait
 
@@ -82,3 +82,4 @@ Tinjau usulan adaptasi, lalu otorisasi perancangan UX-03 secara terpisah.
 | Tanggal | Perubahan | Penulis |
 |---|---|---|
 | 2026-12-31 | Mendokumentasikan adaptasi platform dan contoh komposisi UX-02. | ui-ux-designer |
+| 2026-12-31 | Mencatat persetujuan founder atas spesifikasi desain NDS V0.1 dan batas verifikasi. | orchestrator |

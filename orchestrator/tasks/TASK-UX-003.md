@@ -55,13 +55,21 @@ Founder mengotorisasi pemisahan review spesifikasi dari authoring Figma dalam TA
 
 | Milestone | Status | Gate berikutnya |
 |---|---|---|
-| UX-02.1 — Design Specification Review and Approval | REVIEW | Beralih dari IN PROGRESS setelah lima paket usulan siap. Founder dapat menyetujui atau meminta revisi tiap paket secara independen. |
-| UX-02.2 — Editable Figma Library Authoring and Verification | BLOCKED | Tunjukkan metode authoring dan verifikasi yang layak, lalu dapatkan otorisasi untuk slice. Blocker MCP sebelumnya tidak diuji ulang. |
-| TASK-UX-003 — UX-02 keseluruhan | BLOCKED | Penerimaan spesifikasi dan penyelesaian authoring editable masih diperlukan. |
+| UX-02.1 — Design Specification Review and Approval | DONE | Founder menyetujui lima paket melalui D-065–D-069. |
+| UX-02.2 — Editable Figma Library Authoring and Verification | BLOCKED — Preflight pending | Founder memilih editor manual dan menjadi operator. Buktikan target, kemampuan editor, dan pemeriksaan independen lalu dapatkan otorisasi authoring slice. |
+| TASK-UX-003 — UX-02 keseluruhan | BLOCKED | Authoring editable, verifikasi slice, dan gate ekspansi masih terbuka. |
 
 [[NEORA-NDS-FOUNDER-REVIEW]] mengonsolidasikan P1–P10 menjadi lima paket PENDING, membandingkan MCP, editor manual, dan plugin lokal, serta mengusulkan slice editable untuk menguji fondasi dan empat metric Dashboard. Lima spesifikasi terbit tetap usulan. Rekomendasi awal adalah slice manual jika editor dan hak akses telah diverifikasi, dengan MCP sebagai alternatif setelah akses dipulihkan. Tidak ada plugin, authoring Figma, atau UX-03 yang dimulai.
 
 Review independen delta UX-02.1 PASS. Tidak ada temuan Critical, High, Medium, atau Low yang belum terselesaikan. Lima paket, nilai katalog, 16 keluarga, dependensi alias slice, tujuh path dokumentasi, metadata, wikilink, perlindungan path, Git index kosong dan whitespace diperiksa. Kelima spesifikasi terbit tetap identik dengan commit fitur. Gate UX-02.2 tetap terbuka.
+
+## Penerimaan UX-02.1 dan preflight UX-02.2
+
+Working tree bersih saat mulai. Fetch mengonfirmasi HEAD lokal dan remote `feat/neora-design-system-foundation` pada `ae1595385e6a1fddcb0317f671b4296365366deb`, dua commit di depan dan nol commit di belakang `origin/main` di `c816d3e11607d6ba03d84c75eef1a394db5d9a0a`. Ada 12 path publik pada feature dan tujuh path pada increment review. Reviewer strategis melaporkan belum ada PR atau workflow push/pull_request pada feature SHA. Actions 52955363129 tetap bukti historis main.
+
+Founder menyetujui paket NDS-R-A hingga NDS-R-E dalam [[NEORA-NDS-FOUNDER-REVIEW]]. [[DECISION-REGISTER]] merekam D-065–D-069, dengan nilai spesifikasi NDS V0.1 tetap sesuai baseline publik dan master merek V0.2 tetap utuh. Founder memilih editor Figma manual dan menjadi operator. [[NEORA-NDS-FIGMA-AUTHORING-GUIDE]] menyediakan checklist target, kemampuan editor, bukti, instruksi slice, dan stop conditions. Semua pemeriksaan preflight dan acceptance slice masih NOT VERIFIED. Tidak ada Figma write, pemeriksaan ulang quota MCP, plugin, font bundling, atau pengujian runtime. Otorisasi authoring dan UX-03 tetap terpisah.
+
+Review independen delta penerimaan PASS dengan nol temuan Critical, High, atau Medium yang belum terselesaikan. Pemeriksaan mencakup lima keputusan unik, status dokumen dan milestone, kesamaan nilai token serta baris paritas, 14 path Markdown, 25 tautan baru, 10 aset identik byte, path terlindungi, Git index kosong, dan whitespace. Panduan terverifikasi terhadap tabel 12 primitive dan 17 alias, empat style, kombinasi 8/6/2 dan empat label Dashboard. Temuan ini adalah verifikasi dokumentasi.
 
 ## Riwayat perubahan
 
@@ -69,3 +77,4 @@ Review independen delta UX-02.1 PASS. Tidak ada temuan Critical, High, Medium, a
 |---|---|---|
 | 2026-12-31 | Mendaftarkan spesifikasi UX-02 pada baseline PR #6 dan mencatat blocker Figma. | orchestrator |
 | 2026-12-31 | Mencatat publikasi spesifikasi, memisahkan gate milestone, dan menyiapkan lima paket tinjauan founder. | orchestrator |
+| 2026-12-31 | Menutup UX-02.1 dengan D-065–D-069 dan mencatat preflight manual UX-02.2. | orchestrator |

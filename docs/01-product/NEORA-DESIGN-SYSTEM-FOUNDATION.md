@@ -1,7 +1,7 @@
 ---
 id: NDS-FOUNDATION-001
 type: product-brief
-status: proposed
+status: approved
 owner: orchestrator
 created: 2026-12-31
 updated: 2026-12-31
@@ -12,7 +12,7 @@ tags: [neora, nds, design, ux]
 
 ## Tujuan dan bukti
 
-**DESIGN FIRST — IMPLEMENTATION LATER. MVP FIRST — REFINEMENT LATER.** UX-02 mendefinisikan fondasi sistem desain untuk Neora HRIS milik NEOPRISM. Mulai dengan Dashboard, Karyawan/provisioning, dan approval cuti Web. Adaptasi Android ESS memakai pola semantik yang sama dengan interaksi native. D-060–D-064 dalam [[DECISION-REGISTER]] mengatur aset, V0.2, Web-first, target WCAG 2.2 AA, dan keputusan yang ditangguhkan. Katalog ini berstatus usulan untuk founder.
+**DESIGN FIRST — IMPLEMENTATION LATER. MVP FIRST — REFINEMENT LATER.** UX-02 mendefinisikan fondasi sistem desain untuk Neora HRIS milik NEOPRISM. Mulai dengan Dashboard, Karyawan/provisioning, dan approval cuti Web. Adaptasi Android ESS memakai pola semantik yang sama dengan interaksi native. D-060–D-064 dalam [[DECISION-REGISTER]] mengatur aset, V0.2, Web-first, target WCAG 2.2 AA, dan keputusan yang ditangguhkan. Fondasi NDS V0.1 disetujui melalui D-065–D-069. V0.2 tetap versi terpisah untuk master merek.
 
 ## Inventaris UX-02A
 
@@ -22,7 +22,7 @@ tags: [neora, nds, design, ux]
 | Android ESS V3 dan brand board PNG | Reference-only | Gunakan komposisi dan hierarki sebagai arahan. Welcome dan bottom navigation tetap referensi. `MOB-PAR-001` bukan layar implementasi. |
 | Figma file Android ESS, key `tWVoUkFnnpSKZpS3H8xotT`, node awal `0:1` dari URL | Unverified untuk halaman/frame, component sets, variants, styles dan collections | Sesi berhasil dibuka. `get_metadata`, `get_libraries`, dan probe Plugin API `use_figma` mengembalikan batas panggilan Starter, `INVALID_ARGUMENT`. Inventaris aset Figma dan kemampuan tulis tidak dapat diverifikasi. |
 | Community Task Management | Reference-only | Catat sebagai inspirasi historis, tanpa menyalin karya, mengimpor komponen, atau menerbitkan aset pihak ketiga. |
-| `apps/web/app/globals.css:3–12,42–57,99–151,171–217` | Reuse with refinement dan consolidate duplicate | Pertahankan semantik HTML, skip link, fokus, status, dan reduced motion. Jadikan kelas card, stack, field, status, table wrapper, skeleton dan CSS variables bahan migrasi desain. Nilai CSS saat ini merekam baseline produk, sementara token NDS masih usulan. |
+| `apps/web/app/globals.css:3–12,42–57,99–151,171–217` | Reuse with refinement dan consolidate duplicate | Pertahankan semantik HTML, skip link, fokus, status, dan reduced motion. Jadikan kelas card, stack, field, status, table wrapper, skeleton dan CSS variables bahan migrasi desain. Nilai CSS saat ini merekam baseline produk, sementara token NDS telah disetujui sebagai spesifikasi desain. |
 | `apps/web/app/(app)/layout.tsx`, Dashboard, Employee, Leave, Settings | Platform-specific; replace presentation with proposed NDS components setelah otorisasi | Shell berbasis izin, tombol/form lokal, tabel dan page-level feedback. Katalog dapat menyatukan pola visual tanpa mengubah route, hak, atau callback aplikasi. |
 | `apps/web/package.json` | Unverified untuk pustaka ikon eksternal yang mungkin tersedia di Figma | Manifest dependensi Web tidak mencantumkan pustaka ikon UI khusus. Evaluasi aset dan lisensi sebelum mengadopsi keluarga ikon baru. |
 | `apps/mobile/lib/main.dart:25–33`, `apps/mobile/pubspec.yaml:27–28` | Platform-specific dan reuse with refinement | Baseline Material 3 dengan seed `#2E5AAC` dan Material icons. Tidak ada bundel font NDS atau sumber logo yang dinyatakan pada pubspec. Adaptasi kelak memakai ThemeData/ColorScheme/TextTheme, tanpa mengganti pola native yang sesuai. |
@@ -41,9 +41,9 @@ Model Light tunggal. Pertahankan fon, warna, jarak, radius, border, elevasi, iko
 
 **Status: BLOCKED.** Belum ada file NDS baru, page, node, variable, style, component, variant atau composition Figma yang dibuat atau diverifikasi. Sesi Figma yang terbuka menunjukkan akses pembentukan sesi, sedangkan read/inventory dan Plugin API authoring masih tertahan oleh kuota. ID dari file referensi berasal dari URL. Publikasi library dan perubahan sharing di luar otorisasi.
 
-| Page usulan | Materi editable dan pemeriksaan |
+| Page yang disetujui | Materi editable dan pemeriksaan |
 |---|---|
-| 00 — Cover & Documentation | Scope, versi usulan, tautan empat spesifikasi, status penerimaan dan petunjuk penggunaan. |
+| 00 — Cover & Documentation | Scope, versi spesifikasi, tautan empat spesifikasi, status penerimaan dan petunjuk penggunaan. |
 | 01 — Brand Assets | Impor keenam SVG dan kedua PNG ikon secara utuh, dalam frame referensi dengan latar primer dan invers. Tempatkan kedua PNG papan sebagai referensi. Bandingkan dimensi/fill terhadap inventaris; jangan redraw. |
 | 02 — Foundations | Koleksi `NDS Primitives` (Value), `NDS Semantics` (Light) dan opsional alias komponen jika benar-benar dibutuhkan. Tipe COLOR/FLOAT/STRING sesuai katalog; gaya teks berdasarkan family/size/weight/line-height; effect styles untuk peran elevasi. Gunakan nama token dot-path di spesifikasi, ubah titik menjadi slash di Figma dan simpan ID asli di deskripsi. |
 | 03 — Shared Components | Master dan component sets dari [[NEORA-COMPONENT-CATALOG]]. Auto Layout, slot bernama, properti text/boolean/instance swap, variants hanya untuk kombinasi relevan. Bind warna, radius dan spacing ke variabel dengan scope yang sesuai. |
@@ -63,7 +63,7 @@ Urutan kerja setelah akses pulih:
 
 ## Paket keputusan founder
 
-Seluruh rekomendasi berikut berstatus **PROPOSED** dan memerlukan persetujuan founder. D-064 tetap berlaku dan tidak ada ID keputusan baru.
+Tabel berikut merekam P1–P10 yang diterima founder melalui D-065–D-069. Pemetaan paket dan baseline publik tercatat di [[NEORA-NDS-FOUNDER-REVIEW]]. Gate authoring dan verifikasi tetap terbuka. Lihat [[NEORA-NDS-FIGMA-AUTHORING-GUIDE]].
 
 | Usulan | Rekomendasi, alternatif dan trade-off | Bukti, dampak, dan gate |
 |---|---|---|
@@ -80,7 +80,7 @@ Seluruh rekomendasi berikut berstatus **PROPOSED** dan memerlukan persetujuan fo
 
 ## Cakupan dan dependensi
 
-[[HRIS-MVP-demo]] mengendalikan fitur. Acuan [[NEORA-WEB-FUNCTIONAL-PARITY-AUDIT]] dan [[NEORA-MOBILE-FUNCTIONAL-PARITY-AUDIT]] tetap diterima. Tidak ada perubahan kebijakan, route, aset, QA, CI, aplikasi, atau IA. Akses authoring Figma dan review paket keputusan menjadi dependensi sebelum UX-02 diterima secara penuh.
+[[HRIS-MVP-demo]] mengendalikan fitur. Acuan [[NEORA-WEB-FUNCTIONAL-PARITY-AUDIT]] dan [[NEORA-MOBILE-FUNCTIONAL-PARITY-AUDIT]] tetap diterima. Tidak ada perubahan kebijakan, route, aset, QA, CI, aplikasi, atau IA. Founder telah menerima lima paket. Founder menjadi operator editor manual. Target dan kemampuan authoring harus dibuktikan, lalu slice memerlukan otorisasi tersendiri sebelum UX-02 diterima secara penuh.
 
 ## Dokumen terkait
 
@@ -91,3 +91,4 @@ Seluruh rekomendasi berikut berstatus **PROPOSED** dan memerlukan persetujuan fo
 | Tanggal | Perubahan | Penulis |
 |---|---|---|
 | 2026-12-31 | Mencatat inventaris, arsitektur, prosedur manual Figma, dan paket usulan founder. | orchestrator |
+| 2026-12-31 | Mencatat persetujuan founder atas spesifikasi desain NDS V0.1 dan batas verifikasi. | orchestrator |
