@@ -17,7 +17,9 @@ tags: [active-work, memory]
 | [[TASK-PRODUCT-001]] and TASK-PRODUCT-001b | DONE | Founder closed both batches. PR #3 merged and exact-SHA main CI passed. See [[TASK-PRODUCT-002#Baseline dan kontinuitas]]. |
 | [[TASK-PRODUCT-002]] | DONE | Founder accepted the working masters and V0.2 baseline. PR #4 merged and exact-SHA main CI passed. |
 | [[TASK-UX-001]] | DONE | Founder accepted the Web parity baseline and PR #5 merged with exact-SHA main CI green. |
-| [[TASK-UX-002]] | DONE | Founder accepted the Mobile ESS baseline. Closure awaits manual publication and PR integration. UX-02 requires separate authorization. |
+| [[TASK-UX-002]] | DONE | Founder accepted the Mobile ESS baseline. Integrated through PR #6 with exact-SHA main CI green. |
+| [[TASK-UX-003]] | DONE | D-071 accepts the Web foundation. Await founder-controlled integration. |
+| [[NEORA-DESIGN-VALIDATION#Final QA & Accessibility Acceptance|Final QA & Accessibility Acceptance]] | BACKLOG | QA owns NDS-V03 manual verification (NOT RUN) after redesigned pages are implemented. |
 
 ## Closed stabilization work (2026-12-30)
 
@@ -71,3 +73,9 @@ Founder decisions D-025–D-037 registered 2026-12-18. QA designed 303 MVP test 
 | 2026-12-31 | Recorded founder acceptance and closed UX-01A. | orchestrator |
 | 2026-12-31 | Reconciled PR #5 integration and recorded the UX-01B review gate. | orchestrator |
 | 2026-12-31 | Recorded founder acceptance and closed UX-01B. | orchestrator |
+| 2026-12-31 | Reconciled PR #6 integration and recorded the UX-02 Figma authoring blocker. | orchestrator |
+| 2026-12-31 | Separated specification review from the Figma authoring gate. | orchestrator |
+| 2026-12-31 | Recorded UX-02.1 closure and the founder-operated preflight gate. | orchestrator |
+| 2026-12-31 | Opened the authorized Web implementation and retired UX-02.2. | orchestrator |
+| 2026-12-31 | Reconciled visual acceptance, passing regression and the remaining screen-reader gate. | orchestrator |
+| 2026-12-31 | Closed TASK-UX-003 and assigned the manual accessibility verification to QA. | orchestrator |

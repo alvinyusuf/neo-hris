@@ -4,7 +4,7 @@ type: engineering-guide
 status: draft
 owner: orchestrator
 tags: [hris]
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # @neo-hris/web
@@ -29,6 +29,24 @@ pnpm typecheck  # TypeScript, no emit
 ```
 
 Dependencies are installed once at the workspace root by the orchestrator. Do not run `pnpm install` inside this package.
+
+## Design system playground
+
+From the workspace root, start the development server and open
+[the NDS playground](http://127.0.0.1:3100/nds-playground).
+
+```sh
+pnpm --filter @neo-hris/web dev --hostname 127.0.0.1 --port 3100
+pnpm --filter @neo-hris/web exec playwright test --config playwright.nds.config.ts
+```
+
+The playground uses synthetic data and runs without the API or database. The
+route returns 404 outside development. The Playwright suite starts the
+development server if needed and saves screenshots under `test-results/nds`.
+
+Import `components/nds/tokens.css` from the consuming route or layout when
+adopting the reusable components. Inter 4.1 is loaded locally, with the upstream
+SIL OFL 1.1 notice beside the font. See [[NEORA-DESIGN-SYSTEM-FOUNDATION]].
 
 ## Environment
 
@@ -73,3 +91,4 @@ lib/
 |---|---|---|
 | 2026-12-30 | Updated the product display name under D-059. | orchestrator |
 | 2026-12-30 | Labelled the original scaffold map and limitations as historical. | orchestrator |
+| 2026-12-31 | Documented the Web design system playground and component tests. | orchestrator |

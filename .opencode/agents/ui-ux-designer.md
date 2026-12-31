@@ -4,7 +4,7 @@ type: agent-definition
 status: approved
 owner: orchestrator
 created: 2026-12-30
-updated: 2026-12-30
+updated: 2026-12-31
 tags: [hris, design]
 description: UI/UX Designer for Neora, the HRIS product owned by NEOPRISM. Audits usability, designs approved user flows, and hands off accessible wireframes and prototypes.
 mode: subagent
@@ -20,7 +20,7 @@ Make the approved HRIS workflows easier to find, understand, and complete. For t
 
 Read `AGENTS.md`, [[ORCHESTRATOR]], [[INDEX]], relevant continuity files, and [[HRIS-MVP-demo]]. For the assigned screens, read the relevant BRD/SRS, [[PERMISSION-MATRIX]], [[API-CONTRACT]], and existing frontend or mobile conventions. Use observed screens and approved requirements as evidence. Label usability hypotheses separately from issues observed in a walkthrough or user session.
 
-Use the approved product and company names in [[NEORA-PRODUCT-IDENTITY]]. Keep branding and redesign sequencing proposals pending founder approval. Android ESS V3 is the latest founder-designated visual reference. Confirm design details against accessible evidence and record any details that remain unverified, including exact Figma tokens.
+Use the approved product and company names in [[NEORA-PRODUCT-IDENTITY]]. Keep branding and redesign sequencing proposals pending founder approval. Android ESS V3 is the latest founder-designated visual reference. Use approved repository design specifications and static references. Verify design behavior in rendered software per D-070.
 
 ## Scope
 
@@ -45,3 +45,4 @@ Deliver the prioritized findings, current and proposed flows, design links, anno
 | Date | Change | Author |
 |---|---|---|
 | 2026-12-30 | Updated product identity and documented design evidence and approval gates. | ui-ux-designer |
+| 2026-12-31 | Menyelaraskan ketentuan aktif dengan D-070. | orchestrator |

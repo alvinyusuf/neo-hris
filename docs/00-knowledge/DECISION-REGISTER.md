@@ -85,6 +85,17 @@ Approved during project initialization after review of the Initialization Decisi
 | D-062 | Founder 2026-12-31 | Arah NDS dan urutan desain | Tetapkan Neora Design System (NDS) sebagai arah sistem desain bersama. Pertahankan Web-first dan strategi MVP FIRST — REFINEMENT LATER. Audit, desain lanjutan, dan implementasi memerlukan otorisasi tersendiri. Lihat [[NEORA-UX-PARITY-PLAN]]. | Product/Design |
 | D-063 | Founder 2026-12-31 | Target aksesibilitas | Adopsi WCAG 2.2 AA sebagai target desain. Pengukuran kontras dan evaluasi kepatuhan masih harus dilakukan. | Product/Design |
 | D-064 | Founder 2026-12-31 | Keputusan merek dan token yang ditunda | Tunda tipografi dan token final antarmuka aplikasi hingga UX-02. Tunda posisi produk dan tagline hingga tinjauan produk terpisah. Lihat [[NEORA-PRODUCT-IDENTITY]]. | Product/Design |
+| D-065 | Founder 2026-12-31, UX-02.1 | NDS-R-A — Arsitektur dan warna (P1, P2) | Setujui aset dan primitive → alias semantik Light → alias komponen selektif → spesifikasi bersama → adaptasi platform. Setujui 27 primitive dan 38 alias beserta nilai, target alias, serta pembatasan kontras [[NEORA-DESIGN-TOKENS]]. Master V0.2, bentuk/fill asli, dan pemisahan warna merek dari UI tetap berlaku. | Product/Design |
+| D-066 | Founder 2026-12-31, UX-02.1 | NDS-R-B — Tipografi, jarak, dan bentuk (P3, P4, P5) | Setujui Inter dan fallback platform, skala dengan body 16/24, angka tabular bila didukung, spacing, radius, border dan elevasi pada [[NEORA-DESIGN-TOKENS]]. Pertahankan rem Web dan text scaling Android. Verifikasi lisensi distribusi terpilih, bundling dan runtime mengikuti implementasi. | Product/Design |
+| D-067 | Founder 2026-12-31, UX-02.1 | NDS-R-C — Komponen dan interaksi (P6, P7) | Setujui NDS-C01–C16 beserta prioritas, variant, state dan adaptasinya dalam [[NEORA-COMPONENT-CATALOG]], termasuk sifat kondisional C12. Ukuran ikon 16/20/24 dan motion 120/200/280/0 ms mengikuti [[NEORA-DESIGN-TOKENS]]. Kontrol native dipertahankan sesuai platform. Pemilihan pustaka ikon eksternal dan perilaku produk baru berada di luar cakupan. | Product/Design |
+| D-068 | Founder 2026-12-31, UX-02.1 | NDS-R-D — Platform dan aksesibilitas (P8, P10) | Setujui kontrak semantik bersama, Web-first, adaptasi Android, target touch 48 × 48 dp, fokus, responsive reflow, text scaling dan state pada [[NEORA-PLATFORM-ADAPTATION]] dan [[NEORA-DESIGN-VALIDATION]]. D-063 tetap menetapkan WCAG 2.2 AA. Verifikasi browser, Flutter, teknologi bantu dan perangkat mengikuti implementasi masing-masing. | Product/Design |
+| D-069 | Founder 2026-12-31, UX-02.1 | NDS-R-E — Figma dan strategi authoring (P9) | Setujui sembilan page, discovery dan reuse, dua koleksi, styles, masters, variants, Auto Layout dan slice editable di [[NEORA-DESIGN-SYSTEM-FOUNDATION]]. Founder memilih editor manual dan menjadi operator. Preflight, kapabilitas variable/alias, verifikasi, slice dan ekspansi library merupakan bagian dari gate historis yang dibatalkan. V3, brand master, publikasi dan sharing dilindungi. **SUPERSEDED oleh D-070.** | Product/Design |
+| D-070 | Founder 2026-12-31 | Code-first — design consistency by specification | Gantikan D-069 sepenuhnya. Tutup penggunaan Figma setelah eksplorasi visual awal. Implementasikan NDS V0.1 dari spesifikasi/aset yang disetujui, Web-first, dengan review founder atas UI yang berjalan, verifikasi runtime, serta regresi paritas. D-065–D-068, Brand V0.2, sepuluh ekspor dan referensi statis Android ESS V3 tetap berlaku. Hanya keputusan founder eksplisit dapat mengaktifkan kembali Figma. | Product/Design |
+| D-071 | Founder 2026-12-31 | Penerimaan MVP fondasi Web NDS V0.1 | Terima increment awal. Pindahkan verifikasi manual pembaca layar NDS-V03 (NOT RUN) ke Final QA & Accessibility Acceptance setelah halaman desain ulang diimplementasikan. QA memiliki pelaksanaan dan bukti. Target WCAG 2.2 AA tetap berlaku. D-070 dan prasyarat kesiapan produksi tetap berlaku. Lihat [[NEORA-DESIGN-VALIDATION#Final QA & Accessibility Acceptance]]. | Product/QA |
+
+D-065–D-069 merekam penerimaan awal pada [baseline publik ae159538](https://github.com/alvinyusuf/neo-hris/commit/ae1595385e6a1fddcb0317f671b4296365366deb). D-070 menggantikan D-069. Disposisi dan gate aktif tercatat di [[TASK-UX-003]].
+
+Penerimaan pelaksanaan D-070 pada 2026-12-31: founder menyetujui visual fondasi Web NDS V0.1 dan komponen awal yang dirender pada playground di feature HEAD `0ea268803f3316de264bd41f670d0cce15f90164`. Penyempurnaan visual tambahan tidak diminta. Lihat [[TASK-UX-003]] untuk bukti verifikasi teknis dan status penutupan.
 
 Detailed business rules live in [[BRD-ATTENDANCE]], [[BRD-LEAVE]], and the SRS documents once authored. Canonical technical design lives in `docs/03-architecture/`.
 
@@ -103,7 +114,6 @@ On 2026-12-30 the founder approved the controlled MVP demo RC subject to final C
 
 | Item | Reason | Revisit when |
 |---|---|---|
-| Tipografi dan token final antarmuka (D-064) | Memerlukan evaluasi desain dan aksesibilitas | UX-02 |
 | Posisi produk dan tagline (D-064) | Di luar penerimaan master merek kerja | Tinjauan produk terpisah |
 | Final Basic/Pro package split and pricing | Not needed for the demo | Commercial planning |
 | Self-hosted licensing and support model | Post-demo commercial concern | After demo |
@@ -158,3 +168,7 @@ Use [[TEMPLATE-ADR]] for technical decisions and update this register with links
 | 2026-12-30 | Recorded founder approval for the controlled MVP demo RC after its exact-SHA CI gate. | orchestrator |
 | 2026-12-30 | Recorded the founder-approved product rename (D-059). | orchestrator |
 | 2026-12-31 | Recorded founder decisions D-060 through D-064 and linked the brand foundation closure. | orchestrator |
+| 2026-12-31 | Recorded founder approvals D-065 through D-069 for the UX-02.1 design specifications. | orchestrator |
+| 2026-12-31 | Recorded founder decision D-070 and supersession of D-069. | orchestrator |
+| 2026-12-31 | Recorded founder visual acceptance under D-070. | orchestrator |
+| 2026-12-31 | Recorded D-071 and the new owner and timing for manual NDS-V03 verification. | orchestrator |

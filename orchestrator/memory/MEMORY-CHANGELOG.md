@@ -10,6 +10,30 @@ tags: [memory, changelog]
 
 # Memory Changelog
 
+## 2026-12-31 — UX-02 MVP closure
+
+D-071 closes [[TASK-UX-003]] with verified evidence preserved. QA owns manual NDS-V03 (NOT RUN) at [[NEORA-DESIGN-VALIDATION#Final QA & Accessibility Acceptance]]. Web Dashboard Redesign is next after founder authorization.
+
+## 2026-12-31 — UX-02 final verification
+
+Founder approved the rendered Web foundation. [[TASK-UX-003]] records matching Git refs, passing authenticated regression, component and build gates, production isolation, and independent review. At that checkpoint, the task remained open for NDS-V03 screen-reader verification.
+
+## 2026-12-31 — D-070 code-first closure and Web foundation
+
+D-070 supersedes D-069 and retires all Figma execution gates. [[PROJECT-CONTEXT]] records the permanent instruction. [[TASK-UX-003]] tracks the rendered Web playground, Chromium evidence and founder review. Earlier entries are historical snapshots.
+
+## 2026-12-31 - UX-02.1 founder acceptance and manual preflight
+
+Recorded approvals D-065–D-069 and marked UX-02.1 DONE within [[TASK-UX-003]]. Founder selected manual Figma editor authoring and is the designated operator. UX-02.2 and the overall task remain BLOCKED pending [[NEORA-NDS-FIGMA-AUTHORING-GUIDE|preflight evidence]] and separate authoring authorization.
+
+## 2026-12-31 - UX-02.1 specification review
+
+Verified the published NDS specification commit and registered two internal milestones under [[TASK-UX-003]]. [[NEORA-NDS-FOUNDER-REVIEW]] is ready for founder review. UX-02.2 and the overall task remain BLOCKED on editable Figma authoring and verification.
+
+## 2026-12-31 - PR #6 integration and UX-02 specification work
+
+Verified the Mobile parity merge and exact-SHA main CI. [[TASK-UX-003]] records proposed NDS specifications and static contrast evidence. Figma MCP Starter limits block editable inventory and authoring. Earlier UX-01B publication context remains in [[TASK-UX-002]].
+
 ## 2026-12-31 - UX-01B founder acceptance and closure
 
 Marked [[TASK-UX-002]] DONE after founder acceptance of the Mobile baseline, V3 and Web mappings, evidence classifications, redesign constraints, and candidate NDS inputs. Open discrepancies and QA dispositions retain their status. The audit is published at feature SHA `2be563a8fde96200165a23cb6357c940272462e4`. The closure delta awaits manual publication and PR integration.

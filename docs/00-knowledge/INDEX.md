@@ -34,9 +34,20 @@ Entry point for project knowledge. Read this first, then follow only relevant li
 - [[NEORA-MOBILE-FUNCTIONAL-PARITY-AUDIT]] — Mobile route inventory, cross-platform parity, gaps and evidence.
 - [[NEORA-MOBILE-FUNCTIONAL-PARITY-MATRIX]] — Mobile action, permission, API, platform state and QA mappings.
 - [[NEORA-MOBILE-REDESIGN-CONSTRAINTS]] — Android ESS V3 alignment, native constraints, and candidate NDS inputs.
-- [[assets/brand/neora/README|Neora brand asset directory]] — master asset policy and pending exports.
+- [[TASK-UX-003]] — active Web-first NDS implementation and acceptance.
+- [[NEORA-DESIGN-SYSTEM-FOUNDATION]] — active code-first foundation and approved architecture.
+- [[NEORA-DESIGN-TOKENS]] — approved token catalog and contrast calculations.
+- [[NEORA-COMPONENT-CATALOG]] — approved component families and state specifications.
+- [[NEORA-PLATFORM-ADAPTATION]] — Web-first and Android design adaptations.
+- [[NEORA-DESIGN-VALIDATION]] — parity traceability and accessibility evaluation plan.
+- [[assets/brand/neora/README|Neora brand asset directory]] — master asset policy and ten accepted exports.
 - [[HRIS-basic-knowledge]] — product vision, modules, packages, stack, deployment, Indonesian context, proposals.
 - [[HRIS-MVP-demo]] — approved MVP scope with Annex A, demo journey, in/out scope, screens, tables, delivery sequence.
+
+### Historical design records
+
+- [[NEORA-NDS-FOUNDER-REVIEW]] — archived approval evidence for NDS V0.1 and the superseded D-069 workflow.
+- [[NEORA-NDS-FIGMA-AUTHORING-GUIDE]] — superseded preflight and authoring guidance retained for history.
 
 ## Business analysis
 - [[BRD-ATTENDANCE]] — attendance requirements and approved business rules.
@@ -120,3 +131,7 @@ A link marked TODO/planned is a forward reference, not proof the document exists
 | 2026-12-31 | Updated the UX-01A entry for founder acceptance and closure. | orchestrator |
 | 2026-12-31 | Indexed UX-01B audit, matrix, Android ESS V3 mapping, and constraints. | orchestrator |
 | 2026-12-31 | Updated the UX-01B entry for founder acceptance and closure. | orchestrator |
+| 2026-12-31 | Indexed UX-02 specifications and the separate Figma authoring gate. | orchestrator |
+| 2026-12-31 | Indexed the UX-02.1 founder review package. | orchestrator |
+| 2026-12-31 | Indexed approved NDS specifications and the pending manual Figma preflight. | orchestrator |
+| 2026-12-31 | Distinguished active NDS specifications from retired Figma records. | orchestrator |

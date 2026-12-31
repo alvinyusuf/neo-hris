@@ -4,7 +4,7 @@ type: operating-guide
 status: approved
 owner: orchestrator
 tags: [hris]
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # HRIS Multi-Agent Orchestration Protocol
@@ -68,3 +68,4 @@ Include objective, agents actually invoked and their results, changed files, com
 | Date | Change | Author |
 |---|---|---|
 | 2026-12-30 | Linked shared identity guidance for all delegations. | orchestrator |
+| 2026-12-31 | Applied the D-070 code-first workflow to UI/UX execution. | orchestrator |
