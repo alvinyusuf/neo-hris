@@ -1,86 +1,65 @@
 ---
 id: NEORA-PRODUCT-IDENTITY
 type: product-brief
-status: proposed
+status: approved
 owner: PM
 created: 2026-12-30
-updated: 2026-12-30
+updated: 2026-12-31
 tags: [hris, product, identity]
 ---
 
-# Neora Product Identity
+# Identitas Produk Neora
 
-## Problem and evidence
+## Konteks dan bukti
 
-D-059 in [[DECISION-REGISTER]] records the founder-approved rename. Neora is NEOPRISM's Human Resource Information System (HRIS), formerly referred to as Neoprism HRIS or Neo HRIS. This brief summarizes the approved identity and presents separate proposals.
+D-059 dalam [[DECISION-REGISTER]] menetapkan **NEOPRISM** sebagai perusahaan, **Neora** sebagai nama produk, dan **HRIS** (Human Resource Information System) sebagai kategori produk. Neoprism HRIS dan Neo HRIS adalah sebutan historis untuk produk yang sama. Gunakan Neora untuk nama produk dalam dokumen dan teks antarmuka. **NEORA** adalah perlakuan visual wordmark pada acuan kerja founder.
 
-## Target users / customers
+## Pengguna sasaran
 
-The existing vision addresses prospective client companies in the Indonesian HR context and the HR teams, managers and employees who use the system. Approximately 50 employees describes the synthetic demo tenant (D-010). A formal market segment and mission statement remain undefined. See [[HRIS-basic-knowledge]].
+Neora ditujukan bagi perusahaan calon klien dalam konteks HR Indonesia serta tim HR, manajer, dan karyawan yang menggunakan sistem. Ukuran sekitar 50 karyawan menggambarkan tenant demo sintetis (D-010). Segmentasi pasar dan pernyataan misi masih terbuka. Lihat [[HRIS-basic-knowledge]].
 
-## Desired outcome
+## Hasil yang diharapkan
 
-Use a consistent identity while preserving the vision of a modular HRIS with a demo foundation that can evolve into the commercial product. The product connects employee and organization records with attendance and leave workflows. The delivery roadmap and commercial proposals remain in [[HRIS-basic-knowledge]].
+Gunakan identitas yang konsisten untuk HRIS modular yang menghubungkan data karyawan dan organisasi dengan alur kehadiran dan cuti. Pertahankan strategi **MVP FIRST — REFINEMENT LATER**. [[HRIS-basic-knowledge]] memuat visi dan usulan komersial.
 
-## Proposed solution
+## Arah visual kerja yang disetujui founder
 
-| Topic | Status | Direction |
-|---|---|---|
-| Company and product name | Approved, D-059 | NEOPRISM is the company, Neora is the product and HRIS is its category. |
-| Attribution and wordmark | PROPOSED | Introduce “Neora by NEOPRISM” on ownership or introductory surfaces, then use Neora. Use mixed-case Neora for the wordmark. Consider NEORA only as a tested visual treatment for separate approval. |
-| Positioning | PROPOSED | Connect everyday Indonesian HR workflows for HR teams, managers and employees, using employee records, attendance and leave as examples. |
-| Tagline | PROPOSED | “Absensi dan cuti, lebih mudah.” |
-| Personality and visual direction | PROPOSED | Clear, dependable and approachable. Use legible typography, calm surfaces, accessible contrast, and distinct action and status hierarchy. |
-| Design system name | PROPOSED | Neora Design System as a human-facing name. |
-| Assets and specifications | PROPOSED | Obtain editable NEOPRISM logo and usage rules. Specify Neora wordmark, primary and monochrome exports, adaptive Android icon, favicon, licensed typography, semantic colors and states, spacing, motion, accessibility and localized voice. |
+- D-060 menetapkan geometri, proporsi, dan komposisi simbol tiga figur vertikal membulat sebagai master kerja. Figur memiliki kepala lingkaran, tinggi berbeda, dan batas bawah sejajar.
+- Gunakan acuan logo horizontal primer pada latar terang, logo horizontal inverse, wordmark NEORA dan simbol mandiri, serta ikon aplikasi Android varian terang dan gelap. Varian inverse memerlukan aset tersendiri. Dark mode aplikasi berada di luar cakupan pekerjaan ini.
+- Gunakan [[NEORA-COLOR-PALETTE|Neora Color Palette V0.2 — Asset-Verified Working Baseline]] sesuai D-061. Gunakan biru untuk merek dan Midnight Navy untuk tindakan utama antarmuka, dengan permukaan netral terang dan aksen seperlunya.
+- Gunakan Android ESS V3 sebagai referensi visual kerja terkini. [[NEORA-DESIGN-REFERENCE]] mencatat bukti referensi dan keterbatasannya. Akses Figma terbatas dan nilai fill yang persis belum terverifikasi.
+- Neora Design System (NDS) adalah arah sistem desain bersama (D-062). WCAG 2.2 AA adalah target aksesibilitas yang disetujui (D-063). Pengukuran kontras dan evaluasi kepatuhan masih terbuka.
 
-## MVP scope
+## Cakupan MVP dan urutan penyempurnaan
 
-[[HRIS-MVP-demo]] and Annex A continue to control scope and demo acceptance. Existing requirements, business rules, permissions, architecture and deferred scope, including HR Administration and Payroll, retain their authority.
+[[HRIS-MVP-demo]] dan Annex A tetap mengatur cakupan dan penerimaan demo. Penerimaan Controlled Demo Release Candidate berlaku sesuai [[DECISION-REGISTER#Controlled demo release approval]]. HR Administration dan Payroll berada di luar cakupan MVP.
 
-## Explicit exclusions
+Pertahankan urutan Web-first. Prioritaskan Dashboard, Karyawan dan pembuatan akun, persetujuan cuti, navigasi berbasis peran, serta keadaan umpan balik dan pemulihan yang relevan. Ikuti [[NEORA-UX-PARITY-PLAN]] untuk persiapan UX-01 dan UX-02. Usulan pilot Android-first dapat ditelusuri pada versi dokumen ini di baseline `0acb38e8627b2d75a4e292a967d03c31ff457207`. Implementasi platform dan pengujian regresi mengikuti increment yang disetujui terpisah.
 
-This batch covers documentation and ideation. Preserve repository, package, application, database, API, OpenAPI, environment and storage identifiers. Retain former references in historical evidence and unchanged runtime artifacts.
+## Batasan dan dependensi
 
-## Success measures
+TASK-PRODUCT-002 mencakup dokumentasi, inventaris referensi, dan penerimaan aset. Pertahankan pengenal teknis repositori, paket, aplikasi, basis data, API, OpenAPI, environment dan penyimpanan, serta bukti historis. Sepuluh ekspor asli telah lolos validasi teknis dan diterima founder sebagai master kerja. Inventaris tersedia di [[assets/brand/neora/README|Penyimpanan aset Neora]]. Pekerjaan yang membutuhkan presisi visual masih memerlukan referensi keadaan antarmuka dan token yang dapat diverifikasi.
 
-Active documentation identifies Neora and NEOPRISM consistently. The accepted demo baseline, evidence and requirement traceability stay intact. Proposed choices remain subject to founder review.
+## Keputusan ditunda dan verifikasi yang masih terbuka
 
-## Dependencies
+| Topik | Status |
+|---|---|
+| Tipografi final | Ditunda ke UX-02 (D-064), termasuk verifikasi lisensi tipografi. |
+| Posisi produk dan tagline | Ditunda ke tinjauan produk terpisah (D-064). Usulan sebelumnya adalah mendukung alur kerja HR Indonesia sehari-hari bagi tim HR, manajer, dan karyawan, dengan tagline “Absensi dan cuti, lebih mudah.” |
+| Perlakuan atribusi | Usulan “Neora by NEOPRISM” pada area pengenalan atau atribusi kepemilikan. |
+| Kepemilikan dan lisensi aset | Menunggu verifikasi. Status merek dagang, domain, dan izin hukum belum terverifikasi. |
+| Verifikasi aksesibilitas | Pemeriksaan kontras dan evaluasi terhadap target WCAG 2.2 AA masih terbuka. |
+| Spesifikasi token final antarmuka | Ditunda ke UX-02 (D-064), dengan verifikasi sumber dan evaluasi aksesibilitas. |
 
-Android ESS V3 is the founder-designated latest visual reference. No V3 design artifact was located in the repository. Exact Figma tokens remain unverified due to MCP access limitations. Fidelity-dependent work needs verified Figma access or founder-supplied versioned exports with relevant states and token references.
+## Dokumen terkait
 
-## Risks and trade-offs
+[[DECISION-REGISTER]] · [[HRIS-basic-knowledge]] · [[HRIS-MVP-demo]] · [[GLOSSARY]] · [[TASK-PRODUCT-001]] · [[TASK-PRODUCT-002]]
 
-The current Web-first design objective prioritizes Dashboard, Karyawan/provisioning and leave approval. The Android-first proposal tests shared foundations against V3 before high-fidelity Web design and defers work on those priority Web screens until after the pilot. Web-first governs pending explicit approval. See [[ui-ux-designer]].
+## Riwayat perubahan
 
-### Proposed UI/UX roadmap
-
-| Step | Work | Dependency or gate |
-|---|---|---|
-| 1 | Brand guidelines and visual identity | Founder approves brand direction, assets and sequencing. |
-| 2 | Design System Foundation | Approved brand direction and verified token, component and accessibility inputs. |
-| 3 | Android ESS V3 refinement | Explicit approval of Android-first sequencing and usable V3 evidence. |
-| 4 | Web information architecture | Validate priority Web flows against approved requirements. |
-| 5 | Web high-fidelity design | Validated information architecture and verified foundation. |
-| 6 | Founder design approval | Review Android and Web designs, states and handoff specifications. |
-| 7 | Android and Web implementation | Separate authorization and approved designs. |
-| 8 | Regression testing and acceptance | Verify affected Controlled Demo RC flows and obtain founder acceptance. |
-
-## Open questions
-
-Confirm asset owners, typography licensing and how to obtain versioned V3 evidence. Trademark, domain and legal clearance have not been verified.
-
-## Founder decision required
-
-Review attribution, wordmark, positioning, tagline, personality, visual direction, design system name, asset plan and sequencing separately from D-059.
-
-## Related documents
-
-[[DECISION-REGISTER]] · [[HRIS-basic-knowledge]] · [[HRIS-MVP-demo]] · [[GLOSSARY]] · [[TASK-PRODUCT-001]]
-
-## Change history
-
-| Date | Change | Author |
+| Tanggal | Perubahan | Penulis |
 |---|---|---|
 | 2026-12-30 | Documented the approved identity and proposed branding and sequence. | orchestrator |
+| 2026-12-31 | Mencatat acuan visual kerja founder, mempertahankan urutan Web-first, dan merinci keputusan yang masih terbuka. | PM |
+| 2026-12-31 | Mencatat penerimaan ekspor dan memisahkan validasi teknis dari persetujuan visual. | orchestrator |
+| 2026-12-31 | Mencatat master kerja, palet V0.2, arah NDS, target aksesibilitas, dan keputusan yang ditunda. | orchestrator |
