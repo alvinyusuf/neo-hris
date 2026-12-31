@@ -11,7 +11,7 @@ updated: 2026-12-30
 
 Neora is the HRIS product owned by NEOPRISM. See [[NEORA-PRODUCT-IDENTITY]] for terminology, technical identifiers and historical references. The accepted Controlled Demo RC scope is recorded in [[HRIS-MVP-demo]].
 
-This package includes OpenCode specialist agents, Obsidian-compatible project docs/templates, and a repository-backed persistent memory lifecycle.
+This repository includes OpenCode specialist agents, Obsidian-compatible project docs/templates, and a repository-backed persistent memory lifecycle.
 
 ## Included
 - OpenCode agents: orchestrator, PM, BA, SA, FE, BE, QA, Reviewer.
@@ -20,7 +20,9 @@ This package includes OpenCode specialist agents, Obsidian-compatible project do
 - `orchestrator/memory/` shared memory for cross-session and cross-agent continuity.
 - Memory protocol, handoff template, and initial repository audit prompt.
 
-## Installation
+## Historical OpenCode foundation installation
+
+These steps describe the original foundation import. For current local setup, see [[DEVELOPMENT]].
 1. Back up the current repository.
 2. Merge this package into the HRIS repository root; do not overwrite application source code.
 3. Keep original product docs at `docs/01-product/HRIS-basic-knowledge.md` and `docs/01-product/HRIS-MVP-demo.md`.
@@ -37,3 +39,4 @@ Memory summaries are not substitutes for approved requirements, architecture con
 | Date | Change | Author |
 |---|---|---|
 | 2026-12-30 | Introduced the official Neora identity and demo scope. | orchestrator |
+| 2026-12-30 | Labelled the original foundation import instructions as historical. | orchestrator |

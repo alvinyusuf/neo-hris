@@ -59,7 +59,7 @@ Verified main and CI, branch isolation, independent review and separate founder 
 
 ## Files expected to change
 
-Markdown only. Product, agent, governance, selected engineering guidance and persistent memory. The working tree provides the complete inventory.
+Markdown only. Product, agent, governance, selected engineering guidance and persistent memory. The original reconciliation is recorded in the founder-pushed commit. TASK-PRODUCT-001b is a local documentation correction.
 
 ## Verification plan
 
@@ -71,10 +71,18 @@ D-059 approves the product rename. Web-first governs pending a founder decision 
 
 ## Progress log
 
-- 2026-12-30 — Verified clean local main, matching remote main, passing exact-SHA CI and absence of the intended branch. Created local `feat/neora-rebranding` directly from that baseline before delegation.
+- 2026-12-30 — Verified clean local main, matching remote main, passing exact-SHA main baseline CI and absence of the intended branch. Created local `feat/neora-rebranding` directly from that baseline before delegation.
 - 2026-12-30 — Reconciled documentation. PM, BA and UI/UX Designer reports received.
 
-## Final report
+## Post-push founder review (TASK-PRODUCT-001b)
+
+**Status: REVIEW.** The founder manually pushed `82234410847c92c78986b33b17dbaad2e9118fba` on `feat/neora-rebranding` and approved the reconciliation with minor documentation corrections. Final founder closure remains pending.
+
+Actions run [52719441856](https://github.com/alvinyusuf/neo-hris/actions/runs/52719441856) passed for main baseline `e7e3007ed0a8de5648951c355239da97fa5cd4a6`. Feature SHA `82234410847c92c78986b33b17dbaad2e9118fba`: **NOT RUN / NO WORKFLOW FOUND**. Exact-SHA GitHub Actions lookups for push, pull request and manual dispatch returned no runs. The CI push trigger is scoped to main.
+
+The correction batch removes duplicate metadata keys and clarifies historical scaffold guidance. Final publication and closure belong to the founder.
+
+## Original reconciliation report
 
 **Ready for founder review.** Independent review returned approval conditional on documentation conformance and final verification. Findings: 0 Critical, 0 High, 1 Medium and 0 Low. The Medium finding covered missing frontmatter or change history in maintained files. Added the required metadata and history while preserving operational agent fields. The independent reviewer confirmed resolution and approved the delta for founder review.
 
@@ -89,3 +97,4 @@ Git and documentation checks confirmed a Markdown-only, unstaged delta on the ve
 | Date | Change | Author |
 |---|---|---|
 | 2026-12-30 | Recorded identity reconciliation, inventory and verification plan. | orchestrator |
+| 2026-12-30 | Recorded the founder push, review status and distinct CI evidence in TASK-PRODUCT-001b. | orchestrator |

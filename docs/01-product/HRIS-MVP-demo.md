@@ -1,5 +1,4 @@
 ---
-tags: [hris, product]
 id: HRIS-MVP-001
 type: mvp-scope
 status: approved

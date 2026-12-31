@@ -13,7 +13,7 @@ tags: [active-work, memory]
 
 | Task | Status | Next action |
 |---|---|---|
-| [[TASK-PRODUCT-001]] | REVIEW | Founder reviews the uncommitted reconciliation and decides which brand and sequence proposals to approve. |
+| [[TASK-PRODUCT-001]] | REVIEW | Founder pushed `8223441` on `feat/neora-rebranding` and approved with minor documentation corrections. Review TASK-PRODUCT-001b before final founder closure. |
 
 ## Closed stabilization work (2026-12-30)
 
@@ -58,3 +58,4 @@ Founder decisions D-025–D-037 registered 2026-12-18. QA designed 303 MVP test 
 | Date | Change | Author |
 |---|---|---|
 | 2026-12-30 | Added the product identity review gate. | orchestrator |
+| 2026-12-30 | Updated the task to reflect the founder push and pending final closure. | orchestrator |

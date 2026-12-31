@@ -1,4 +1,19 @@
+---
+id: API-MIGRATIONS-README
+type: engineering-guide
+status: draft
+owner: orchestrator
+updated: 2026-12-30
+tags: [hris, prisma]
+---
+
 # Prisma migrations
+
+See [[DEVELOPMENT]] for current local database setup and migration commands.
+
+## Historical initial migration guidance
+
+The initialization command and first index examples below document the original design setup. The initial migration is already tracked in this repository.
 
 The schema is in `../schema.prisma`. Migrations require a running PostgreSQL
 (start it from the repository root with `pnpm db:up`) and the workspace install.
@@ -54,3 +69,9 @@ applied), so it does not appear as drift. `prisma migrate status` and
   `RESIGNED`/`INACTIVE` and set `deactivated_at`.
 - `sessions` and `audit_logs` store only a keyed HMAC-SHA-256 `ip_hash`; raw IP
   addresses are never persisted.
+
+## Change history
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-30 | Labelled initial migration guidance as historical. | orchestrator |

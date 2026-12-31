@@ -1,5 +1,4 @@
 ---
-tags: [hris, product]
 id: HRIS-PRODUCT-001
 type: product-overview
 status: draft

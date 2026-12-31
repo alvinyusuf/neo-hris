@@ -11,7 +11,7 @@ tags: [handoff, memory]
 
 ## Neora identity reconciliation
 
-Review [[TASK-PRODUCT-001]] locally on `feat/neora-rebranding`, based on `e7e3007ed0a8de5648951c355239da97fa5cd4a6`. D-059 approves the rename. The founder controls publication, proposal approvals and authorization for any subsequent design work. See [[NEORA-PRODUCT-IDENTITY]].
+The founder manually pushed `8223441` to `feat/neora-rebranding` and approved [[TASK-PRODUCT-001]] with minor documentation corrections. Keep the task in REVIEW pending final founder closure. See the task for exact-SHA CI evidence and TASK-PRODUCT-001b. D-059 approves the rename. Brand and redesign proposals in [[NEORA-PRODUCT-IDENTITY]] still require founder approval.
 
 ## Historical controlled demo RC approval (2026-12-30)
 
@@ -117,3 +117,4 @@ Follow-ups (not blockers): automated migration-stage regression tests, test-DB p
 | Date | Change | Author |
 |---|---|---|
 | 2026-12-30 | Added the Neora handoff and marked the earlier RC snapshot historical. | orchestrator |
+| 2026-12-30 | Recorded the post-push review handoff. | orchestrator |
