@@ -1,7 +1,7 @@
 ---
 id: NEORA-MOBILE-REDESIGN-CONSTRAINTS
 type: product-brief
-status: proposed
+status: approved
 owner: ui-ux-designer
 created: 2026-12-31
 updated: 2026-12-31
@@ -9,6 +9,8 @@ tags: [hris, product, design, mobile]
 ---
 
 # Batas Desain Ulang Mobile ESS Neora
+
+Founder menerima pemetaan enam tampilan V3, batas desain ulang Mobile, dan kandidat masukan NDS sebagai bagian dari baseline kerja UX-01B. Kandidat NDS tetap menjadi masukan untuk UX-02, termasuk tipografi, token antarmuka akhir, varian komponen, dan arsitektur sistem desain. Pekerjaan tahap berikutnya memerlukan otorisasi terpisah. Lihat [[TASK-UX-002#Penutupan founder]].
 
 ## Masalah dan bukti
 
@@ -83,7 +85,7 @@ Tentukan di tahap desain posisi Welcome dalam alur sesi, adaptasi navigasi bawah
 
 ## Keputusan yang diperlukan dari founder
 
-Tinjau batas paritas mobile dan otorisasi pekerjaan desain lanjutan secara terpisah.
+Batas paritas Mobile telah diterima. Lingkup pekerjaan desain lanjutan memerlukan persetujuan terpisah.
 
 ## Dokumen terkait
 
@@ -94,3 +96,4 @@ Tinjau batas paritas mobile dan otorisasi pekerjaan desain lanjutan secara terpi
 | Tanggal | Perubahan | Penulis |
 |---|---|---|
 | 2026-12-31 | Mendokumentasikan pemetaan V3 terhadap baseline Flutter dan batas desain native Mobile ESS. | ui-ux-designer |
+| 2026-12-31 | Mencatat penerimaan founder atas pemetaan V3, batas desain, dan kandidat masukan NDS. | orchestrator |

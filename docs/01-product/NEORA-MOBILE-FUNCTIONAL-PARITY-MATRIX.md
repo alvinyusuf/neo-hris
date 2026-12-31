@@ -1,7 +1,7 @@
 ---
 id: MATRIX-NEORA-MOBILE-001
 type: test-report
-status: proposed
+status: approved
 owner: BA
 created: 2026-12-31
 updated: 2026-12-31
@@ -9,6 +9,8 @@ tags: [neora, mobile, ess, ux, parity]
 ---
 
 # Matriks Paritas Fungsional Mobile ESS
+
+Founder menerima MOB-PAR-001 sampai MOB-PAR-017 sebagai inventaris acuan kerja, termasuk role, permission, scope, API, dependensi perangkat, keadaan interaksi, dan klasifikasi bukti. **MOB-PAR-001 — Welcome tetap REFERENCE ONLY.** Cakupan penerimaan mengikuti [[TASK-UX-002#Penutupan founder]].
 
 ## Tujuan dan cara membaca
 
@@ -69,3 +71,4 @@ Baseline `e37e8b63d86b6df4761084ee75927d20eaaf4a4e` diperiksa secara statis. Set
 | Tanggal | Perubahan | Penulis |
 |---|---|---|
 | 2026-12-31 | Menyusun 17 pemetaan fungsi dan bukti dari sumber Mobile serta temuan BA, SA dan QA. | orchestrator |
+| 2026-12-31 | Mencatat penerimaan founder atas 17 entri dan klasifikasi bukti yang ada. | orchestrator |

@@ -22,9 +22,9 @@ The founder closed [[TASK-PRODUCT-001]] and TASK-PRODUCT-001b. PR #3 merged into
 
 [[TASK-UX-001]] is DONE and integrated through PR #5 at `e37e8b63d86b6df4761084ee75927d20eaaf4a4e`. Actions 52916162592 passed 4/4 for that SHA. The accepted [[NEORA-WEB-FUNCTIONAL-PARITY-AUDIT|Web baseline]], eight OPEN gaps, QA dispositions, and Controlled Demo RC acceptance retain their scope. Earlier feature snapshots remain in the task record.
 
-## UX-01B Mobile ESS parity review
+## UX-01B Mobile ESS parity closure
 
-[[TASK-UX-002]] is in REVIEW on `feat/neora-mobile-ux-parity-audit` as uncommitted documentation. It inventories five routes, maps 17 parity entries and the six static V3 surfaces, and distinguishes source, historical QA/device evidence, and remaining runtime verification. Founder acceptance and separate authorization for publication are next. UX-02 has not started.
+[[TASK-UX-002]] is DONE with the founder-accepted [[NEORA-MOBILE-FUNCTIONAL-PARITY-AUDIT|Mobile functional baseline]]. The nine-path audit is published on `feat/neora-mobile-ux-parity-audit` at `2be563a8fde96200165a23cb6357c940272462e4`. The strategic review reported no feature workflow for push or pull request and no PR. Closure documentation is local and awaits founder publication and PR integration. Seven Mobile and eight Web gaps remain OPEN and all QA dispositions retain their scope. UX-02 is the recommended next task after closure publication, PR integration, and separate founder authorization. Web-first remains in force.
 
 ## Historical controlled demo RC approval (2026-12-30)
 
@@ -138,3 +138,4 @@ Follow-ups (not blockers): automated migration-stage regression tests, test-DB p
 | 2026-12-31 | Handed off verified PR #4 integration and UX-01A review. | orchestrator |
 | 2026-12-31 | Handed off UX-01A founder acceptance and manual publication. | orchestrator |
 | 2026-12-31 | Handed off PR #5 integration and the Mobile ESS audit for review. | orchestrator |
+| 2026-12-31 | Handed off UX-01B founder acceptance and manual publication. | orchestrator |

@@ -30,7 +30,7 @@ Entry point for project knowledge. Read this first, then follow only relevant li
 - [[NEORA-WEB-FUNCTIONAL-PARITY-AUDIT]] — Web routes, priority journeys, discrepancies, and evidence scope.
 - [[NEORA-WEB-FUNCTIONAL-PARITY-MATRIX]] — auditable action, permission, API, state, and QA mappings.
 - [[NEORA-WEB-REDESIGN-CONSTRAINTS]] — functional constraints and presentation observations.
-- [[TASK-UX-002]] — UX-01B Mobile ESS functional parity audit review gate.
+- [[TASK-UX-002]] — UX-01B founder acceptance and closure evidence.
 - [[NEORA-MOBILE-FUNCTIONAL-PARITY-AUDIT]] — Mobile route inventory, cross-platform parity, gaps and evidence.
 - [[NEORA-MOBILE-FUNCTIONAL-PARITY-MATRIX]] — Mobile action, permission, API, platform state and QA mappings.
 - [[NEORA-MOBILE-REDESIGN-CONSTRAINTS]] — Android ESS V3 alignment, native constraints, and candidate NDS inputs.
@@ -119,3 +119,4 @@ A link marked TODO/planned is a forward reference, not proof the document exists
 | 2026-12-31 | Indexed UX-01A and its route audit, matrix, and redesign constraints. | orchestrator |
 | 2026-12-31 | Updated the UX-01A entry for founder acceptance and closure. | orchestrator |
 | 2026-12-31 | Indexed UX-01B audit, matrix, Android ESS V3 mapping, and constraints. | orchestrator |
+| 2026-12-31 | Updated the UX-01B entry for founder acceptance and closure. | orchestrator |

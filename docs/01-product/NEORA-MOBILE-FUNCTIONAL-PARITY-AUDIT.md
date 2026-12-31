@@ -1,7 +1,7 @@
 ---
 id: AUDIT-NEORA-MOBILE-001
 type: product-brief
-status: proposed
+status: approved
 owner: orchestrator
 created: 2026-12-31
 updated: 2026-12-31
@@ -9,6 +9,8 @@ tags: [neora, mobile, ess, ux, parity]
 ---
 
 # Audit Paritas Fungsional Mobile ESS Neora
+
+Founder menerima audit ini sebagai acuan kerja paritas fungsional Mobile Neora, termasuk inventaris layar, perbandingan Web, pemetaan V3, dan klasifikasi bukti. Cakupan penerimaan tercatat di [[TASK-UX-002#Penutupan founder]]. Verifikasi perangkat menyeluruh, kesiapan produksi, dan persetujuan implementasi berada di luar penerimaan ini.
 
 ## Tujuan, cakupan, dan bukti
 
@@ -61,6 +63,8 @@ AUTH memiliki gateway dan controller tersendiri. Dalam ATT, LEV, dan EMP/ORG, wi
 
 ## Daftar selisih Mobile
 
+MOB-GAP-001 sampai MOB-GAP-007 seluruhnya berstatus **OPEN**. Bukti, klasifikasi, dan implikasi di bawah tetap berlaku. D-049 dan kontrak autentikasi Mobile yang disetujui tetap mengatur login dan transport. D-057 tetap mengatur pemulihan sesi. Remediasi dan adjudikasi kebijakan memerlukan otorisasi terpisah.
+
 | ID | Bukti dan relasi | Klasifikasi dan dampak desain | Tindak lanjut atau keputusan |
 |---|---|---|---|
 | MOB-GAP-001 | PNG V3 memuat Welcome dan bottom navigation. `app_router.dart` mendaftarkan lima rute, `home_page.dart` memakai ikon AppBar. | Referensi saja atau selisih penyajian; selaras dengan D-060 serta tidak membuktikan penambahan scope. | Founder meninjau apakah Welcome diperlukan pada penyempurnaan terpisah. Pilih pola navigation yang menjaga redirect, parent destination dan akses berbasis sesi. |
@@ -84,3 +88,4 @@ Gunakan ID matriks dan pemetaan V3 untuk memilih kandidat NDS setelah review fou
 | Tanggal | Perubahan | Penulis |
 |---|---|---|
 | 2026-12-31 | Mencatat inventaris Mobile, perbandingan Web, bukti, dan selisih UX-01B. | orchestrator |
+| 2026-12-31 | Mencatat penerimaan founder dengan seluruh tujuh gap Mobile tetap OPEN. | orchestrator |

@@ -19,7 +19,7 @@ tags: [project-state, memory]
 - Historical identity closure evidence, including the feature SHA and its separate workflow lookup, remains in [[TASK-PRODUCT-001#Founder closure (2026-12-31)]].
 - [[TASK-PRODUCT-002]] is DONE and integrated through PR #4. The founder accepted the working masters, [[NEORA-COLOR-PALETTE|V0.2]], and the direction recorded in D-060 through D-064. Earlier feature checkpoint and workflow evidence remain in the task record.
 - [[TASK-UX-001]] is DONE and integrated through PR #5. The accepted nine-route Web inventory and 21 entries retain all eight OPEN gaps and the recorded QA dispositions. Earlier feature publication evidence remains in the task record.
-- [[TASK-UX-002]] is in REVIEW with five Mobile routes, 17 parity entries, six V3 surfaces mapped, and the accepted Web baseline linked. Existing QA and physical evidence were reused. UX-02 awaits separate authorization.
+- [[TASK-UX-002]] is DONE. The founder accepted five Mobile routes, 17 parity entries, six V3 surfaces, the cross-platform mapping, evidence classifications, and redesign constraints. The audit is published on the feature branch at `2be563a8fde96200165a23cb6357c940272462e4`. All seven Mobile and eight Web gaps remain OPEN. Existing QA dispositions are preserved. The closure delta awaits manual publication and PR integration. UX-02 awaits separate authorization.
 - PR #1 merged feature HEAD `a5bf362a5ee7b32362e364cc5d51abfddd55c2a0` into main at `8ffe2d410acfc1b9c2737403a1b50f3fc2b2fdd9`, the starting point for `qa/mvp-stabilization`.
 - Backend, Web and Android support the correlated employee, GPS attendance and leave workflow. [[TASK-UAT-001]] passed 13/13. Functional acceptance covers the recorded scenario. Independent QA, security assurance and release authorization remain separate gates.
 - [[TASK-QA-001]] tracks fresh regression, focused defect reproduction and CI evidence. M2 and M3 keep their closed dispositions and M5 remains accepted. Approved policies are in [[DECISION-REGISTER]].
@@ -79,3 +79,4 @@ Record inspection date, branch/commit, verified capabilities with evidence, inco
 | 2026-12-31 | Verified the PR #4 main baseline and recorded UX-01A review. | orchestrator |
 | 2026-12-31 | Recorded the published UX-01A baseline and founder-accepted closure. | orchestrator |
 | 2026-12-31 | Verified the PR #5 main baseline and recorded UX-01B review. | orchestrator |
+| 2026-12-31 | Recorded the published UX-01B baseline and founder-accepted closure. | orchestrator |
