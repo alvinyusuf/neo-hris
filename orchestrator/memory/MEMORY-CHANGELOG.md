@@ -10,6 +10,14 @@ tags: [memory, changelog]
 
 # Memory Changelog
 
+## 2026-12-31 - UX-01A founder acceptance and closure
+
+Marked [[TASK-UX-001]] DONE after founder acceptance of the nine routes, 21 parity entries, evidence classifications, and design constraints. All eight discrepancies and existing QA dispositions are preserved. The audit is published on the feature branch at `17fcec0f59f06cdf017373a256e4d2b8e1c16fc8`. The closure documentation awaits manual publication and PR integration.
+
+## 2026-12-31 - PR #4 integration and UX-01A review
+
+Reconciled the merged brand foundation and successful exact-SHA main CI. [[TASK-UX-001]] is in REVIEW with nine Web routes audited and existing QA evidence reused. Founder acceptance and separate authorization for subsequent work remain pending.
+
 ## 2026-12-31 - Neora founder acceptance and closure
 
 Recorded D-060 through D-064 in [[DECISION-REGISTER]], reconciled [[NEORA-COLOR-PALETTE|V0.2]], and marked [[TASK-PRODUCT-002]] DONE. The prior 25-path foundation is published on the feature branch. The local closure documentation awaits manual publication and PR integration.
