@@ -20,7 +20,11 @@ The founder closed [[TASK-PRODUCT-001]] and TASK-PRODUCT-001b. PR #3 merged into
 
 ## UX-01A Web functional parity closure
 
-[[TASK-UX-001]] is DONE with the founder-accepted [[NEORA-WEB-FUNCTIONAL-PARITY-AUDIT|Web functional baseline]]. The nine-path audit was published on `feat/neora-ux-parity-audit` at `17fcec0f59f06cdf017373a256e4d2b8e1c16fc8`. The strategic review found no feature workflow for push or pull request and no PR. The closure delta remains local for founder publication and PR integration. All eight gaps remain OPEN. Existing QA dispositions and Controlled Demo RC acceptance retain their recorded scope. UX-01B is the recommended next audit once separately authorized, using the accepted Web baseline, Android ESS V3 and existing Mobile evidence. UX-02 also requires separate authorization.
+[[TASK-UX-001]] is DONE and integrated through PR #5 at `e37e8b63d86b6df4761084ee75927d20eaaf4a4e`. Actions 52916162592 passed 4/4 for that SHA. The accepted [[NEORA-WEB-FUNCTIONAL-PARITY-AUDIT|Web baseline]], eight OPEN gaps, QA dispositions, and Controlled Demo RC acceptance retain their scope. Earlier feature snapshots remain in the task record.
+
+## UX-01B Mobile ESS parity review
+
+[[TASK-UX-002]] is in REVIEW on `feat/neora-mobile-ux-parity-audit` as uncommitted documentation. It inventories five routes, maps 17 parity entries and the six static V3 surfaces, and distinguishes source, historical QA/device evidence, and remaining runtime verification. Founder acceptance and separate authorization for publication are next. UX-02 has not started.
 
 ## Historical controlled demo RC approval (2026-12-30)
 
@@ -133,3 +137,4 @@ Follow-ups (not blockers): automated migration-stage regression tests, test-DB p
 | 2026-12-31 | Handed off founder-approved closure and manual publication. | orchestrator |
 | 2026-12-31 | Handed off verified PR #4 integration and UX-01A review. | orchestrator |
 | 2026-12-31 | Handed off UX-01A founder acceptance and manual publication. | orchestrator |
+| 2026-12-31 | Handed off PR #5 integration and the Mobile ESS audit for review. | orchestrator |

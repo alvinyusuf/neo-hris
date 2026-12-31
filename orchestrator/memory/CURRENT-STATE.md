@@ -12,13 +12,14 @@ tags: [project-state, memory]
 
 ## Current baseline (2026-12-31)
 
-- Verified remote main baseline: `6fc6eb7aa443244319430856bf68827cb7c80773`, the PR #4 merge. Exact-SHA Actions 52904697973 passed 4/4. The isolated `feat/neora-ux-parity-audit` branch starts at that commit. Prior PR #3 and CI evidence remain in [[TASK-PRODUCT-002#Baseline dan kontinuitas]].
+- Verified remote main baseline: `e37e8b63d86b6df4761084ee75927d20eaaf4a4e`, the PR #5 merge. Exact-SHA Actions 52916162592 passed 4/4. The isolated `feat/neora-mobile-ux-parity-audit` branch starts at that commit. Earlier baseline CI remains in the respective task records.
 - At the stabilization checkpoint, draft PR #2 and the stabilization branch matched `f903d93` at final acceptance. Actions 52705393261 passed all four jobs for that exact SHA.
 - The founder approved the controlled demo RC after the exact-SHA gate. TASK-QA-001 is DONE within that scope. Catalogue totals are 70 PASS, 0 FAIL, 4 BLOCKED, 227 NOT RUN and 2 NOT APPLICABLE. See [[TASK-QA-001#Founder acceptance and final CI gate]].
 - **Phase:** Product Experience Refinement, with documentation-only [[TASK-PRODUCT-001]] and TASK-PRODUCT-001b closed by the founder. D-059 remains the approved Neora identity.
 - Historical identity closure evidence, including the feature SHA and its separate workflow lookup, remains in [[TASK-PRODUCT-001#Founder closure (2026-12-31)]].
 - [[TASK-PRODUCT-002]] is DONE and integrated through PR #4. The founder accepted the working masters, [[NEORA-COLOR-PALETTE|V0.2]], and the direction recorded in D-060 through D-064. Earlier feature checkpoint and workflow evidence remain in the task record.
-- [[TASK-UX-001]] is DONE. The founder accepted the nine-route Web inventory, 21 parity entries, evidence classifications, and redesign constraints. Published audit commit `17fcec0f59f06cdf017373a256e4d2b8e1c16fc8` is one commit ahead of verified remote main. All eight Web gaps remain OPEN and QA dispositions are preserved. Closure documentation awaits manual publication and PR integration. UX-01B and UX-02 await separate authorization.
+- [[TASK-UX-001]] is DONE and integrated through PR #5. The accepted nine-route Web inventory and 21 entries retain all eight OPEN gaps and the recorded QA dispositions. Earlier feature publication evidence remains in the task record.
+- [[TASK-UX-002]] is in REVIEW with five Mobile routes, 17 parity entries, six V3 surfaces mapped, and the accepted Web baseline linked. Existing QA and physical evidence were reused. UX-02 awaits separate authorization.
 - PR #1 merged feature HEAD `a5bf362a5ee7b32362e364cc5d51abfddd55c2a0` into main at `8ffe2d410acfc1b9c2737403a1b50f3fc2b2fdd9`, the starting point for `qa/mvp-stabilization`.
 - Backend, Web and Android support the correlated employee, GPS attendance and leave workflow. [[TASK-UAT-001]] passed 13/13. Functional acceptance covers the recorded scenario. Independent QA, security assurance and release authorization remain separate gates.
 - [[TASK-QA-001]] tracks fresh regression, focused defect reproduction and CI evidence. M2 and M3 keep their closed dispositions and M5 remains accepted. Approved policies are in [[DECISION-REGISTER]].
@@ -77,3 +78,4 @@ Record inspection date, branch/commit, verified capabilities with evidence, inco
 | 2026-12-31 | Recorded the published feature baseline and founder-approved brand closure. | orchestrator |
 | 2026-12-31 | Verified the PR #4 main baseline and recorded UX-01A review. | orchestrator |
 | 2026-12-31 | Recorded the published UX-01A baseline and founder-accepted closure. | orchestrator |
+| 2026-12-31 | Verified the PR #5 main baseline and recorded UX-01B review. | orchestrator |
