@@ -3,11 +3,20 @@ id: MEMORY-CHANGELOG
 type: persistent-memory-log
 status: approved
 owner: orchestrator
+created: 2026-12-17
 updated: 2026-12-31
 tags: [memory, changelog]
 ---
 
 # Memory Changelog
+
+## 2026-12-31 - Neora founder asset intake
+
+Recorded six SVG and four PNG exports in [[assets/brand/neora/README|the canonical brand inventory]] and the export fill differences in [[NEORA-COLOR-PALETTE]]. [[TASK-PRODUCT-002]] remains in REVIEW pending founder acceptance.
+
+## 2026-12-31 - Neora brand foundation review
+
+Reconciled PR #3 integration and exact-SHA main CI in [[CURRENT-STATE]], [[ACTIVE-WORK]], and [[AGENT-HANDOFF]]. [[TASK-PRODUCT-002]] is in REVIEW with founder exports pending and Web-first UX preparation documented.
 
 ## 2026-12-31 - Founder closure of Neora identity work
 

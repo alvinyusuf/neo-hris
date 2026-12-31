@@ -3,7 +3,8 @@ id: KNOWLEDGE-INDEX
 type: knowledge-index
 status: approved
 owner: orchestrator
-updated: 2026-12-30
+created: 2026-12-17
+updated: 2026-12-31
 tags: [hris, knowledge-base, obsidian]
 ---
 
@@ -21,6 +22,11 @@ Entry point for project knowledge. Read this first, then follow only relevant li
 ## Product
 - [[NEORA-PRODUCT-IDENTITY]] — official identity, branding proposals and gated design roadmap.
 - [[TASK-PRODUCT-001]] — reconciliation inventory and verification.
+- [[TASK-PRODUCT-002]] — brand direction, asset preparation and review evidence.
+- [[NEORA-DESIGN-REFERENCE]] — working visual references and evidence limits.
+- [[NEORA-COLOR-PALETTE]] — Neora Color Palette V0.1 working baseline.
+- [[NEORA-UX-PARITY-PLAN]] — Web-first UX-01 and UX-02 preparation.
+- [[assets/brand/neora/README|Neora brand asset directory]] — master asset policy and pending exports.
 - [[HRIS-basic-knowledge]] — product vision, modules, packages, stack, deployment, Indonesian context, proposals.
 - [[HRIS-MVP-demo]] — approved MVP scope with Annex A, demo journey, in/out scope, screens, tables, delivery sequence.
 
@@ -100,3 +106,4 @@ A link marked TODO/planned is a forward reference, not proof the document exists
 | 2026-12-28 | Indexed the Batch 3C scenario-level QA traceability report. | qa |
 | 2026-12-30 | Indexed the UI/UX designer agent. | orchestrator |
 | 2026-12-30 | Indexed the identity specification and task record. | orchestrator |
+| 2026-12-31 | Indexed the brand foundation, asset directory, and UX preparation. | orchestrator |

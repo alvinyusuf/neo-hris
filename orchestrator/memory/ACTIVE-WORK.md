@@ -3,6 +3,7 @@ id: ACTIVE-WORK
 type: persistent-memory
 status: draft
 owner: orchestrator
+created: 2026-12-17
 updated: 2026-12-31
 tags: [active-work, memory]
 ---
@@ -13,7 +14,8 @@ tags: [active-work, memory]
 
 | Task | Status | Next action |
 |---|---|---|
-| [[TASK-PRODUCT-001]] | DONE | Founder approved both batches. Closure publication and PR integration remain with the founder. |
+| [[TASK-PRODUCT-001]] and TASK-PRODUCT-001b | DONE | Founder closed both batches. PR #3 merged and exact-SHA main CI passed. See [[TASK-PRODUCT-002#Baseline dan kontinuitas]]. |
+| [[TASK-PRODUCT-002]] | REVIEW | All ten founder exports received and technically validated. Founder acceptance and palette reconciliation remain open. UX-01A and UX-02 await separate authorization. |
 
 ## Closed stabilization work (2026-12-30)
 
@@ -60,3 +62,5 @@ Founder decisions D-025–D-037 registered 2026-12-18. QA designed 303 MVP test 
 | 2026-12-30 | Added the product identity review gate. | orchestrator |
 | 2026-12-30 | Updated the task to reflect the founder push and pending final closure. | orchestrator |
 | 2026-12-31 | Recorded founder closure of TASK-PRODUCT-001 and TASK-PRODUCT-001b. | orchestrator |
+| 2026-12-31 | Reconciled PR #3 integration and recorded the brand foundation review gate. | orchestrator |
+| 2026-12-31 | Recorded asset receipt and the founder acceptance gate. | orchestrator |
