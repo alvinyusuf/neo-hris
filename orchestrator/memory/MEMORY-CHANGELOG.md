@@ -10,6 +10,14 @@ tags: [memory, changelog]
 
 # Memory Changelog
 
+## 2026-12-31 - UX-01B founder acceptance and closure
+
+Marked [[TASK-UX-002]] DONE after founder acceptance of the Mobile baseline, V3 and Web mappings, evidence classifications, redesign constraints, and candidate NDS inputs. Open discrepancies and QA dispositions retain their status. The audit is published at feature SHA `2be563a8fde96200165a23cb6357c940272462e4`. The closure delta awaits manual publication and PR integration.
+
+## 2026-12-31 - PR #5 integration and UX-01B review
+
+Verified the merged Web audit and exact-SHA main CI. [[TASK-UX-002]] is in REVIEW with the Mobile inventory, V3 and Web-to-Mobile mappings, and redesign constraints. Existing QA dispositions and open Web gaps are preserved.
+
 ## 2026-12-31 - UX-01A founder acceptance and closure
 
 Marked [[TASK-UX-001]] DONE after founder acceptance of the nine routes, 21 parity entries, evidence classifications, and design constraints. All eight discrepancies and existing QA dispositions are preserved. The audit is published on the feature branch at `17fcec0f59f06cdf017373a256e4d2b8e1c16fc8`. The closure documentation awaits manual publication and PR integration.
