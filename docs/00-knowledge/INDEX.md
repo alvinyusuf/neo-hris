@@ -22,9 +22,9 @@ Entry point for project knowledge. Read this first, then follow only relevant li
 ## Product
 - [[NEORA-PRODUCT-IDENTITY]] — official identity, branding proposals and gated design roadmap.
 - [[TASK-PRODUCT-001]] — reconciliation inventory and verification.
-- [[TASK-PRODUCT-002]] — brand direction, asset preparation and review evidence.
+- [[TASK-PRODUCT-002]] — founder-approved brand direction, asset acceptance, and closure evidence.
 - [[NEORA-DESIGN-REFERENCE]] — working visual references and evidence limits.
-- [[NEORA-COLOR-PALETTE]] — Neora Color Palette V0.1 working baseline.
+- [[NEORA-COLOR-PALETTE]] — Neora Color Palette V0.2 asset-verified working baseline.
 - [[NEORA-UX-PARITY-PLAN]] — Web-first UX-01 and UX-02 preparation.
 - [[assets/brand/neora/README|Neora brand asset directory]] — master asset policy and pending exports.
 - [[HRIS-basic-knowledge]] — product vision, modules, packages, stack, deployment, Indonesian context, proposals.
@@ -107,3 +107,4 @@ A link marked TODO/planned is a forward reference, not proof the document exists
 | 2026-12-30 | Indexed the UI/UX designer agent. | orchestrator |
 | 2026-12-30 | Indexed the identity specification and task record. | orchestrator |
 | 2026-12-31 | Indexed the brand foundation, asset directory, and UX preparation. | orchestrator |
+| 2026-12-31 | Updated the index for the approved V0.2 baseline and brand foundation closure. | orchestrator |

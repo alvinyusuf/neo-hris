@@ -12,7 +12,7 @@ tags: [hris, product, design, reference]
 
 ## Masalah dan bukti
 
-Founder menetapkan papan logo terbaru dan Android ESS V3 sebagai acuan visual kerja. Kedua ekspor PNG telah diterima, berhasil didekode, dan diperiksa untuk memastikan kategori referensi.
+Founder menetapkan papan merek dan Android ESS V3 sebagai acuan visual kerja (D-060 dalam [[DECISION-REGISTER]]). Kedua ekspor PNG telah diterima, berhasil didekode, dan disetujui founder sebagai bagian dari inventaris master kerja.
 
 Sumber desain utama tercatat di [Figma NEOPRISM HRIS Android ESS](https://www.figma.com/design/tWVoUkFnnpSKZpS3H8xotT/NEOPRISM-HRIS-Android-ESS-V1?node-id=0-1).
 
@@ -21,7 +21,7 @@ Sumber desain utama tercatat di [Figma NEOPRISM HRIS Android ESS](https://www.fi
 | NEO HRIS — new asset logo | `neora-brand-board-v0.1.png` menampilkan simbol, logo horizontal, wordmark, dan varian ikon. | Acuan komposisi dan inventaris varian merek. |
 | V3 / Neora — Android functional parity | Nama papan dari founder. Pemetaan per layar dan keadaan interaksi menunggu audit UX-01. | Telusuri kesetaraan fungsional terhadap aplikasi dan persyaratan yang berlaku. |
 | NEORA / Android ESS V3 | `neora-android-ess-v3.png` menampilkan Welcome, login, ubah password, presensi, cuti, dan profil dengan data ilustratif. | Rujukan visual Android ESS untuk tahap desain yang disetujui. |
-| Komponen dan keadaan feedback NDS yang ada | Rujukan dari founder. Cakupan komponen, keadaan, dan token masih menunggu inspeksi. | Inventaris masukan UX-02 sesudah audit UX-01. |
+| Komponen dan keadaan feedback NDS yang ada | Neora Design System (NDS) disetujui sebagai arah bersama (D-062). Cakupan komponen, keadaan, dan token masih menunggu inspeksi. | Inventaris masukan UX-02 sesudah audit UX-01. |
 
 Akses Figma sebelumnya dilaporkan terverifikasi sebagian dan permintaan berikutnya terbentur batas MCP Starter Plan. Pemeriksaan lengkap atas papan, node, varian, dan nilai fill Figma yang persis masih tertunda. Palet kerja dan klasifikasi nilainya dicatat di [[NEORA-COLOR-PALETTE]].
 
@@ -49,7 +49,7 @@ Eksplorasi identitas alternatif, pembuatan atau penelusuran ulang logo, penulisa
 
 ## Ukuran keberhasilan
 
-Setiap rujukan memiliki nama, status bukti, tujuan penggunaan, serta catatan keterbatasan. Pengecekan berkas terhadap inventaris sudah dilakukan. Konfirmasi versi di Figma dan persetujuan aset masih terbuka.
+Setiap rujukan memiliki nama, status bukti, tujuan penggunaan, serta catatan keterbatasan. Validasi berkas dan penerimaan sebagai master kerja telah selesai. Konfirmasi versi dan node di Figma masih terbuka.
 
 ## Dependensi
 
@@ -65,7 +65,7 @@ Versi ekspor, node rujukan per papan, cakupan keadaan feedback NDS, dan sumber k
 
 ## Keputusan yang diperlukan dari founder
 
-Konfirmasi versi referensi setelah penyerahan dan persetujuan geometri serta aset final. Keputusan merek lain tercatat di [[NEORA-PRODUCT-IDENTITY]].
+Geometri dan aset telah diterima sebagai master kerja. Verifikasi kepemilikan, lisensi, dan status merek dagang tetap terbuka. Keputusan merek lain tercatat di [[NEORA-PRODUCT-IDENTITY]].
 
 ## Dokumen terkait
 
@@ -77,3 +77,4 @@ Konfirmasi versi referensi setelah penyerahan dan persetujuan geometri serta ase
 |---|---|---|
 | 2026-12-31 | Mencatat inventaris arahan founder dan keterbatasan bukti desain. | ui-ux-designer |
 | 2026-12-31 | Mencatat penerimaan serta isi kedua referensi PNG dari founder. | orchestrator |
+| 2026-12-31 | Mencatat penerimaan referensi kerja dan arah bersama NDS. | orchestrator |

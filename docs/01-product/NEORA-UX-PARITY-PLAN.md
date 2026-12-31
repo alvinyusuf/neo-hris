@@ -12,7 +12,7 @@ tags: [hris, ux, parity]
 
 ## 1. Tujuan
 
-Siapkan audit paritas fungsional terhadap MVP demo yang telah diterima. Selesaikan gelombang Web sebelum Mobile ESS. UX-02 menggunakan hasil UX-01 yang ditinjau founder sebagai dasar pemilihan pola desain. Kedua pekerjaan tersebut memerlukan otorisasi terpisah.
+Siapkan audit paritas fungsional terhadap MVP demo yang telah diterima. Urutan Web sebelum Mobile ESS dan arah Neora Design System (NDS) disetujui dalam D-062. UX-02 menggunakan hasil UX-01 yang ditinjau founder sebagai dasar pemilihan pola desain. UX-01A, UX-01B, dan UX-02 memerlukan otorisasi terpisah.
 
 ## 2. Sumber kebutuhan dan desain
 
@@ -29,8 +29,8 @@ Di luar lingkup: implementasi aplikasi, dark mode, Payroll, HR Administration, i
 ## 4. Dependensi
 
 - Bukti kode menggunakan baseline `0acb38e8627b2d75a4e292a967d03c31ff457207`.
-- UX-01 membutuhkan persetujuan founder untuk memulai dan akses referensi yang memadai untuk membandingkan layar. Figma dan aset ekspor yang belum terverifikasi tetap dicatat sebagai dependensi.
-- UX-02 membutuhkan hasil UX-01 yang diterima, aset asli yang relevan, dan keputusan tentang palet final, tipografi, serta target aksesibilitas. WCAG 2.2 AA adalah target usulan.
+- UX-01 membutuhkan otorisasi founder dan bukti referensi yang memadai untuk membandingkan layar. Ekspor kerja telah diterima. Pemeriksaan node Figma dan kelengkapan keadaan layar tetap merupakan kegiatan verifikasi tersendiri.
+- UX-02 menggunakan hasil UX-01 yang diterima, master kerja yang telah disetujui, dan [[NEORA-COLOR-PALETTE|palet kerja V0.2]]. Gunakan target WCAG 2.2 AA (D-063). Evaluasi kontras serta keputusan tipografi dan token final antarmuka (D-064) menjadi pekerjaan UX-02.
 
 ## 5. Berkas atau modul yang diperkirakan berubah
 
@@ -56,7 +56,7 @@ Keluaran berikutnya berupa matriks audit UX-01 dan proposal fondasi UX-02. Rute,
 | Web persetujuan cuti | `/leave` | `LeavePage`, `usePrincipal`, `apiFetch` | GET `/leave/types`, `/leave/balances`, `/leave/requests`; POST `/leave/requests/{id}/approve` atau `reject` | Baca berdasarkan own/team/tenant, putuskan menurut scope Manager atau HR fallback. Pemetaan literal izin belum terverifikasi. | Teramati: daftar dan tindakan keputusan. Audit daftar kosong, aksi tertunda, umpan balik, keputusan basi dan penolakan akses. | TC-WEB-004 dan TC-LEV-007/011/015 PASS |
 | Web navigasi dan pemulihan | `AppShellLayout`, `/login`, `/change-password` | `usePrincipal`, `bootstrapSession`, `logout` | POST `/auth/login`, `/auth/refresh`, `/auth/change-password`, `/auth/logout`, GET `/auth/me` | Menu dari permission principal untuk empat peran. Otorisasi dan isolasi tenant tetap ditegakkan backend. | Teramati: memuat, redirect login, ganti password wajib, gagal pemulihan dan percobaan ulang, keluaran logout. Audit navigasi aktif dan akses URL langsung per peran. | TC-WEB-006 dan TC-WEB-EMP-001 PASS. TC-WEB-002 NOT RUN. |
 | Web kehadiran | `/attendance` | `AttendancePage`, `usePrincipal`, `apiFetch` | GET `/attendance/events`, `/attendance/days` | Cakupan self/tenant. Proyeksi identitas memerlukan baca tenant dan `employee:manage`. Pemetaan literal izin belum terverifikasi. | Teramati: tabel event dan harian. Audit data kosong, pemuatan dan pemulihan. | TC-WEB-003 dan TC-ATT-021 PASS |
-| Mobile Welcome | Tidak ada rute atau widget Welcome pada router baseline | Titik integrasi usulan: `appRouterProvider` | Tidak ada API khusus untuk layar usulan | Usulan layar sambutan untuk pengguna tanpa sesi, bergantung pada audit alur redirect dan persetujuan | Usulan: ikon asli founder dan aksi menuju Login. Posisi, transisi dan aset belum terverifikasi. | Belum ada bukti khusus Welcome |
+| Mobile Welcome | Tidak ada rute atau widget Welcome pada router baseline | Titik integrasi usulan: `appRouterProvider` | Tidak ada API khusus untuk layar usulan | Usulan layar sambutan untuk pengguna tanpa sesi, bergantung pada audit alur redirect dan persetujuan | Usulan: ikon asli founder dan aksi menuju Login. Master ikon telah diterima. Posisi, transisi, dan penerapan pada layar belum terverifikasi. | Belum ada bukti QA khusus Welcome |
 | Mobile Login | `/login`, `LoginPage` | `authControllerProvider`, `AuthApi`, `appRouterProvider` | POST `/auth/login`, `/auth/refresh`, GET `/auth/me` | Perusahaan, email dan password. Pemulihan mensyaratkan sesi yang memenuhi kontrak. | Teramati: validasi, login, kegagalan dan pemulihan sesi. Usulan: posisi nyaman untuk ibu jari dan perilaku papan ketik. | TC-MOB-001 mencakup login fisik. TC-AUTH-002/003 PASS. |
 | Mobile ganti password wajib | `/change-password`, `ChangePasswordPage` | `authControllerProvider`, `AuthApi`, `appRouterProvider` | POST `/auth/change-password`, GET `/auth/me` untuk principal setelah perubahan | Sesi terautentikasi dengan password wajib tetap dibatasi oleh guard. | Teramati: validasi, kirim, kesalahan, dan redirect setelah berhasil. Usulan: jangkauan ibu jari dan safe area. | TC-MOB-001 mencakup perubahan wajib. TC-AUTH-019 PASS. |
 | Mobile presensi dan riwayat | `/home`, `HomePage` | State widget, geolokasi, `apiClientProvider`, `authControllerProvider` | POST `/attendance/clock-in`, `/attendance/clock-out`; GET `/attendance/events` | Clock serta riwayat sendiri. Pemetaan literal izin belum terverifikasi. | Teramati: GPS, tunggu, hasil kirim dan riwayat. Audit izin lokasi, layanan lokasi, akurasi, geofence, retry, zona waktu dan idempotensi. Kasus radius persis dan urutan clock-out tetap mengikuti disposisi QA. | TC-MOB-001/002 dan TC-ATT-002/003/005/020 PASS. TC-MOB-003/006/008 NOT RUN. |
@@ -94,3 +94,4 @@ Jika desain menyiratkan perubahan perilaku, hentikan pemetaan usulan yang terdam
 | Tanggal | Perubahan | Penulis |
 |---|---|---|
 | 2026-12-31 | Menyiapkan rencana Web-first, peta awal audit dan gate fondasi sistem desain. | BA |
+| 2026-12-31 | Menyelaraskan dependensi audit dengan NDS, V0.2, dan target aksesibilitas yang disetujui. | orchestrator |

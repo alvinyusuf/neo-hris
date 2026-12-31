@@ -17,7 +17,7 @@ tags: [project-state, memory]
 - The founder approved the controlled demo RC after the exact-SHA gate. TASK-QA-001 is DONE within that scope. Catalogue totals are 70 PASS, 0 FAIL, 4 BLOCKED, 227 NOT RUN and 2 NOT APPLICABLE. See [[TASK-QA-001#Founder acceptance and final CI gate]].
 - **Phase:** Product Experience Refinement, with documentation-only [[TASK-PRODUCT-001]] and TASK-PRODUCT-001b closed by the founder. D-059 remains the approved Neora identity.
 - Historical identity closure evidence, including the feature SHA and its separate workflow lookup, remains in [[TASK-PRODUCT-001#Founder closure (2026-12-31)]].
-- [[TASK-PRODUCT-002]] is in REVIEW. All ten founder exports are in the canonical brand directory and passed technical validation. Final visual and palette approval are pending.
+- [[TASK-PRODUCT-002]] is DONE. The 25-path foundation and ten original exports are published on the feature branch at `2f66230977bcdc07dac55b47c3434edba63ea6c7`. The founder accepted the working masters, [[NEORA-COLOR-PALETTE|V0.2]], and the direction recorded in D-060 through D-064. The feature SHA has no workflow found in the strategic review. Closure documentation awaits manual publication and PR integration.
 - PR #1 merged feature HEAD `a5bf362a5ee7b32362e364cc5d51abfddd55c2a0` into main at `8ffe2d410acfc1b9c2737403a1b50f3fc2b2fdd9`, the starting point for `qa/mvp-stabilization`.
 - Backend, Web and Android support the correlated employee, GPS attendance and leave workflow. [[TASK-UAT-001]] passed 13/13. Functional acceptance covers the recorded scenario. Independent QA, security assurance and release authorization remain separate gates.
 - [[TASK-QA-001]] tracks fresh regression, focused defect reproduction and CI evidence. M2 and M3 keep their closed dispositions and M5 remains accepted. Approved policies are in [[DECISION-REGISTER]].
@@ -73,3 +73,4 @@ Record inspection date, branch/commit, verified capabilities with evidence, inco
 | 2026-12-31 | Recorded the closed product identity work and verified feature baseline. | orchestrator |
 | 2026-12-31 | Verified the PR #3 merge, main CI, and isolated documentation branch. | orchestrator |
 | 2026-12-31 | Recorded validated founder asset intake. | orchestrator |
+| 2026-12-31 | Recorded the published feature baseline and founder-approved brand closure. | orchestrator |

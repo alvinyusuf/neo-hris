@@ -1,18 +1,18 @@
 ---
 id: NEORA-COLOR-PALETTE
 type: product-brief
-status: proposed
+status: approved
 owner: ui-ux-designer
 created: 2026-12-31
 updated: 2026-12-31
 tags: [hris, product, design, brand]
 ---
 
-# Neora Color Palette V0.1 — Working Baseline
+# Neora Color Palette V0.2 — Asset-Verified Working Baseline
 
 ## Masalah dan bukti
 
-Founder menetapkan arah visual Neora untuk eksplorasi desain dan dokumentasi. Nilai HEX di bawah berasal dari estimasi tangkapan layar dan rekomendasi reviewer strategis yang disampaikan founder. Atribusi per nilai dan nilai fill Figma yang persis masih menunggu verifikasi. Lihat [[NEORA-DESIGN-REFERENCE]] untuk cakupan bukti.
+Founder menyetujui fill eksplisit dari enam SVG sebagai warna merek kerja (D-061 dalam [[DECISION-REGISTER]]). Warna aplikasi tetap merupakan acuan kerja dan warna semantik tetap berupa usulan. Nilai pada node Figma dan pengukuran kontras masih menunggu verifikasi. Lihat [[NEORA-DESIGN-REFERENCE]] untuk cakupan bukti.
 
 ## Pengguna
 
@@ -22,33 +22,33 @@ Tim produk dan desain menggunakan acuan ini untuk menyiapkan desain Web HR dan A
 
 Biru menandai identitas merek. Midnight Navy menjadi warna utama antarmuka, dengan permukaan netral terang dan bernuansa biru serta aksen jenuh yang digunakan secara terbatas. Pertahankan tampilan profesional, jelas, ramah, dan minimal. Pilih warna komponen sesuai perannya.
 
-## Usulan
+## Palet kerja
 
 ### Palet merek utama
 
 | Token | Nama | HEX |
 |---|---|---|
-| `brand.primary` | Royal Blue | `#0831CE` |
-| `brand.neutral` | Graphite | `#30384A` |
-| `brand.secondary` | Soft Indigo | `#5772E4` |
+| `brand.primary` | Royal Blue | `#0832CE` |
+| `brand.neutral` | Graphite | `#31384B` |
+| `brand.secondary` | Soft Indigo | `#5672E4` |
 
-Latar logo utama menggunakan `#F9FBFC` dan wordmark utama menggunakan `#30384A`.
+Latar kerja logo utama menggunakan `#F9FBFC` dan wordmark utama menggunakan `#31384B`.
 
 ### Palet merek inverse
 
 | Token | Nama | HEX |
 |---|---|---|
-| `brand.inverse.primary` | Bright Blue | `#416AF5` |
-| `brand.inverse.neutral` | Silver | `#CCD5E2` |
-| `brand.inverse.secondary` | Periwinkle | `#8BA0FF` |
+| `brand.inverse.primary` | Bright Blue | `#4169F5` |
+| `brand.inverse.neutral` | Silver | `#CBD5E1` |
+| `brand.inverse.secondary` | Periwinkle | `#8B9FFF` |
 
-Latar logo inverse pada palet kerja menggunakan `#111727` dan wordmark inverse menggunakan `#F9FBFC`. Gunakan ekspor asli sesuai variannya. Hindari filter CSS dan transformasi warna pada saat aplikasi berjalan.
+Latar kerja logo inverse menggunakan `#111727` dan wordmark inverse menggunakan `#F8FAFC`. Gunakan ekspor asli sesuai variannya. Hindari filter CSS dan transformasi warna pada saat aplikasi berjalan.
 
-### Rekonsiliasi fill ekspor SVG
+### Bukti historis rekonsiliasi V0.1 ke V0.2
 
-Enam SVG dari founder berhasil diparse. Tabel membandingkan angka V0.1 dari estimasi tangkapan layar dan rekomendasi reviewer dengan atribut `fill` eksplisit pada berkas. Kolom terakhir adalah calon koreksi untuk palet merek, menunggu persetujuan founder.
+Tabel menyimpan angka V0.1 dari estimasi tangkapan layar dan rekomendasi reviewer, beserta atribut `fill` eksplisit yang diverifikasi dan disetujui untuk V0.2.
 
-| Peran | V0.1 | Fill SVG terverifikasi / calon koreksi |
+| Peran | V0.1 historis | V0.2 disetujui |
 |---|---|---|
 | `brand.primary` | `#0831CE` | `#0832CE` |
 | `brand.neutral` dan wordmark primer | `#30384A` | `#31384B` |
@@ -60,7 +60,7 @@ Enam SVG dari founder berhasil diparse. Tabel membandingkan angka V0.1 dari esti
 
 Logo horizontal dan simbol mandiri memakai tiga fill figur yang sama per varian. Wordmark di logo horizontal cocok dengan ekspor wordmark mandiri per varian. SVG tidak memuat bidang latar berwarna. Latar kerja `#F9FBFC` dan `#111727` serta token antarmuka dan semantik tidak dapat diverifikasi dari SVG ini. Verifikasi terbatas pada berkas ekspor, sementara nilai di node Figma dan pengukuran kontras masih menunggu.
 
-### Palet antarmuka
+### Palet kerja antarmuka
 
 | Token | Nama | HEX | Penggunaan |
 |---|---|---|---|
@@ -88,7 +88,7 @@ Pisahkan token merek, warna antarmuka, dan warna semantik. Pertahankan arti stat
 
 ## Lingkup MVP
 
-V0.1 boleh digunakan untuk eksplorasi desain dan dokumentasi alur di [[HRIS-MVP-demo]]. Pemetaan keadaan per layar mengikuti [[NEORA-UX-PARITY-PLAN]].
+V0.2 menjadi acuan kerja untuk desain dan dokumentasi alur di [[HRIS-MVP-demo]]. Pemetaan keadaan per layar mengikuti [[NEORA-UX-PARITY-PLAN]].
 
 ## Pengecualian
 
@@ -96,7 +96,7 @@ Token produksi, tema gelap aplikasi, integrasi aset per platform, dan perubahan 
 
 ## Ukuran keberhasilan
 
-Perbandingan awal dengan fill ekspor SVG sudah tercatat. Untuk UX-02, catat pasangan warna dan hasil pengukuran kontras pada teks dan elemen nonteks yang relevan, termasuk indikator fokus, batas kontrol, dan feedback status di atas permukaan aktual. WCAG 2.2 AA merupakan target usulan yang memerlukan persetujuan founder. Pengukuran kontras belum dilakukan.
+Untuk UX-02, catat pasangan warna dan hasil pengukuran kontras pada teks dan elemen nonteks yang relevan, termasuk indikator fokus, batas kontrol, dan feedback status di atas permukaan aktual. WCAG 2.2 AA adalah target yang disetujui (D-063). Pengukuran kontras dan evaluasi kepatuhan belum dilakukan.
 
 ## Dependensi
 
@@ -112,7 +112,7 @@ Nilai fill Figma, pasangan warna yang memenuhi target aksesibilitas, dan spesifi
 
 ## Keputusan yang diperlukan dari founder
 
-Setujui target aksesibilitas dan spesifikasi token final secara terpisah setelah hasil rekonsiliasi dan pemeriksaan kontras tersedia.
+Keputusan token final antarmuka ditunda ke UX-02 (D-064). Spesifikasi token yang siap diimplementasikan memerlukan tinjauan tersendiri.
 
 ## Dokumen terkait
 
@@ -124,3 +124,4 @@ Setujui target aksesibilitas dan spesifikasi token final secara terpisah setelah
 |---|---|---|
 | 2026-12-31 | Mendokumentasikan palet kerja V0.1, sumber estimasi, dan verifikasi yang diperlukan. | ui-ux-designer |
 | 2026-12-31 | Mencatat selisih fill SVG dari V0.1 untuk ditinjau founder. | orchestrator |
+| 2026-12-31 | Menetapkan V0.2 sesuai D-061, mempertahankan nilai V0.1 pada tabel rekonsiliasi historis, dan mencatat target D-063. | orchestrator |

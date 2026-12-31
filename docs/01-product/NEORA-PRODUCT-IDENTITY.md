@@ -1,7 +1,7 @@
 ---
 id: NEORA-PRODUCT-IDENTITY
 type: product-brief
-status: proposed
+status: approved
 owner: PM
 created: 2026-12-30
 updated: 2026-12-31
@@ -22,12 +22,13 @@ Neora ditujukan bagi perusahaan calon klien dalam konteks HR Indonesia serta tim
 
 Gunakan identitas yang konsisten untuk HRIS modular yang menghubungkan data karyawan dan organisasi dengan alur kehadiran dan cuti. Pertahankan strategi **MVP FIRST — REFINEMENT LATER**. [[HRIS-basic-knowledge]] memuat visi dan usulan komersial.
 
-## Arah visual kerja founder
+## Arah visual kerja yang disetujui founder
 
-- Pertahankan simbol rancangan founder yang terdiri dari tiga figur vertikal membulat dengan kepala lingkaran, tinggi berbeda, dan batas bawah sejajar. Gunakan geometri, proporsi, dan komposisi dari ekspor asli.
+- D-060 menetapkan geometri, proporsi, dan komposisi simbol tiga figur vertikal membulat sebagai master kerja. Figur memiliki kepala lingkaran, tinggi berbeda, dan batas bawah sejajar.
 - Gunakan acuan logo horizontal primer pada latar terang, logo horizontal inverse, wordmark NEORA dan simbol mandiri, serta ikon aplikasi Android varian terang dan gelap. Varian inverse memerlukan aset tersendiri. Dark mode aplikasi berada di luar cakupan pekerjaan ini.
-- Gunakan [[NEORA-COLOR-PALETTE|Neora Color Palette V0.1 — Working Baseline]] sebagai acuan eksplorasi desain dan dokumentasi. Arah ini menggunakan biru untuk merek dan Midnight Navy untuk tindakan utama antarmuka, dengan permukaan netral terang dan aksen seperlunya.
+- Gunakan [[NEORA-COLOR-PALETTE|Neora Color Palette V0.2 — Asset-Verified Working Baseline]] sesuai D-061. Gunakan biru untuk merek dan Midnight Navy untuk tindakan utama antarmuka, dengan permukaan netral terang dan aksen seperlunya.
 - Gunakan Android ESS V3 sebagai referensi visual kerja terkini. [[NEORA-DESIGN-REFERENCE]] mencatat bukti referensi dan keterbatasannya. Akses Figma terbatas dan nilai fill yang persis belum terverifikasi.
+- Neora Design System (NDS) adalah arah sistem desain bersama (D-062). WCAG 2.2 AA adalah target aksesibilitas yang disetujui (D-063). Pengukuran kontras dan evaluasi kepatuhan masih terbuka.
 
 ## Cakupan MVP dan urutan penyempurnaan
 
@@ -37,20 +38,18 @@ Pertahankan urutan Web-first. Prioritaskan Dashboard, Karyawan dan pembuatan aku
 
 ## Batasan dan dependensi
 
-TASK-PRODUCT-002 mencakup dokumentasi, inventaris referensi, dan penerimaan aset. Pertahankan pengenal teknis repositori, paket, aplikasi, basis data, API, OpenAPI, environment dan penyimpanan, serta bukti historis. Sepuluh ekspor asli dari founder telah diterima dan lolos validasi teknis. Status persetujuan visual serta catatan tiap berkas tersedia di [[assets/brand/neora/README|Penyimpanan aset Neora]]. Pekerjaan yang membutuhkan presisi visual masih memerlukan referensi keadaan antarmuka dan token yang dapat diverifikasi.
+TASK-PRODUCT-002 mencakup dokumentasi, inventaris referensi, dan penerimaan aset. Pertahankan pengenal teknis repositori, paket, aplikasi, basis data, API, OpenAPI, environment dan penyimpanan, serta bukti historis. Sepuluh ekspor asli telah lolos validasi teknis dan diterima founder sebagai master kerja. Inventaris tersedia di [[assets/brand/neora/README|Penyimpanan aset Neora]]. Pekerjaan yang membutuhkan presisi visual masih memerlukan referensi keadaan antarmuka dan token yang dapat diverifikasi.
 
-## Keputusan founder yang masih terbuka
+## Keputusan ditunda dan verifikasi yang masih terbuka
 
 | Topik | Status |
 |---|---|
-| Geometri final dan persetujuan aset logo, wordmark, simbol, serta ikon | Ekspor telah lolos validasi teknis. Konfirmasi geometri dan persetujuan visual menunggu founder. |
-| Tipografi final | Menunggu pemilihan dan verifikasi lisensi. |
-| Posisi produk dan tagline | Usulan posisi produk adalah mendukung alur kerja HR Indonesia sehari-hari bagi tim HR, manajer, dan karyawan. Usulan tagline “Absensi dan cuti, lebih mudah.” |
+| Tipografi final | Ditunda ke UX-02 (D-064), termasuk verifikasi lisensi tipografi. |
+| Posisi produk dan tagline | Ditunda ke tinjauan produk terpisah (D-064). Usulan sebelumnya adalah mendukung alur kerja HR Indonesia sehari-hari bagi tim HR, manajer, dan karyawan, dengan tagline “Absensi dan cuti, lebih mudah.” |
 | Perlakuan atribusi | Usulan “Neora by NEOPRISM” pada area pengenalan atau atribusi kepemilikan. |
 | Kepemilikan dan lisensi aset | Menunggu verifikasi. Status merek dagang, domain, dan izin hukum belum terverifikasi. |
-| Karakter visual dan nama sistem desain | Arah visual masih dalam pengerjaan. “Neora Design System” tetap usulan nama. |
-| Sasaran aksesibilitas final | WCAG 2.2 AA diusulkan, menunggu penerimaan founder dan pemeriksaan kontras. |
-| Spesifikasi token final | Menunggu rekonsiliasi nilai Figma, validasi aksesibilitas, dan persetujuan founder. |
+| Verifikasi aksesibilitas | Pemeriksaan kontras dan evaluasi terhadap target WCAG 2.2 AA masih terbuka. |
+| Spesifikasi token final antarmuka | Ditunda ke UX-02 (D-064), dengan verifikasi sumber dan evaluasi aksesibilitas. |
 
 ## Dokumen terkait
 
@@ -63,3 +62,4 @@ TASK-PRODUCT-002 mencakup dokumentasi, inventaris referensi, dan penerimaan aset
 | 2026-12-30 | Documented the approved identity and proposed branding and sequence. | orchestrator |
 | 2026-12-31 | Mencatat acuan visual kerja founder, mempertahankan urutan Web-first, dan merinci keputusan yang masih terbuka. | PM |
 | 2026-12-31 | Mencatat penerimaan ekspor dan memisahkan validasi teknis dari persetujuan visual. | orchestrator |
+| 2026-12-31 | Mencatat master kerja, palet V0.2, arah NDS, target aksesibilitas, dan keputusan yang ditunda. | orchestrator |

@@ -10,6 +10,10 @@ tags: [memory, changelog]
 
 # Memory Changelog
 
+## 2026-12-31 - Neora founder acceptance and closure
+
+Recorded D-060 through D-064 in [[DECISION-REGISTER]], reconciled [[NEORA-COLOR-PALETTE|V0.2]], and marked [[TASK-PRODUCT-002]] DONE. The prior 25-path foundation is published on the feature branch. The local closure documentation awaits manual publication and PR integration.
+
 ## 2026-12-31 - Neora founder asset intake
 
 Recorded six SVG and four PNG exports in [[assets/brand/neora/README|the canonical brand inventory]] and the export fill differences in [[NEORA-COLOR-PALETTE]]. [[TASK-PRODUCT-002]] remains in REVIEW pending founder acceptance.

@@ -3,7 +3,8 @@ id: KNOWLEDGE-DECISIONS
 type: decision-register
 status: approved
 owner: orchestrator
-updated: 2026-12-30
+created: 2026-12-17
+updated: 2026-12-31
 tags: [hris, decisions]
 ---
 
@@ -79,6 +80,11 @@ Approved during project initialization after review of the Initialization Decisi
 | D-057 | Founder 2026-12-29 | AUTH-P-10 deterministic refresh successor | Approves the Batch 3C.1c successor design. A dedicated versioned 256-bit key ring and HMAC-SHA-256 bind the committed derivation context. Credential storage remains hash-only. The migration adds one nullable positive successor key-version column. Keep the existing 30-second grace and immutable 30-day family cap. Eligible retries return the same immediate successor without an additional rotation or lifetime extension. Temporary key unavailability returns `503 AUTH_REFRESH_UNAVAILABLE` and preserves credentials and sessions. An unrecoverable legacy successor or confirmed integrity failure requires reauthentication for the affected family. See [[AUTHENTICATION-ARCHITECTURE#Successor derivation and recovery]]. | Security/Architecture/Data |
 | D-058 | Founder 2026-12-29 | D-031 Manager self-list clarification | Manager may list only the employee record linked to their own principal through the existing `employee:read:own` permission. Filters and pagination further constrain this scope. Direct-report detail continues to use `employee:read:team`. Direct-report listing remains outside MVP. This amends the list restriction in D-031. | Product/Security |
 | D-059 | Founder 2026-12-30 | Neora product identity | NEOPRISM remains the company and Neora is the official name of its HRIS. Neora continues the same product, requirements, business rules, architecture and MVP scope. Preserve technical identifiers and traceable historical references. Branding, positioning and redesign strategy require separate founder approval. See [[NEORA-PRODUCT-IDENTITY]] and [[TASK-PRODUCT-001]]. | Product |
+| D-060 | Founder 2026-12-31 | Master dan referensi merek Neora | Terima geometri logo tiga figur yang ada sebagai master kerja dan seluruh sepuluh ekspor Figma asli dalam [[assets/brand/neora/README|direktori kanonis]]. Pertahankan NEORA sebagai wordmark visual dan Android ESS V3 sebagai referensi visual kerja. Verifikasi kepemilikan, lisensi, dan status merek dagang tetap terbuka. | Product/Design |
+| D-061 | Founder 2026-12-31 | Palet kerja Neora V0.2 | Tetapkan fill eksplisit SVG sebagai warna merek kerja yang berlaku dalam [[NEORA-COLOR-PALETTE|Neora Color Palette V0.2 — Asset-Verified Working Baseline]]. Pertahankan nilai latar logo, warna kerja antarmuka, dan warna semantik usulan. | Product/Design |
+| D-062 | Founder 2026-12-31 | Arah NDS dan urutan desain | Tetapkan Neora Design System (NDS) sebagai arah sistem desain bersama. Pertahankan Web-first dan strategi MVP FIRST — REFINEMENT LATER. Audit, desain lanjutan, dan implementasi memerlukan otorisasi tersendiri. Lihat [[NEORA-UX-PARITY-PLAN]]. | Product/Design |
+| D-063 | Founder 2026-12-31 | Target aksesibilitas | Adopsi WCAG 2.2 AA sebagai target desain. Pengukuran kontras dan evaluasi kepatuhan masih harus dilakukan. | Product/Design |
+| D-064 | Founder 2026-12-31 | Keputusan merek dan token yang ditunda | Tunda tipografi dan token final antarmuka aplikasi hingga UX-02. Tunda posisi produk dan tagline hingga tinjauan produk terpisah. Lihat [[NEORA-PRODUCT-IDENTITY]]. | Product/Design |
 
 Detailed business rules live in [[BRD-ATTENDANCE]], [[BRD-LEAVE]], and the SRS documents once authored. Canonical technical design lives in `docs/03-architecture/`.
 
@@ -86,6 +92,7 @@ Detailed business rules live in [[BRD-ATTENDANCE]], [[BRD-LEAVE]], and the SRS d
 
 - **Approved:** D-001 (project brief), D-004 through D-058 (founder; D-017 to D-024 approved 2026-12-17; D-025 to D-037 approved 2026-12-18; D-038 to D-048 approved 2026-12-19; D-049 approved 2026-12-20; D-050 to D-054 approved 2026-12-21; D-055 to D-056 approved 2026-12-22; D-057 to D-058 approved 2026-12-29).
 - **Confirmed 2026-12-17:** D-002 (see D-020), D-003 (see D-021); reconfirmed 2026-12-18 by D-028.
+- **Approved for Neora:** D-059 (product identity), D-060 through D-064 (brand working baseline, design direction, target and deferrals). See [[TASK-PRODUCT-002]].
 - **Deferred:** see below.
 
 ## Controlled demo release approval
@@ -96,6 +103,8 @@ On 2026-12-30 the founder approved the controlled MVP demo RC subject to final C
 
 | Item | Reason | Revisit when |
 |---|---|---|
+| Tipografi dan token final antarmuka (D-064) | Memerlukan evaluasi desain dan aksesibilitas | UX-02 |
+| Posisi produk dan tagline (D-064) | Di luar penerimaan master merek kerja | Tinjauan produk terpisah |
 | Final Basic/Pro package split and pricing | Not needed for the demo | Commercial planning |
 | Self-hosted licensing and support model | Post-demo commercial concern | After demo |
 | Payroll scope and detailed rules | Outside MVP | Product expansion |
@@ -148,3 +157,4 @@ Use [[TEMPLATE-ADR]] for technical decisions and update this register with links
 | 2026-12-29 | Registered D-057 (AUTH-P-10 successor recovery) and D-058 (D-031 Manager self-list clarification). | orchestrator |
 | 2026-12-30 | Recorded founder approval for the controlled MVP demo RC after its exact-SHA CI gate. | orchestrator |
 | 2026-12-30 | Recorded the founder-approved product rename (D-059). | orchestrator |
+| 2026-12-31 | Recorded founder decisions D-060 through D-064 and linked the brand foundation closure. | orchestrator |
