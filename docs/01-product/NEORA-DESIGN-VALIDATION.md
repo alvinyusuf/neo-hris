@@ -96,6 +96,16 @@ Temuan desain NDS-A01 (kontras secondary di Ice/Info) dan NDS-A02 (pemisah sebag
 
 Bukti uji Web untuk increment awal D-070 tercatat di [[TASK-UX-003]]. Tabel bukti di atas merekam pemeriksaan statis sebelum D-070.
 
+Founder menyetujui hasil visual playground yang dirender pada 2026-12-31. Penerimaan berlaku untuk fondasi Web NDS V0.1 dan komponen awal. Cakupan regresi autentikasi, verifikasi aksesibilitas, desain ulang aplikasi, dan keputusan rilis dicatat terpisah.
+
+| Pemeriksaan kandidat akhir | Hasil |
+|---|---|
+| NDS-V02 dan V04, slice Web | PASS untuk Tab, Shift+Tab, aktivasi keyboard, fokus yang terlihat di screenshot, dan reflow 320 CSS px dengan teks 200%. |
+| NDS-V03, browser | PASS untuk nama aksesibel, asosiasi label/helper/error, disabled/read-only, dan pembaruan status loading di live region. |
+| NDS-V03, pembaca layar aktual | NOT RUN. Keluaran pembaca layar tidak dapat diamati dalam sesi verifikasi. Periksa pengumuman nama, error, loading, dan pemulihan pada Narrator atau pembaca layar yang tersedia sebelum penutupan tugas. |
+| NDS-V05, regresi | Chromium Web 13/13 dan API pendukung 25/25 PASS. Bukti dan cakupan ada di [[TASK-UX-003#Verifikasi kandidat akhir (2026-12-31)]]. |
+| NDS-V06, slice Web | PASS untuk target kontrol dan reduced motion sesuai tes komponen yang berlaku. |
+
 ## Temuan
 
 Temuan desain mengikuti [[NEORA-WEB-REDESIGN-CONSTRAINTS]] dan [[NEORA-MOBILE-REDESIGN-CONSTRAINTS]]. Pertahankan ketertelusuran untuk selisih akses menu Web versus aksi/API, nomenklatur izin, batas lifecycle karyawan, referensi Welcome/navigasi Mobile, pemulihan sesi dan GPS, riwayat/summary, pembatalan, dan lokasi profil. Jangan memutakhirkan status gap hanya karena suatu pola diusulkan.
@@ -124,3 +134,4 @@ Gunakan [[NEORA-DESIGN-SYSTEM-FOUNDATION]] dan [[TASK-UX-003]] untuk gate D-070.
 | 2026-12-31 | Mencatat validator kontras, target AA, batas Figma, dan status QA yang dipertahankan. | orchestrator |
 | 2026-12-31 | Mencatat persetujuan founder atas spesifikasi desain NDS V0.1 dan batas verifikasi. | orchestrator |
 | 2026-12-31 | Menyelaraskan ketentuan aktif dengan D-070. | orchestrator |
+| 2026-12-31 | Mencatat penerimaan visual founder, verifikasi kandidat akhir, dan cakupan pembaca layar NOT RUN. | orchestrator |

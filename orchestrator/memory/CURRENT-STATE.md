@@ -20,7 +20,7 @@ tags: [project-state, memory]
 - [[TASK-PRODUCT-002]] is DONE and integrated through PR #4. The founder accepted the working masters, [[NEORA-COLOR-PALETTE|V0.2]], and the direction recorded in D-060 through D-064. Earlier feature checkpoint and workflow evidence remain in the task record.
 - [[TASK-UX-001]] is DONE and integrated through PR #5. The accepted nine-route Web inventory and 21 entries retain all eight OPEN gaps and the recorded QA dispositions. Earlier feature publication evidence remains in the task record.
 - [[TASK-UX-002]] is DONE and integrated through PR #6. Five Mobile routes, 17 parity entries, and six V3 surfaces remain accepted. All seven Mobile and eight Web gaps remain OPEN. Existing QA dispositions and historical publication records are preserved.
-- [[TASK-UX-003]] is IN_PROGRESS under D-070. UX-02.1 is DONE, with D-065–D-068 retained. UX-02.2 is SUPERSEDED and the historical access issue is closed. The isolated Web playground renders the tokens, Inter and three reusable components. Chromium passed 8/8 and the production route returned 404. Authenticated parity and founder acceptance remain open.
+- [[TASK-UX-003]] is BLOCKED solely on the NDS-V03 screen-reader check. Founder visual review was APPROVED on 2026-12-31. The final candidate passed Web 13/13, supporting API 25/25 and NDS 8/8. The production playground returned HTTP 404. D-070 remains permanent.
 - PR #1 merged feature HEAD `a5bf362a5ee7b32362e364cc5d51abfddd55c2a0` into main at `8ffe2d410acfc1b9c2737403a1b50f3fc2b2fdd9`, the starting point for `qa/mvp-stabilization`.
 - Backend, Web and Android support the correlated employee, GPS attendance and leave workflow. [[TASK-UAT-001]] passed 13/13. Functional acceptance covers the recorded scenario. Independent QA, security assurance and release authorization remain separate gates.
 - [[TASK-QA-001]] tracks fresh regression, focused defect reproduction and CI evidence. M2 and M3 keep their closed dispositions and M5 remains accepted. Approved policies are in [[DECISION-REGISTER]].
@@ -85,3 +85,4 @@ Record inspection date, branch/commit, verified capabilities with evidence, inco
 | 2026-12-31 | Recorded the published NDS specs and internal milestone statuses. | orchestrator |
 | 2026-12-31 | Recorded approved NDS V0.1 and the pending manual Figma preflight. | orchestrator |
 | 2026-12-31 | Recorded the code-first foundation baseline. | orchestrator |
+| 2026-12-31 | Recorded final Web verification and the unrun screen-reader check. | orchestrator |

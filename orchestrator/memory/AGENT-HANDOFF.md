@@ -28,7 +28,7 @@ The founder closed [[TASK-PRODUCT-001]] and TASK-PRODUCT-001b. PR #3 merged into
 
 ## UX-02 design-system foundation
 
-[[TASK-UX-003]] is IN_PROGRESS under D-070. Review the local Web playground at `http://127.0.0.1:3100/nds-playground` and screenshot evidence documented in the task. Chromium passed 8/8. Arrange founder review of the rendered UI, manual assistive-technology verification and authenticated regression in the disposable test environment. Follow [[PROJECT-CONTEXT]] for the permanent workflow. UX-02.2 is SUPERSEDED. UX-03 and publication follow their own authorization.
+[[TASK-UX-003]] is BLOCKED on actual screen-reader verification. Founder visual review was APPROVED on 2026-12-31. Use the unchanged playground to check names, validation errors, loading and recovery announcements with a screen reader. Record the result against NDS-V03 before task closure. Regression and build evidence is in the task. Web Dashboard Redesign is the next recommended implementation after closure and separate founder authorization.
 
 ## Historical controlled demo RC approval (2026-12-30)
 
@@ -147,3 +147,4 @@ Follow-ups (not blockers): automated migration-stage regression tests, test-DB p
 | 2026-12-31 | Handed off the five founder packages and separate Figma gate. | orchestrator |
 | 2026-12-31 | Handed off UX-02.1 closure and manual Figma preflight. | orchestrator |
 | 2026-12-31 | Handed off code-first Web verification under D-070. | orchestrator |
+| 2026-12-31 | Handed off the sole outstanding screen-reader check after visual and regression acceptance. | orchestrator |

@@ -13,11 +13,12 @@ tags: [neora, nds, ux, task]
 
 ## Status aktif (D-070)
 
-**IN_PROGRESS** — CODE FIRST — DESIGN CONSISTENCY BY SPECIFICATION. MVP FIRST — REFINEMENT LATER.
+**BLOCKED** — penerimaan visual selesai. Verifikasi pembaca layar NDS-V03 belum dapat dijalankan.
 
 | Aktivitas | Disposisi |
 |---|---|
 | UX-02.1 — Design Specification | DONE; D-065–D-068 tetap berlaku. |
+| Review visual founder — fondasi Web dan komponen awal | APPROVED pada 2026-12-31 untuk implementasi yang dirender. |
 | UX-02.2 — Editable Figma Library Authoring | SUPERSEDED — diganti implementasi code-first. |
 | Figma MCP access blocker | CLOSED — tidak berlaku. |
 | Manual Figma preflight | SUPERSEDED — dibatalkan. |
@@ -28,7 +29,7 @@ tags: [neora, nds, ux, task]
 
 ## Gate penerimaan aktif
 
-Implementasikan token dan komponen reusable yang disetujui, Web-first. Increment pertama mencakup Inter, Button, Text Field, Metric Card, dan playground development. Periksa UI yang berjalan, responsivitas, keyboard, fokus, aksesibilitas, dan state interaksi. Jalankan pengujian komponen serta regresi paritas. Rekonsiliasi temuan reviewer dan dapatkan penerimaan founder atas UI yang dirender sebelum penutupan. Integrasi memerlukan otorisasi yang berlaku. Lihat [[NEORA-DESIGN-VALIDATION]].
+Increment Web-first mencakup Inter, Button, Text Field, Metric Card, dan playground development. Founder menerima implementasi visual pada 2026-12-31 tanpa meminta penyempurnaan visual tambahan. Tutup tugas setelah verifikasi teknis dan review independen direkonsiliasi. Implementasi visual yang telah diterima tidak memerlukan review visual kedua. Integrasi tetap mengikuti otorisasi yang berlaku. Lihat [[NEORA-DESIGN-VALIDATION]].
 
 ## Bukti increment Web
 
@@ -36,7 +37,18 @@ Implementasikan token dan komponen reusable yang disetujui, Web-first. Increment
 - Playground sintetis tersedia di [loopback development](http://127.0.0.1:3100/nds-playground). Jalankan `pnpm --filter @neo-hris/web dev --hostname 127.0.0.1 --port 3100`. Screenshot desktop dan layar sempit tersimpan di `.local-acceptance/nds/`.
 - Chromium 8/8 PASS, termasuk aksesibilitas dasar, fokus dan pemulihan, target 44 px, reflow 320 px, font 200%, reduced motion, jalur login, dan regresi tanggal cuti. TypeScript, ESLint, dan build Web lulus. Build production mengembalikan HTTP 404 untuk playground.
 - Reviewer independen menemukan dua isu dokumentasi High dan satu isu fokus/status Medium. Re-review mengonfirmasi penutupan ketiganya. Baris roadmap Low diperbarui mengikuti D-070.
-- Suite paritas autentikasi memerlukan API lokal dan database uji disposable. API dan Docker engine lokal tidak tersedia ketika diperiksa, sehingga suite tersebut belum dijalankan. Review visual founder dan pemeriksaan pembaca layar manual tetap terbuka.
+- Pada increment awal, suite paritas autentikasi belum dijalankan karena API lokal dan Docker engine tidak tersedia. Lihat verifikasi kandidat akhir berikut untuk status terbaru.
+
+## Verifikasi kandidat akhir (2026-12-31)
+
+- `git fetch origin` berhasil. HEAD lokal dan remote feature sama di `0ea268803f3316de264bd41f670d0cce15f90164`. `origin/main` ada di `c816d3e11607d6ba03d84c75eef1a394db5d9a0a`. Feature 4 commit di depan dan 0 di belakang main. Working tree dan index bersih saat mulai.
+- **Web 13/13 PASS.** Playwright config aplikasi dijalankan pada snapshot HEAD, Web produksi :3300, dan API QA :3301. Database `neo_hris_test` yang kosong pada PostgreSQL QA loopback diisi dengan `seed:demo --insert-only`. `E2E_SEED=0`. Cakupan mencakup login, pemulihan sesi dan outage refresh, hitungan Dashboard, pembatasan peran, visibilitas absensi, pengajuan dan persetujuan cuti, dan redirect.
+- **API 25/25 PASS** dari tiga suite Jest yang ada: `emp.e2e-spec.ts`, `tenant-context.e2e-spec.ts` dan `tenant-integrity.e2e-spec.ts`. Database terpisah `neo_hris_ux003_test` menjalankan 14 migrasi yang ada. Bukti API mencakup akses karyawan, otorisasi dan isolasi tenant. Database development tidak dipakai.
+- **Komponen dan build PASS.** Playwright NDS 8/8, TypeScript, ESLint, dan build API/Web lulus. HTTP produksi `/nds-playground` adalah 404. Kode dan tes tetap sesuai HEAD yang diterima.
+- **Browser accessibility PASS untuk pemeriksaan yang dijalankan.** Walkthrough Chromium memeriksa Tab, Shift+Tab, fokus terlihat, nama dan asosiasi error field, perbedaan disabled/read-only, perubahan live region, dan reflow 320 CSS px dengan teks 200%. Screenshot fokus disimpan di `.local-acceptance/ux003-final-0ea2688/keyboard-focus.png`.
+- **NDS-V03 pembaca layar NOT RUN.** Windows Narrator terpasang, tetapi sesi verifikasi tidak dapat mengamati keluaran suara pembaca layar. Pembuktian DOM dan semantik browser mencakup aktivasi/fokus dan perubahan live region, dengan verifikasi audio yang masih terbuka. Tidak ada klaim konformansi WCAG menyeluruh.
+- Reviewer independen mengonfirmasi 27 primitive, 38 alias dan sembilan skala tipografi sesuai spesifikasi. Sepuluh aset asli identik byte dengan main. Perubahan aplikasi terbatas pada playground dan komponen isolasinya. Tidak ada temuan Critical, High atau Medium terbuka. Status frontmatter Low diselaraskan dengan disposisi gate.
+- **Integrasi menunggu penutupan NDS-V03.** Penerimaan visual founder tetap APPROVED. Kandidat tugas berikutnya adalah Web Dashboard Redesign setelah penutupan dan otorisasi founder yang terpisah. Disposisi QA dan gap paritas yang sudah ditetapkan tetap berlaku.
 
 ## Arsip sebelum D-070
 
@@ -110,3 +122,4 @@ Review independen delta penerimaan PASS dengan nol temuan Critical, High, atau M
 | 2026-12-31 | Mencatat publikasi spesifikasi, memisahkan gate milestone, dan menyiapkan lima paket tinjauan founder. | orchestrator |
 | 2026-12-31 | Menutup UX-02.1 dengan D-065–D-069 dan mencatat preflight manual UX-02.2. | orchestrator |
 | 2026-12-31 | Recorded terminal dispositions and initiated the Web increment under D-070. | orchestrator |
+| 2026-12-31 | Mencatat penerimaan visual, regresi kandidat akhir dan gate pembaca layar yang masih terbuka. | orchestrator |

@@ -10,6 +10,10 @@ tags: [memory, changelog]
 
 # Memory Changelog
 
+## 2026-12-31 — UX-02 final verification
+
+Founder approved the rendered Web foundation. [[TASK-UX-003]] records matching Git refs, passing authenticated regression, component and build gates, production isolation, and independent review. The task remains open for NDS-V03 screen-reader verification.
+
 ## 2026-12-31 — D-070 code-first closure and Web foundation
 
 D-070 supersedes D-069 and retires all Figma execution gates. [[PROJECT-CONTEXT]] records the permanent instruction. [[TASK-UX-003]] tracks the rendered Web playground, Chromium evidence and founder review. Earlier entries are historical snapshots.

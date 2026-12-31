@@ -94,6 +94,8 @@ Approved during project initialization after review of the Initialization Decisi
 
 D-065–D-069 merekam penerimaan awal pada [baseline publik ae159538](https://github.com/alvinyusuf/neo-hris/commit/ae1595385e6a1fddcb0317f671b4296365366deb). D-070 menggantikan D-069. Disposisi dan gate aktif tercatat di [[TASK-UX-003]].
 
+Penerimaan pelaksanaan D-070 pada 2026-12-31: founder menyetujui visual fondasi Web NDS V0.1 dan komponen awal yang dirender pada playground di feature HEAD `0ea268803f3316de264bd41f670d0cce15f90164`. Penyempurnaan visual tambahan tidak diminta. Lihat [[TASK-UX-003]] untuk bukti verifikasi teknis dan status penutupan.
+
 Detailed business rules live in [[BRD-ATTENDANCE]], [[BRD-LEAVE]], and the SRS documents once authored. Canonical technical design lives in `docs/03-architecture/`.
 
 ## Decision status summary
@@ -167,3 +169,4 @@ Use [[TEMPLATE-ADR]] for technical decisions and update this register with links
 | 2026-12-31 | Recorded founder decisions D-060 through D-064 and linked the brand foundation closure. | orchestrator |
 | 2026-12-31 | Recorded founder approvals D-065 through D-069 for the UX-02.1 design specifications. | orchestrator |
 | 2026-12-31 | Recorded founder decision D-070 and supersession of D-069. | orchestrator |
+| 2026-12-31 | Recorded founder visual acceptance under D-070. | orchestrator |
