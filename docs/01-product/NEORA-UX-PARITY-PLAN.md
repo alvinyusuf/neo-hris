@@ -45,7 +45,9 @@ Matriks audit UX-01 telah diterima. Fondasi UX-02 menggunakan spesifikasi yang d
 | Gate UX-01 | Founder dan reviewer | Tinjau temuan, terima daftar cakupan, dan putuskan atau tangguhkan pertanyaan lintas kontrak. | UX-01A dan UX-01B |
 | UX-02 — fondasi | FE, QA dan reviewer | Token, Inter, Button, Text Field, Metric Card dan playground Web. Adaptasi ESS mengikuti urutan Web-first. | D-070: verifikasi UI yang berjalan, regresi paritas, review independen dan penerimaan founder. |
 
-Status UX-02: penerimaan visual, regresi dan build lulus untuk increment awal. Penutupan menunggu pemeriksaan pembaca layar NDS-V03 pada [[TASK-UX-003]]. Web Dashboard Redesign adalah kandidat implementasi berikutnya setelah penutupan dan otorisasi founder.
+Status UX-02: **DONE** berdasarkan D-071. [[TASK-UX-003]] siap untuk integrasi yang dikendalikan founder. Web Dashboard Redesign adalah tugas implementasi berikutnya setelah otorisasi founder.
+
+Final QA & Accessibility Acceptance mengikuti implementasi halaman aplikasi yang didesain ulang. QA memiliki verifikasi manual NDS-V03 (**NOT RUN**) dan bukti terhadap [[NEORA-DESIGN-VALIDATION#Final QA & Accessibility Acceptance]]. Target WCAG 2.2 AA tetap berlaku.
 
 ### Peta awal UX-01
 
@@ -99,3 +101,4 @@ Jika desain menyiratkan perubahan perilaku, hentikan pemetaan usulan yang terdam
 | 2026-12-31 | Menyelaraskan dependensi audit dengan NDS, V0.2, dan target aksesibilitas yang disetujui. | orchestrator |
 | 2026-12-31 | Menyelaraskan ketentuan aktif dengan D-070. | orchestrator |
 | 2026-12-31 | Mencatat status gate fondasi dan kandidat Web Dashboard Redesign. | orchestrator |
+| 2026-12-31 | Closed UX-02, identified Web Dashboard Redesign, and carried NDS-V03 into final QA. | orchestrator |

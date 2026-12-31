@@ -10,9 +10,13 @@ tags: [memory, changelog]
 
 # Memory Changelog
 
+## 2026-12-31 — UX-02 MVP closure
+
+D-071 closes [[TASK-UX-003]] with verified evidence preserved. QA owns manual NDS-V03 (NOT RUN) at [[NEORA-DESIGN-VALIDATION#Final QA & Accessibility Acceptance]]. Web Dashboard Redesign is next after founder authorization.
+
 ## 2026-12-31 — UX-02 final verification
 
-Founder approved the rendered Web foundation. [[TASK-UX-003]] records matching Git refs, passing authenticated regression, component and build gates, production isolation, and independent review. The task remains open for NDS-V03 screen-reader verification.
+Founder approved the rendered Web foundation. [[TASK-UX-003]] records matching Git refs, passing authenticated regression, component and build gates, production isolation, and independent review. At that checkpoint, the task remained open for NDS-V03 screen-reader verification.
 
 ## 2026-12-31 — D-070 code-first closure and Web foundation
 

@@ -102,13 +102,23 @@ Founder menyetujui hasil visual playground yang dirender pada 2026-12-31. Peneri
 |---|---|
 | NDS-V02 dan V04, slice Web | PASS untuk Tab, Shift+Tab, aktivasi keyboard, fokus yang terlihat di screenshot, dan reflow 320 CSS px dengan teks 200%. |
 | NDS-V03, browser | PASS untuk nama aksesibel, asosiasi label/helper/error, disabled/read-only, dan pembaruan status loading di live region. |
-| NDS-V03, pembaca layar aktual | NOT RUN. Keluaran pembaca layar tidak dapat diamati dalam sesi verifikasi. Periksa pengumuman nama, error, loading, dan pemulihan pada Narrator atau pembaca layar yang tersedia sebelum penutupan tugas. |
+| NDS-V03, pembaca layar aktual | NOT RUN. Keluaran pembaca layar tidak dapat diamati dalam sesi verifikasi. D-071 menempatkan pemeriksaan ini pada [[NEORA-DESIGN-VALIDATION#Final QA & Accessibility Acceptance]]. |
 | NDS-V05, regresi | Chromium Web 13/13 dan API pendukung 25/25 PASS. Bukti dan cakupan ada di [[TASK-UX-003#Verifikasi kandidat akhir (2026-12-31)]]. |
 | NDS-V06, slice Web | PASS untuk target kontrol dan reduced motion sesuai tes komponen yang berlaku. |
 
 ## Temuan
 
 Temuan desain mengikuti [[NEORA-WEB-REDESIGN-CONSTRAINTS]] dan [[NEORA-MOBILE-REDESIGN-CONSTRAINTS]]. Pertahankan ketertelusuran untuk selisih akses menu Web versus aksi/API, nomenklatur izin, batas lifecycle karyawan, referensi Welcome/navigasi Mobile, pemulihan sesi dan GPS, riwayat/summary, pembatalan, dan lokasi profil. Jangan memutakhirkan status gap hanya karena suatu pola diusulkan.
+
+## Final QA & Accessibility Acceptance
+
+**NDS-V03 manual: NOT RUN. Pemilik: QA.** Jadwalkan setelah halaman aplikasi yang didesain ulang selesai diimplementasikan dan sebelum penerimaan aksesibilitas akhir. Gunakan software yang berjalan dan pembaca layar aktual pada kombinasi browser dan pembaca layar yang dicatat, dengan data sintetis dan peran relevan dalam alur yang berubah.
+
+- Pastikan nama, role, state, dan nilai kontrol utama dapat dipahami saat navigasi. Cek asosiasi label, petunjuk, dan error pada field yang relevan.
+- Pastikan loading, sukses, error, keadaan kosong, dan pemulihan dapat dipahami dengan pembaca layar. Verifikasi fokus tetap dapat diikuti ketika state berubah.
+- Catat halaman, alur, kombinasi browser dan pembaca layar, langkah, keluaran aktual, dan disposisi tiap skenario. Selesaikan temuan penghambat sebelum penerimaan akhir.
+
+D-071 mengubah waktu verifikasi manual untuk increment awal. Target WCAG 2.2 AA dan prasyarat produksi tetap berlaku.
 
 ## Area belum diuji atau terblokir
 
@@ -135,3 +145,4 @@ Gunakan [[NEORA-DESIGN-SYSTEM-FOUNDATION]] dan [[TASK-UX-003]] untuk gate D-070.
 | 2026-12-31 | Mencatat persetujuan founder atas spesifikasi desain NDS V0.1 dan batas verifikasi. | orchestrator |
 | 2026-12-31 | Menyelaraskan ketentuan aktif dengan D-070. | orchestrator |
 | 2026-12-31 | Mencatat penerimaan visual founder, verifikasi kandidat akhir, dan cakupan pembaca layar NOT RUN. | orchestrator |
+| 2026-12-31 | Assigned the outstanding manual NDS-V03 check to Final QA & Accessibility Acceptance. | orchestrator |

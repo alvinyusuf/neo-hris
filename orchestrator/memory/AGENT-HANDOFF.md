@@ -28,7 +28,7 @@ The founder closed [[TASK-PRODUCT-001]] and TASK-PRODUCT-001b. PR #3 merged into
 
 ## UX-02 design-system foundation
 
-[[TASK-UX-003]] is BLOCKED on actual screen-reader verification. Founder visual review was APPROVED on 2026-12-31. Use the unchanged playground to check names, validation errors, loading and recovery announcements with a screen reader. Record the result against NDS-V03 before task closure. Regression and build evidence is in the task. Web Dashboard Redesign is the next recommended implementation after closure and separate founder authorization.
+[[TASK-UX-003]] is DONE under D-071. Await founder-controlled integration of the foundation. Web Dashboard Redesign is next after separate founder authorization. QA owns actual screen-reader verification (NDS-V03, NOT RUN) after redesigned pages are implemented. Follow [[NEORA-DESIGN-VALIDATION#Final QA & Accessibility Acceptance]] for scope and acceptance criteria.
 
 ## Historical controlled demo RC approval (2026-12-30)
 
@@ -148,3 +148,4 @@ Follow-ups (not blockers): automated migration-stage regression tests, test-DB p
 | 2026-12-31 | Handed off UX-02.1 closure and manual Figma preflight. | orchestrator |
 | 2026-12-31 | Handed off code-first Web verification under D-070. | orchestrator |
 | 2026-12-31 | Handed off the sole outstanding screen-reader check after visual and regression acceptance. | orchestrator |
+| 2026-12-31 | Handed off the completed foundation for founder-controlled integration. | orchestrator |

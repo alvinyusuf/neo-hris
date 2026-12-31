@@ -1,7 +1,7 @@
 ---
 id: TASK-UX-003
 type: task
-status: blocked
+status: done
 owner: orchestrator
 created: 2026-12-31
 updated: 2026-12-31
@@ -11,9 +11,9 @@ tags: [neora, nds, ux, task]
 
 # TASK-UX-003 — UX-02 Neora Design System Foundation
 
-## Status aktif (D-070)
+## Penutupan MVP (D-071)
 
-**BLOCKED** — penerimaan visual selesai. Verifikasi pembaca layar NDS-V03 belum dapat dijalankan.
+**DONE** — founder menerima increment Web NDS V0.1. Review visual tetap **APPROVED**. D-071 memindahkan verifikasi manual pembaca layar NDS-V03 dengan status **NOT RUN** ke [[NEORA-DESIGN-VALIDATION#Final QA & Accessibility Acceptance]].
 
 | Aktivitas | Disposisi |
 |---|---|
@@ -27,9 +27,13 @@ tags: [neora, nds, ux, task]
 | Custom Figma Plugin | CLOSED — tidak dilanjutkan. |
 | Verifikasi dan acceptance khusus Figma | SUPERSEDED oleh gate runtime D-070. |
 
-## Gate penerimaan aktif
+## Penerimaan dan serah terima
 
-Increment Web-first mencakup Inter, Button, Text Field, Metric Card, dan playground development. Founder menerima implementasi visual pada 2026-12-31 tanpa meminta penyempurnaan visual tambahan. Tutup tugas setelah verifikasi teknis dan review independen direkonsiliasi. Implementasi visual yang telah diterima tidak memerlukan review visual kedua. Integrasi tetap mengikuti otorisasi yang berlaku. Lihat [[NEORA-DESIGN-VALIDATION]].
+Increment Web-first mencakup Inter, Button, Text Field, Metric Card, dan playground development. Founder menerima implementasi visual pada 2026-12-31 tanpa meminta penyempurnaan visual tambahan. Bukti teknis dan review independen memenuhi gate increment sesuai D-071. Branch siap untuk integrasi yang dikendalikan founder. Web Dashboard Redesign adalah increment berikutnya setelah otorisasi terpisah. Prasyarat rilis produksi dan disposisi QA serta gap paritas tetap berlaku. Lihat [[NEORA-DESIGN-VALIDATION]].
+
+### Baseline penutupan
+
+Fetch mengonfirmasi HEAD lokal dan remote feature di `061fc6c4311325ded0328274a505b4d6f8e299bd` dan `origin/main` di `c816d3e11607d6ba03d84c75eef1a394db5d9a0a`. Feature lima commit di depan dan nol di belakang main. Working tree dan index bersih saat mulai. Delta dari kandidat teruji `0ea268803f3316de264bd41f670d0cce15f90164` hanya dokumentasi. Bukti di bawah tetap berlaku dan suite tidak dijalankan ulang.
 
 ## Bukti increment Web
 
@@ -48,7 +52,7 @@ Increment Web-first mencakup Inter, Button, Text Field, Metric Card, dan playgro
 - **Browser accessibility PASS untuk pemeriksaan yang dijalankan.** Walkthrough Chromium memeriksa Tab, Shift+Tab, fokus terlihat, nama dan asosiasi error field, perbedaan disabled/read-only, perubahan live region, dan reflow 320 CSS px dengan teks 200%. Screenshot fokus disimpan di `.local-acceptance/ux003-final-0ea2688/keyboard-focus.png`.
 - **NDS-V03 pembaca layar NOT RUN.** Windows Narrator terpasang, tetapi sesi verifikasi tidak dapat mengamati keluaran suara pembaca layar. Pembuktian DOM dan semantik browser mencakup aktivasi/fokus dan perubahan live region, dengan verifikasi audio yang masih terbuka. Tidak ada klaim konformansi WCAG menyeluruh.
 - Reviewer independen mengonfirmasi 27 primitive, 38 alias dan sembilan skala tipografi sesuai spesifikasi. Sepuluh aset asli identik byte dengan main. Perubahan aplikasi terbatas pada playground dan komponen isolasinya. Tidak ada temuan Critical, High atau Medium terbuka. Status frontmatter Low diselaraskan dengan disposisi gate.
-- **Integrasi menunggu penutupan NDS-V03.** Penerimaan visual founder tetap APPROVED. Kandidat tugas berikutnya adalah Web Dashboard Redesign setelah penutupan dan otorisasi founder yang terpisah. Disposisi QA dan gap paritas yang sudah ditetapkan tetap berlaku.
+- Pada checkpoint ini NDS-V03 masih menjadi gate increment. D-071 kemudian memindahkan gate manual tersebut ke Final QA & Accessibility Acceptance.
 
 ## Arsip sebelum D-070
 
@@ -123,3 +127,4 @@ Review independen delta penerimaan PASS dengan nol temuan Critical, High, atau M
 | 2026-12-31 | Menutup UX-02.1 dengan D-065–D-069 dan mencatat preflight manual UX-02.2. | orchestrator |
 | 2026-12-31 | Recorded terminal dispositions and initiated the Web increment under D-070. | orchestrator |
 | 2026-12-31 | Mencatat penerimaan visual, regresi kandidat akhir dan gate pembaca layar yang masih terbuka. | orchestrator |
+| 2026-12-31 | Closed the MVP foundation under D-071 and carried forward the verified evidence. | orchestrator |

@@ -18,7 +18,8 @@ tags: [active-work, memory]
 | [[TASK-PRODUCT-002]] | DONE | Founder accepted the working masters and V0.2 baseline. PR #4 merged and exact-SHA main CI passed. |
 | [[TASK-UX-001]] | DONE | Founder accepted the Web parity baseline and PR #5 merged with exact-SHA main CI green. |
 | [[TASK-UX-002]] | DONE | Founder accepted the Mobile ESS baseline. Integrated through PR #6 with exact-SHA main CI green. |
-| [[TASK-UX-003]] | BLOCKED | Founder visual review APPROVED. Web 13/13, supporting API 25/25 and NDS 8/8 PASS. NDS-V03 screen-reader output NOT RUN and remains the closure gate. |
+| [[TASK-UX-003]] | DONE | D-071 accepts the Web foundation. Await founder-controlled integration. |
+| [[NEORA-DESIGN-VALIDATION#Final QA & Accessibility Acceptance|Final QA & Accessibility Acceptance]] | BACKLOG | QA owns NDS-V03 manual verification (NOT RUN) after redesigned pages are implemented. |
 
 ## Closed stabilization work (2026-12-30)
 
@@ -77,3 +78,4 @@ Founder decisions D-025–D-037 registered 2026-12-18. QA designed 303 MVP test 
 | 2026-12-31 | Recorded UX-02.1 closure and the founder-operated preflight gate. | orchestrator |
 | 2026-12-31 | Opened the authorized Web implementation and retired UX-02.2. | orchestrator |
 | 2026-12-31 | Reconciled visual acceptance, passing regression and the remaining screen-reader gate. | orchestrator |
+| 2026-12-31 | Closed TASK-UX-003 and assigned the manual accessibility verification to QA. | orchestrator |
