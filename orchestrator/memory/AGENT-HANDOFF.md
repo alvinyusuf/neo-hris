@@ -28,7 +28,7 @@ The founder closed [[TASK-PRODUCT-001]] and TASK-PRODUCT-001b. PR #3 merged into
 
 ## UX-02 design-system foundation
 
-[[TASK-UX-003]] is BLOCKED on `feat/neora-design-system-foundation`. [[NEORA-DESIGN-SYSTEM-FOUNDATION]] links the proposed token, component, adaptation and validation specifications. Figma metadata, libraries and Plugin API returned the Starter plan call-limit error. The manual authoring specification is ready; editable NDS deliverables remain pending. The next action is to restore access and verify authoring before UX-02 acceptance. UX-03 awaits a separate gate.
+[[TASK-UX-003]] remains BLOCKED overall on `feat/neora-design-system-foundation`. The proposed specs are published at `e1c38db2f959968df951f0ec6588602bafafbe1e`. UX-02.1 is in REVIEW with [[NEORA-NDS-FOUNDER-REVIEW|five pending packages]] and a proposed slice. UX-02.2 remains BLOCKED until authoring and read-back are viable. MCP previously returned the Starter plan call-limit error and was not retried. Review the packages and confirm an operator and editable target before considering a manual slice. Plugin implementation, Figma authoring, publication, and UX-03 are separate authorization gates.
 
 ## Historical controlled demo RC approval (2026-12-30)
 
@@ -144,3 +144,4 @@ Follow-ups (not blockers): automated migration-stage regression tests, test-DB p
 | 2026-12-31 | Handed off PR #5 integration and the Mobile ESS audit for review. | orchestrator |
 | 2026-12-31 | Handed off UX-01B founder acceptance and manual publication. | orchestrator |
 | 2026-12-31 | Handed off PR #6 integration, UX-02 specs, and the Figma authoring blocker. | orchestrator |
+| 2026-12-31 | Handed off the five founder packages and separate Figma gate. | orchestrator |

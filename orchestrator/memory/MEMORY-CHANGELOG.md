@@ -10,6 +10,10 @@ tags: [memory, changelog]
 
 # Memory Changelog
 
+## 2026-12-31 - UX-02.1 specification review
+
+Verified the published NDS specification commit and registered two internal milestones under [[TASK-UX-003]]. [[NEORA-NDS-FOUNDER-REVIEW]] is ready for founder review. UX-02.2 and the overall task remain BLOCKED on editable Figma authoring and verification.
+
 ## 2026-12-31 - PR #6 integration and UX-02 specification work
 
 Verified the Mobile parity merge and exact-SHA main CI. [[TASK-UX-003]] records proposed NDS specifications and static contrast evidence. Figma MCP Starter limits block editable inventory and authoring. Earlier UX-01B publication context remains in [[TASK-UX-002]].

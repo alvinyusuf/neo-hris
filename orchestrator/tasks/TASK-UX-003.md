@@ -49,8 +49,23 @@ Review independen spesifikasi PASS dengan nol temuan Critical, High, Medium, ata
 
 Setelah authoring dan pemeriksaan artefak, tinjau hasil dan minta penerimaan founder. UX-03 — Web Information Architecture and Wireframes menunggu penerimaan UX-02, publikasi/integrasi terverifikasi, dan otorisasi terpisah.
 
+## Milestone internal setelah publikasi spesifikasi
+
+Founder mengotorisasi pemisahan review spesifikasi dari authoring Figma dalam TASK-UX-003. Working tree bersih saat mulai. Fetch mengonfirmasi branch lokal dan remote `feat/neora-design-system-foundation` di `e1c38db2f959968df951f0ec6588602bafafbe1e`, satu commit di depan dan nol di belakang `origin/main` `c816d3e11607d6ba03d84c75eef1a394db5d9a0a`. Sebelas path spesifikasi telah dipublikasikan pada feature. Berdasarkan laporan strategis, belum ada PR dan tidak ada workflow push atau pull_request pada feature SHA. Actions 52955363129 tetap bukti historis main.
+
+| Milestone | Status | Gate berikutnya |
+|---|---|---|
+| UX-02.1 — Design Specification Review and Approval | REVIEW | Beralih dari IN PROGRESS setelah lima paket usulan siap. Founder dapat menyetujui atau meminta revisi tiap paket secara independen. |
+| UX-02.2 — Editable Figma Library Authoring and Verification | BLOCKED | Tunjukkan metode authoring dan verifikasi yang layak, lalu dapatkan otorisasi untuk slice. Blocker MCP sebelumnya tidak diuji ulang. |
+| TASK-UX-003 — UX-02 keseluruhan | BLOCKED | Penerimaan spesifikasi dan penyelesaian authoring editable masih diperlukan. |
+
+[[NEORA-NDS-FOUNDER-REVIEW]] mengonsolidasikan P1–P10 menjadi lima paket PENDING, membandingkan MCP, editor manual, dan plugin lokal, serta mengusulkan slice editable untuk menguji fondasi dan empat metric Dashboard. Lima spesifikasi terbit tetap usulan. Rekomendasi awal adalah slice manual jika editor dan hak akses telah diverifikasi, dengan MCP sebagai alternatif setelah akses dipulihkan. Tidak ada plugin, authoring Figma, atau UX-03 yang dimulai.
+
+Review independen delta UX-02.1 PASS. Tidak ada temuan Critical, High, Medium, atau Low yang belum terselesaikan. Lima paket, nilai katalog, 16 keluarga, dependensi alias slice, tujuh path dokumentasi, metadata, wikilink, perlindungan path, Git index kosong dan whitespace diperiksa. Kelima spesifikasi terbit tetap identik dengan commit fitur. Gate UX-02.2 tetap terbuka.
+
 ## Riwayat perubahan
 
 | Tanggal | Perubahan | Penulis |
 |---|---|---|
 | 2026-12-31 | Mendaftarkan spesifikasi UX-02 pada baseline PR #6 dan mencatat blocker Figma. | orchestrator |
+| 2026-12-31 | Mencatat publikasi spesifikasi, memisahkan gate milestone, dan menyiapkan lima paket tinjauan founder. | orchestrator |
