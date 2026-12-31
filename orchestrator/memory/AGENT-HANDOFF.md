@@ -24,7 +24,11 @@ The founder closed [[TASK-PRODUCT-001]] and TASK-PRODUCT-001b. PR #3 merged into
 
 ## UX-01B Mobile ESS parity closure
 
-[[TASK-UX-002]] is DONE with the founder-accepted [[NEORA-MOBILE-FUNCTIONAL-PARITY-AUDIT|Mobile functional baseline]]. The nine-path audit is published on `feat/neora-mobile-ux-parity-audit` at `2be563a8fde96200165a23cb6357c940272462e4`. The strategic review reported no feature workflow for push or pull request and no PR. Closure documentation is local and awaits founder publication and PR integration. Seven Mobile and eight Web gaps remain OPEN and all QA dispositions retain their scope. UX-02 is the recommended next task after closure publication, PR integration, and separate founder authorization. Web-first remains in force.
+[[TASK-UX-002]] is DONE and integrated through PR #6 at `c816d3e11607d6ba03d84c75eef1a394db5d9a0a`. Actions 52955363129 passed 4/4 on that SHA. The accepted [[NEORA-MOBILE-FUNCTIONAL-PARITY-AUDIT|Mobile baseline]], seven Mobile and eight Web OPEN gaps, and QA dispositions retain their scope. Earlier feature evidence remains in the task record.
+
+## UX-02 design-system foundation
+
+[[TASK-UX-003]] is BLOCKED on `feat/neora-design-system-foundation`. [[NEORA-DESIGN-SYSTEM-FOUNDATION]] links the proposed token, component, adaptation and validation specifications. Figma metadata, libraries and Plugin API returned the Starter plan call-limit error. The manual authoring specification is ready; editable NDS deliverables remain pending. The next action is to restore access and verify authoring before UX-02 acceptance. UX-03 awaits a separate gate.
 
 ## Historical controlled demo RC approval (2026-12-30)
 
@@ -139,3 +143,4 @@ Follow-ups (not blockers): automated migration-stage regression tests, test-DB p
 | 2026-12-31 | Handed off UX-01A founder acceptance and manual publication. | orchestrator |
 | 2026-12-31 | Handed off PR #5 integration and the Mobile ESS audit for review. | orchestrator |
 | 2026-12-31 | Handed off UX-01B founder acceptance and manual publication. | orchestrator |
+| 2026-12-31 | Handed off PR #6 integration, UX-02 specs, and the Figma authoring blocker. | orchestrator |

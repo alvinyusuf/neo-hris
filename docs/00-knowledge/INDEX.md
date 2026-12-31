@@ -34,6 +34,12 @@ Entry point for project knowledge. Read this first, then follow only relevant li
 - [[NEORA-MOBILE-FUNCTIONAL-PARITY-AUDIT]] — Mobile route inventory, cross-platform parity, gaps and evidence.
 - [[NEORA-MOBILE-FUNCTIONAL-PARITY-MATRIX]] — Mobile action, permission, API, platform state and QA mappings.
 - [[NEORA-MOBILE-REDESIGN-CONSTRAINTS]] — Android ESS V3 alignment, native constraints, and candidate NDS inputs.
+- [[TASK-UX-003]] — UX-02 specifications and Figma authoring gate.
+- [[NEORA-DESIGN-SYSTEM-FOUNDATION]] — design inventory, architecture, Figma authoring plan, and founder proposals.
+- [[NEORA-DESIGN-TOKENS]] — proposed token catalog and contrast calculations.
+- [[NEORA-COMPONENT-CATALOG]] — proposed component families and state specifications.
+- [[NEORA-PLATFORM-ADAPTATION]] — Web-first and Android design adaptations.
+- [[NEORA-DESIGN-VALIDATION]] — parity traceability and accessibility evaluation plan.
 - [[assets/brand/neora/README|Neora brand asset directory]] — master asset policy and pending exports.
 - [[HRIS-basic-knowledge]] — product vision, modules, packages, stack, deployment, Indonesian context, proposals.
 - [[HRIS-MVP-demo]] — approved MVP scope with Annex A, demo journey, in/out scope, screens, tables, delivery sequence.
@@ -120,3 +126,4 @@ A link marked TODO/planned is a forward reference, not proof the document exists
 | 2026-12-31 | Updated the UX-01A entry for founder acceptance and closure. | orchestrator |
 | 2026-12-31 | Indexed UX-01B audit, matrix, Android ESS V3 mapping, and constraints. | orchestrator |
 | 2026-12-31 | Updated the UX-01B entry for founder acceptance and closure. | orchestrator |
+| 2026-12-31 | Indexed UX-02 specifications and the separate Figma authoring gate. | orchestrator |
