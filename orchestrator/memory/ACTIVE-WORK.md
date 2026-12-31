@@ -15,7 +15,8 @@ tags: [active-work, memory]
 | Task | Status | Next action |
 |---|---|---|
 | [[TASK-PRODUCT-001]] and TASK-PRODUCT-001b | DONE | Founder closed both batches. PR #3 merged and exact-SHA main CI passed. See [[TASK-PRODUCT-002#Baseline dan kontinuitas]]. |
-| [[TASK-PRODUCT-002]] | DONE | Founder accepted the working masters and V0.2 baseline. Closure documentation awaits manual publication and PR integration. UX-01A, UX-01B, and UX-02 await separate authorization. |
+| [[TASK-PRODUCT-002]] | DONE | Founder accepted the working masters and V0.2 baseline. PR #4 merged and exact-SHA main CI passed. |
+| [[TASK-UX-001]] | REVIEW | UX-01A audit documentation awaits founder acceptance. UX-01B and UX-02 require separate authorization. |
 
 ## Closed stabilization work (2026-12-30)
 
@@ -65,3 +66,4 @@ Founder decisions D-025–D-037 registered 2026-12-18. QA designed 303 MVP test 
 | 2026-12-31 | Reconciled PR #3 integration and recorded the brand foundation review gate. | orchestrator |
 | 2026-12-31 | Recorded asset receipt and the founder acceptance gate. | orchestrator |
 | 2026-12-31 | Recorded founder acceptance and closed TASK-PRODUCT-002. | orchestrator |
+| 2026-12-31 | Recorded PR #4 integration and the UX-01A review gate. | orchestrator |
