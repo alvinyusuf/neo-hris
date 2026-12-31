@@ -1,0 +1,131 @@
+/* Neora Design System V0.1. See NEORA-DESIGN-TOKENS. */
+@font-face {
+  font-family: "Neora Inter";
+  src: url("./fonts/InterVariable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --primitive-navy-900: #0F1827;
+  --primitive-navy-800: #253247;
+  --primitive-navy-950: #080F1C;
+  --primitive-blue-50: #F1F4FF;
+  --primitive-blue-100: #EDF2FE;
+  --primitive-blue-150: #EFF6FF;
+  --primitive-blue-700: #1D4ED8;
+  --primitive-neutral-0: #FFFFFF;
+  --primitive-neutral-50: #F9FBFC;
+  --primitive-neutral-100: #F1F5F9;
+  --primitive-neutral-200: #E2E8F0;
+  --primitive-neutral-500: #64748B;
+  --primitive-neutral-600: #475569;
+  --primitive-green-50: #F0FDF4;
+  --primitive-green-700: #15803D;
+  --primitive-amber-50: #FFFBEB;
+  --primitive-amber-700: #B45309;
+  --primitive-red-50: #FEF2F2;
+  --primitive-red-700: #B91C1C;
+  --primitive-brand-royal: #0832CE;
+  --primitive-brand-graphite: #31384B;
+  --primitive-brand-indigo: #5672E4;
+  --primitive-brand-inverse-blue: #4169F5;
+  --primitive-brand-silver: #CBD5E1;
+  --primitive-brand-periwinkle: #8B9FFF;
+  --primitive-brand-inverse-wordmark: #F8FAFC;
+  --primitive-brand-inverse-backdrop: #111727;
+
+  --ui-background: var(--primitive-blue-50);
+  --ui-surface: var(--primitive-neutral-0);
+  --ui-surface-subtle: var(--primitive-neutral-50);
+  --ui-surface-info: var(--primitive-blue-100);
+  --ui-primary: var(--primitive-navy-900);
+  --ui-action-primary-hover: var(--primitive-navy-800);
+  --ui-action-primary-pressed: var(--primitive-navy-950);
+  --ui-text-primary: var(--primitive-navy-900);
+  --ui-text-secondary: var(--primitive-neutral-600);
+  --ui-text-muted: var(--primitive-neutral-600);
+  --ui-text-inverse: var(--primitive-neutral-0);
+  --ui-border: var(--primitive-neutral-200);
+  --ui-border-control: var(--primitive-neutral-500);
+  --ui-link: var(--primitive-blue-700);
+  --ui-focus: var(--primitive-blue-700);
+  --ui-focus-inverse: var(--primitive-neutral-0);
+  --ui-disabled-foreground: var(--primitive-neutral-600);
+  --ui-disabled-background: var(--primitive-neutral-100);
+  --ui-action-secondary-foreground: var(--primitive-navy-900);
+  --ui-action-secondary-background: var(--primitive-neutral-0);
+  --ui-action-secondary-hover: var(--primitive-neutral-50);
+  --ui-action-secondary-pressed: var(--primitive-blue-100);
+  --ui-action-destructive-foreground: var(--primitive-neutral-0);
+  --ui-action-destructive-background: var(--primitive-red-700);
+  --ui-action-selected-background: var(--primitive-blue-100);
+  --ui-action-selected-foreground: var(--primitive-navy-900);
+  --ui-action-selected-indicator: var(--primitive-blue-700);
+  --ui-scrim-base: var(--primitive-navy-900);
+  --semantic-success-foreground: var(--primitive-green-700);
+  --semantic-success-background: var(--primitive-green-50);
+  --semantic-warning-foreground: var(--primitive-amber-700);
+  --semantic-warning-background: var(--primitive-amber-50);
+  --semantic-danger-foreground: var(--primitive-red-700);
+  --semantic-danger-background: var(--primitive-red-50);
+  --semantic-information-foreground: var(--primitive-blue-700);
+  --semantic-information-background: var(--primitive-blue-150);
+  --semantic-neutral-foreground: var(--primitive-neutral-600);
+  --semantic-neutral-background: var(--primitive-neutral-100);
+
+  --nds-font: "Neora Inter", system-ui, sans-serif;
+  --type-display: 700 2rem/2.5rem var(--nds-font);
+  --type-title: 600 1.5rem/2rem var(--nds-font);
+  --type-heading: 600 1.25rem/1.75rem var(--nds-font);
+  --type-component: 500 1rem/1.5rem var(--nds-font);
+  --type-body: 400 1rem/1.5rem var(--nds-font);
+  --type-label: 600 0.875rem/1.25rem var(--nds-font);
+  --type-caption: 400 0.75rem/1rem var(--nds-font);
+  --type-supporting: 400 0.75rem/1rem var(--nds-font);
+  --type-numeric: 600 1.5rem/2rem var(--nds-font);
+
+  --space-4: 0.25rem;
+  --space-8: 0.5rem;
+  --space-12: 0.75rem;
+  --space-16: 1rem;
+  --space-20: 1.25rem;
+  --space-24: 1.5rem;
+  --space-32: 2rem;
+  --space-40: 2.5rem;
+  --space-48: 3rem;
+  --space-64: 4rem;
+
+  --radius-0: 0;
+  --radius-4: 0.25rem;
+  --radius-8: 0.5rem;
+  --radius-12: 0.75rem;
+  --radius-16: 1rem;
+  --radius-full: 9999px;
+  --border-default: 1px;
+  --border-emphasis: 2px;
+  --focus-offset: 2px;
+  --target-web: 44px;
+  --elevation-base: none;
+  --elevation-raised: 0 1px 2px rgb(from var(--ui-scrim-base) r g b / 10%);
+  --elevation-popover: 0 4px 16px rgb(from var(--ui-scrim-base) r g b / 16%);
+  --elevation-dialog: 0 8px 24px rgb(from var(--ui-scrim-base) r g b / 20%);
+  --opacity-scrim: 0.48;
+  --elevation-overlay: rgb(from var(--ui-scrim-base) r g b / var(--opacity-scrim));
+  --icon-supporting: 1rem;
+  --icon-action: 1.25rem;
+  --icon-navigation: 1.5rem;
+  --motion-reduced: 0ms;
+  --motion-feedback: 120ms;
+  --motion-light: 200ms;
+  --motion-panel: 280ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-feedback: var(--motion-reduced);
+    --motion-light: var(--motion-reduced);
+    --motion-panel: var(--motion-reduced);
+  }
+}

@@ -3,7 +3,7 @@ id: PROJECT-CONTEXT
 type: persistent-memory
 status: approved
 owner: orchestrator
-updated: 2026-12-30
+updated: 2026-12-31
 tags: [project-context, memory]
 ---
 
@@ -38,6 +38,7 @@ tags: [project-context, memory]
 - First vertical slice: SYS + EMP identity on web (D-027); development still requires founder authorization.
 
 ## Working principles
+- Figma was used for initial visual exploration only. Neora development is now code-first. Existing approved assets, design specifications, and static references are sufficient. Do not require Figma authoring, Figma access, or Figma verification in subsequent development tasks. Only a new explicit founder decision may restore Figma. See D-070 in [[DECISION-REGISTER]].
 - Build against approved requirements/contracts, not assumptions.
 - Enforce tenant isolation, backend authorization, input validation, and privacy by design.
 - Keep business rules out of UI components.
@@ -49,3 +50,4 @@ tags: [project-context, memory]
 | Date | Change | Author |
 |---|---|---|
 | 2026-12-30 | Recorded the company, product and technical repository distinction. | orchestrator |
+| 2026-12-31 | Recorded D-070 as a durable project constraint. | orchestrator |

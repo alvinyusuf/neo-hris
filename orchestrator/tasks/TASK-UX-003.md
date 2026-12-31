@@ -11,6 +11,37 @@ tags: [neora, nds, ux, task]
 
 # TASK-UX-003 — UX-02 Neora Design System Foundation
 
+## Status aktif (D-070)
+
+**IN_PROGRESS** — CODE FIRST — DESIGN CONSISTENCY BY SPECIFICATION. MVP FIRST — REFINEMENT LATER.
+
+| Aktivitas | Disposisi |
+|---|---|
+| UX-02.1 — Design Specification | DONE; D-065–D-068 tetap berlaku. |
+| UX-02.2 — Editable Figma Library Authoring | SUPERSEDED — diganti implementasi code-first. |
+| Figma MCP access blocker | CLOSED — tidak berlaku. |
+| Manual Figma preflight | SUPERSEDED — dibatalkan. |
+| Manual Figma vertical slice | SUPERSEDED — dibatalkan. |
+| Full editable Figma library | SUPERSEDED — dibatalkan. |
+| Custom Figma Plugin | CLOSED — tidak dilanjutkan. |
+| Verifikasi dan acceptance khusus Figma | SUPERSEDED oleh gate runtime D-070. |
+
+## Gate penerimaan aktif
+
+Implementasikan token dan komponen reusable yang disetujui, Web-first. Increment pertama mencakup Inter, Button, Text Field, Metric Card, dan playground development. Periksa UI yang berjalan, responsivitas, keyboard, fokus, aksesibilitas, dan state interaksi. Jalankan pengujian komponen serta regresi paritas. Rekonsiliasi temuan reviewer dan dapatkan penerimaan founder atas UI yang dirender sebelum penutupan. Integrasi memerlukan otorisasi yang berlaku. Lihat [[NEORA-DESIGN-VALIDATION]].
+
+## Bukti increment Web
+
+- CSS memetakan 27 primitive dan 38 alias Light serta skala NDS V0.1. Inter 4.1 dimuat lokal dengan SIL OFL 1.1. Button (C01), Text Field (C02), dan Metric Card (C04) tersedia sebagai komponen reusable.
+- Playground sintetis tersedia di [loopback development](http://127.0.0.1:3100/nds-playground). Jalankan `pnpm --filter @neo-hris/web dev --hostname 127.0.0.1 --port 3100`. Screenshot desktop dan layar sempit tersimpan di `.local-acceptance/nds/`.
+- Chromium 8/8 PASS, termasuk aksesibilitas dasar, fokus dan pemulihan, target 44 px, reflow 320 px, font 200%, reduced motion, jalur login, dan regresi tanggal cuti. TypeScript, ESLint, dan build Web lulus. Build production mengembalikan HTTP 404 untuk playground.
+- Reviewer independen menemukan dua isu dokumentasi High dan satu isu fokus/status Medium. Re-review mengonfirmasi penutupan ketiganya. Baris roadmap Low diperbarui mengikuti D-070.
+- Suite paritas autentikasi memerlukan API lokal dan database uji disposable. API dan Docker engine lokal tidak tersedia ketika diperiksa, sehingga suite tersebut belum dijalankan. Review visual founder dan pemeriksaan pembaca layar manual tetap terbuka.
+
+## Arsip sebelum D-070
+
+> **Riwayat.** D-070 menggantikan seluruh instruksi, gate, dan pekerjaan Figma di bawah ini. Bagian ini dipertahankan sebagai bukti historis.
+
 ## Tujuan dan cakupan
 
 **DESIGN FIRST — IMPLEMENTATION LATER. MVP FIRST — REFINEMENT LATER.** Tetapkan usulan fondasi NDS, dengan parity Web dan Android ESS sebagai guardrail serta implementasi Web-first. Scope mencakup inventaris, spesifikasi token/komponen, adaptasi, authoring Figma yang dapat diperiksa, dan validasi desain. Perubahan aplikasi, policy, API, aset, data, CI, publikasi, atau dimulainya UX-03 berada di luar cakupan.
@@ -78,3 +109,4 @@ Review independen delta penerimaan PASS dengan nol temuan Critical, High, atau M
 | 2026-12-31 | Mendaftarkan spesifikasi UX-02 pada baseline PR #6 dan mencatat blocker Figma. | orchestrator |
 | 2026-12-31 | Mencatat publikasi spesifikasi, memisahkan gate milestone, dan menyiapkan lima paket tinjauan founder. | orchestrator |
 | 2026-12-31 | Menutup UX-02.1 dengan D-065–D-069 dan mencatat preflight manual UX-02.2. | orchestrator |
+| 2026-12-31 | Recorded terminal dispositions and initiated the Web increment under D-070. | orchestrator |

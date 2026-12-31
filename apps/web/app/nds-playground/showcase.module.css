@@ -1,0 +1,70 @@
+.playground {
+  min-block-size: 100vh;
+  padding: clamp(1rem, 4vw, 2.5rem);
+  background: var(--ui-background);
+  color: var(--ui-text-primary);
+  font: var(--type-body);
+}
+
+.container {
+  display: grid;
+  gap: var(--space-24);
+  max-inline-size: 72rem;
+  margin-inline: auto;
+}
+
+.container h1 {
+  margin: 0;
+  font: var(--type-display);
+}
+
+.container h2 {
+  margin: 0 0 var(--space-12);
+  font: var(--type-heading);
+}
+
+.container p {
+  margin-block: var(--space-4) 0;
+  color: var(--ui-text-secondary);
+}
+
+.metrics,
+.states,
+.controls {
+  display: grid;
+  gap: var(--space-12);
+}
+
+.metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.states {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  margin-block-start: var(--space-12);
+}
+
+.controls {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  align-items: start;
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-12);
+  min-inline-size: 0;
+  padding: var(--space-24);
+  background: var(--ui-surface);
+  border: var(--border-default) solid var(--ui-border);
+  border-radius: var(--radius-16);
+}
+
+.panel h2 {
+  margin: 0;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}

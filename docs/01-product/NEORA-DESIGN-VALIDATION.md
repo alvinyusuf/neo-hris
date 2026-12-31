@@ -87,14 +87,14 @@ Tes penerapan mencakup 1.4.3, 1.4.11, 1.4.4, 1.4.10, 2.4.3, 2.4.7, 2.4.11, 3.3.1
 |---|---|
 | Perhitungan rasio | QA mengulang sampel sRGB. Teks sekunder V0.2 `#64748B` gagal dengan Ice/Info 4.33/4.25. Usulan `#475569` lulus 6.90/6.76. Border dekoratif gagal untuk batas esensial; usulan `#64748B` lulus sebagai batas pada empat surface terang. Status berpasangan lulus 4.79–6.92. |
 | Inspeksi spesifikasi | C01/C02/C07/C08 memisahkan pending, disabled, read-only, error, dan status berlabel. C09/C10/C11 membedakan loading, empty, denial dan recovery. Komposisi dan hasil per platform masih perlu inspeksi visual/semantik. |
-| Figma | **BLOCKED** oleh batas panggilan MCP Starter. Tidak ada page/variables/styles/components/variants atau instance baru untuk diperiksa. Spesifikasi manual di [[NEORA-DESIGN-SYSTEM-FOUNDATION]]. |
+| Bukti historis NDS-A03 | MCP Starter membatasi inspeksi. Authoring dan verifikasi tidak dilakukan. D-070 menutup isu akses dan menggantikan persyaratannya. |
 | Pending runtime | Browser dan Flutter, keyboard, pembaca layar, Android Back/resume, zoom/text scaling, dan kondisi fisik perangkat belum diuji dalam UX-02. |
 
-Temuan desain NDS-A01 (kontras secondary di Ice/Info) dan NDS-A02 (pemisah sebagai boundary kontrol) memiliki alternatif terukur. NDS-A03 (authoring Figma) tetap BLOCKED. Temuan ini tidak mengubah WEB-GAP atau MOB-GAP.
+Temuan desain NDS-A01 (kontras secondary di Ice/Info) dan NDS-A02 (pemisah sebagai boundary kontrol) memiliki alternatif terukur. NDS-A03 ditutup oleh D-070. Temuan ini tidak mengubah WEB-GAP atau MOB-GAP.
 
-## Perintah yang dijalankan
+## Bukti pelaksanaan
 
-Tidak ada suite aplikasi, CI, audit perangkat atau pengukuran runtime yang dijalankan untuk rencana ini. Pemeriksaan struktur dokumen dapat dilakukan terpisah dari eksekusi QA.
+Bukti uji Web untuk increment awal D-070 tercatat di [[TASK-UX-003]]. Tabel bukti di atas merekam pemeriksaan statis sebelum D-070.
 
 ## Temuan
 
@@ -102,7 +102,7 @@ Temuan desain mengikuti [[NEORA-WEB-REDESIGN-CONSTRAINTS]] dan [[NEORA-MOBILE-RE
 
 ## Area belum diuji atau terblokir
 
-TC-ATT-013, TC-ATT-018, TC-LEV-033 dan TC-EMP-037 tetap BLOCKED. TC-MOB-003/006/007/008 tetap NOT RUN untuk kriteria penuh. WEB-GAP-01–08 dan MOB-GAP-001–007 tetap OPEN. D-057 dan D-058 tetap berlaku. Master asli telah diterima (D-060); nilai Figma untuk NDS serta validasi keyboard, safe area, role, kondisi offline, error dan kontrol menunggu pemeriksaan yang relevan. UAT 13/13 dan perangkat fisik 7/7 tetap pada cakupan sejarah masing-masing.
+TC-ATT-013, TC-ATT-018, TC-LEV-033 dan TC-EMP-037 tetap BLOCKED. TC-MOB-003/006/007/008 tetap NOT RUN untuk kriteria penuh. WEB-GAP-01–08 dan MOB-GAP-001–007 tetap OPEN. D-057 dan D-058 tetap berlaku. Master asli telah diterima (D-060); validasi keyboard, safe area, role, kondisi offline, error dan kontrol menunggu pemeriksaan yang relevan. UAT 13/13 dan perangkat fisik 7/7 tetap pada cakupan sejarah masing-masing.
 
 ## Risiko sisa
 
@@ -110,7 +110,7 @@ Bukti backend tidak memberi bukti presentasi atau aksesibilitas UI. Bukti satu a
 
 ## Rekomendasi
 
-Gunakan spesifikasi yang disetujui dan selesaikan preflight lalu authoring/inspeksi Figma sebelum penerimaan penuh. Lihat [[NEORA-NDS-FIGMA-AUTHORING-GUIDE]]. UX-03 dan implementasi memerlukan otorisasi berbeda. Ketika validasi runtime diotorisasi, catat lingkungan, langkah, hasil aktual, bukti, dan gap sisa setiap skenario.
+Gunakan [[NEORA-DESIGN-SYSTEM-FOUNDATION]] dan [[TASK-UX-003]] untuk gate D-070. Catat lingkungan, hasil aktual, screenshot aplikasi yang berjalan, pemeriksaan keyboard/fokus, aksesibilitas, reflow, keadaan interaksi, hasil regresi paritas, temuan reviewer, dan penerimaan founder. UX-03 mengikuti otorisasinya sendiri.
 
 ## Dokumen terkait
 
@@ -123,3 +123,4 @@ Gunakan spesifikasi yang disetujui dan selesaikan preflight lalu authoring/inspe
 | 2026-12-31 | Menautkan 38 baris paritas ke komponen usulan dan skenario validasi. | BA |
 | 2026-12-31 | Mencatat validator kontras, target AA, batas Figma, dan status QA yang dipertahankan. | orchestrator |
 | 2026-12-31 | Mencatat persetujuan founder atas spesifikasi desain NDS V0.1 dan batas verifikasi. | orchestrator |
+| 2026-12-31 | Menyelaraskan ketentuan aktif dengan D-070. | orchestrator |

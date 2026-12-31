@@ -12,7 +12,7 @@ tags: [hris, product, design, brand]
 
 ## Masalah dan bukti
 
-Founder menyetujui fill eksplisit dari enam SVG sebagai warna merek kerja (D-061 dalam [[DECISION-REGISTER]]). Warna aplikasi tetap merupakan acuan kerja dan warna semantik tetap berupa usulan. Nilai pada node Figma dan pengukuran kontras masih menunggu verifikasi. Lihat [[NEORA-DESIGN-REFERENCE]] untuk cakupan bukti.
+Founder menyetujui fill eksplisit dari enam SVG sebagai warna merek kerja (D-061 dalam [[DECISION-REGISTER]]). Warna aplikasi tetap merupakan acuan kerja dan warna semantik tetap berupa usulan. Token dan kontras antarmuka NDS V0.1 dicatat terpisah di [[NEORA-DESIGN-TOKENS]]. Lihat [[NEORA-DESIGN-REFERENCE]] untuk cakupan bukti.
 
 ## Pengguna
 
@@ -58,7 +58,7 @@ Tabel menyimpan angka V0.1 dari estimasi tangkapan layar dan rekomendasi reviewe
 | `brand.inverse.secondary` | `#8BA0FF` | `#8B9FFF` |
 | Wordmark invers | `#F9FBFC` | `#F8FAFC` |
 
-Logo horizontal dan simbol mandiri memakai tiga fill figur yang sama per varian. Wordmark di logo horizontal cocok dengan ekspor wordmark mandiri per varian. SVG tidak memuat bidang latar berwarna. Latar kerja `#F9FBFC` dan `#111727` serta token antarmuka dan semantik tidak dapat diverifikasi dari SVG ini. Verifikasi terbatas pada berkas ekspor, sementara nilai di node Figma dan pengukuran kontras masih menunggu.
+Logo horizontal dan simbol mandiri memakai tiga fill figur yang sama per varian. Wordmark di logo horizontal cocok dengan ekspor wordmark mandiri per varian. SVG tidak memuat bidang latar berwarna. Latar kerja `#F9FBFC` dan `#111727` serta token antarmuka dan semantik tidak dapat diverifikasi dari SVG ini. Bukti merek berasal dari berkas ekspor.
 
 ### Palet kerja antarmuka
 
@@ -108,7 +108,7 @@ Nilai dari tangkapan layar dapat berbeda dari fill di sumber desain. Ukur kontra
 
 ## Pertanyaan terbuka
 
-Nilai fill Figma, pasangan warna yang memenuhi target aksesibilitas, dan spesifikasi token yang siap diimplementasikan masih menunggu verifikasi.
+Gunakan pasangan warna dari [[NEORA-DESIGN-TOKENS]] dan verifikasi pada permukaan aktual.
 
 ## Keputusan yang diperlukan dari founder
 
@@ -125,3 +125,4 @@ Keputusan token final antarmuka ditunda ke UX-02 (D-064). Spesifikasi token yang
 | 2026-12-31 | Mendokumentasikan palet kerja V0.1, sumber estimasi, dan verifikasi yang diperlukan. | ui-ux-designer |
 | 2026-12-31 | Mencatat selisih fill SVG dari V0.1 untuk ditinjau founder. | orchestrator |
 | 2026-12-31 | Menetapkan V0.2 sesuai D-061, mempertahankan nilai V0.1 pada tabel rekonsiliasi historis, dan mencatat target D-063. | orchestrator |
+| 2026-12-31 | Menyelaraskan ketentuan aktif dengan D-070. | orchestrator |

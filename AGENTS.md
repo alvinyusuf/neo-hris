@@ -4,7 +4,7 @@ type: operating-guide
 status: approved
 owner: orchestrator
 tags: [hris]
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 
 # Neora — Project Operating Rules
@@ -75,6 +75,9 @@ The repository is the shared persistent memory for all sessions and agents. Do n
 - A missing linked document must be marked `TODO` in the source document and added to the index as planned; never pretend it exists.
 - Update `updated` date and change history when materially changing a document.
 
+## Design workflow
+Figma was used for initial visual exploration only. Neora development is now code-first. Existing approved assets, design specifications, and static references are sufficient. Do not require Figma authoring, Figma access, or Figma verification in subsequent development tasks. Only a new explicit founder decision may restore Figma to the active workflow. See D-070 in [[DECISION-REGISTER]].
+
 ## Engineering guardrails
 - Backend: NestJS. Web: Next.js. Mobile: Flutter. Database: PostgreSQL. ORM: Prisma.
 - Architecture: modular monolith; no microservices without explicit approval.
@@ -122,3 +125,4 @@ Report summary, changed files, decisions/assumptions, tests actually run, review
 | Date | Change | Author |
 |---|---|---|
 | 2026-12-30 | Applied the approved Neora identity to project operating context. | orchestrator |
+| 2026-12-31 | Recorded the permanent code-first workflow from D-070. | orchestrator |

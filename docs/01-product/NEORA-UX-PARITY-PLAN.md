@@ -12,7 +12,7 @@ tags: [hris, ux, parity]
 
 ## 1. Tujuan
 
-Siapkan audit paritas fungsional terhadap MVP demo yang telah diterima. Urutan Web sebelum Mobile ESS dan arah Neora Design System (NDS) disetujui dalam D-062. UX-02 menggunakan hasil UX-01 yang ditinjau founder sebagai dasar pemilihan pola desain. UX-01A, UX-01B, dan UX-02 memerlukan otorisasi terpisah.
+Siapkan audit paritas fungsional terhadap MVP demo yang telah diterima. Urutan Web sebelum Mobile ESS dan arah Neora Design System (NDS) disetujui dalam D-062. UX-02 menggunakan hasil UX-01 yang ditinjau founder sebagai dasar pemilihan pola desain. UX-01A dan UX-01B telah diterima. D-070 mengotorisasi increment implementasi Web pertama dalam UX-02.
 
 ## 2. Sumber kebutuhan dan desain
 
@@ -29,12 +29,12 @@ Di luar lingkup: implementasi aplikasi, dark mode, Payroll, HR Administration, i
 ## 4. Dependensi
 
 - Bukti kode menggunakan baseline `0acb38e8627b2d75a4e292a967d03c31ff457207`.
-- UX-01 membutuhkan otorisasi founder dan bukti referensi yang memadai untuk membandingkan layar. Ekspor kerja telah diterima. Pemeriksaan node Figma dan kelengkapan keadaan layar tetap merupakan kegiatan verifikasi tersendiri.
-- UX-02 menggunakan hasil UX-01 yang diterima, master kerja yang telah disetujui, dan [[NEORA-COLOR-PALETTE|palet kerja V0.2]]. Gunakan target WCAG 2.2 AA (D-063). Evaluasi kontras serta keputusan tipografi dan token final antarmuka (D-064) menjadi pekerjaan UX-02.
+- UX-01 membutuhkan otorisasi founder dan bukti referensi yang memadai untuk membandingkan layar. Ekspor kerja telah diterima. Gunakan ekspor kanonis sebagai bukti visual statis dan uji keadaan aktual dalam aplikasi.
+- UX-02 menggunakan hasil UX-01 yang diterima, master kerja dan [[NEORA-COLOR-PALETTE|palet kerja V0.2]], dan token serta tipografi yang disetujui melalui D-065–D-067. Uji penerapan aktual dengan target WCAG 2.2 AA (D-063).
 
 ## 5. Berkas atau modul yang diperkirakan berubah
 
-Keluaran berikutnya berupa matriks audit UX-01 dan proposal fondasi UX-02. Rute, widget, controller, provider, dan endpoint pada peta di bawah adalah lokasi inspeksi baca-saja.
+Matriks audit UX-01 telah diterima. Fondasi UX-02 menggunakan spesifikasi yang disetujui dan implementasi Web-first. Rute, widget, controller, provider, dan endpoint pada peta di bawah adalah lokasi inspeksi baca-saja.
 
 ## 6. Rincian pekerjaan
 
@@ -43,7 +43,7 @@ Keluaran berikutnya berupa matriks audit UX-01 dan proposal fondasi UX-02. Rute,
 | UX-01A – Web | UI/UX Designer dan BA | Audit per layar dan per peran terhadap kontrak, desain, serta bukti QA. Catat selisih nyata dan risiko perubahan perilaku. | Baseline dan otorisasi UX-01 |
 | UX-01B – Mobile ESS | UI/UX Designer dan BA | Audit referensi Android ESS V3, alur dan pemulihan, papan ketik, safe area, serta keterjangkauan kontrol. | Audit Web ditinjau dan akses referensi |
 | Gate UX-01 | Founder dan reviewer | Tinjau temuan, terima daftar cakupan, dan putuskan atau tangguhkan pertanyaan lintas kontrak. | UX-01A dan UX-01B |
-| UX-02 – fondasi | UI/UX Designer dengan BA dan SA | Proposal token, tipografi, spacing, serta pola komponen dan keadaan interaksi untuk alur Web prioritas lebih dulu, diikuti adaptasi ESS. | Gate UX-01 dan otorisasi UX-02 |
+| UX-02 — fondasi | FE, QA dan reviewer | Token, Inter, Button, Text Field, Metric Card dan playground Web. Adaptasi ESS mengikuti urutan Web-first. | D-070: verifikasi UI yang berjalan, regresi paritas, review independen dan penerimaan founder. |
 
 ### Peta awal UX-01
 
@@ -67,8 +67,8 @@ Keluaran berikutnya berupa matriks audit UX-01 dan proposal fondasi UX-02. Rute,
 
 - UX-01 melengkapi hubungan layar hingga bukti QA bagi setiap alur prioritas, menetapkan sumber bagi tiap temuan, dan merekam keadaan yang belum terverifikasi serta batas audit.
 - UX-01 mencatat dampak tiap selisih terhadap kontrak, hak akses, dan alur demo. Tahan keputusan desain untuk alur yang bergantung pada konflik kebijakan.
-- UX-02 menyiapkan proposal pola navigasi, formulir, tombol, kartu, tabel/daftar dan umpan balik mulai dari Web. Usulan keadaan fokus, pemuatan, kosong, sukses, peringatan, kesalahan dan pemulihan menggunakan label atau ikon yang dapat dipahami selain warna.
-- Proposal UX-02 mengaitkan komponen dengan baris UX-01, menyebut versi bukti warna/aset, dan meminta tinjauan founder sebelum menjadi spesifikasi implementasi. Brand dan token antarmuka tetap terpisah.
+- UX-02 menerapkan pola yang disetujui secara bertahap sesuai [[TASK-UX-003]] dan [[NEORA-DESIGN-VALIDATION]].
+- Tinjauan founder memakai UI yang dirender. Hubungkan penerapan dengan baris UX-01 dan bukti yang relevan.
 
 ## 8. Rencana verifikasi
 
@@ -95,3 +95,4 @@ Jika desain menyiratkan perubahan perilaku, hentikan pemetaan usulan yang terdam
 |---|---|---|
 | 2026-12-31 | Menyiapkan rencana Web-first, peta awal audit dan gate fondasi sistem desain. | BA |
 | 2026-12-31 | Menyelaraskan dependensi audit dengan NDS, V0.2, dan target aksesibilitas yang disetujui. | orchestrator |
+| 2026-12-31 | Menyelaraskan ketentuan aktif dengan D-070. | orchestrator |

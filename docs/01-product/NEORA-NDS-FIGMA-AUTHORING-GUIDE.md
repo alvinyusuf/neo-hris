@@ -1,7 +1,7 @@
 ---
 id: NDS-FIGMA-AUTHORING-001
 type: implementation-plan
-status: proposed
+status: superseded
 owner: orchestrator
 created: 2026-12-31
 updated: 2026-12-31
@@ -9,6 +9,8 @@ tags: [neora, nds, figma, ux]
 ---
 
 # Panduan Founder — Preflight dan Slice Manual Figma
+
+> **Riwayat.** D-070 menggantikan seluruh instruksi, gate, dan pekerjaan Figma di bawah ini. Bagian ini dipertahankan sebagai bukti historis. Penggantinya adalah [[NEORA-DESIGN-SYSTEM-FOUNDATION]] dan [[NEORA-DESIGN-VALIDATION]].
 
 ## 1. Scope dan pelaksanaan
 
@@ -153,3 +155,4 @@ Berhenti jika target/izin tidak pasti, plan tidak mendukung alias atau kapasitas
 | Tanggal | Perubahan | Penulis |
 |---|---|---|
 | 2026-12-31 | Menyiapkan preflight dan panduan manual slice dengan seluruh kriteria belum terverifikasi. | orchestrator |
+| 2026-12-31 | Menyelaraskan ketentuan aktif dengan D-070. | orchestrator |

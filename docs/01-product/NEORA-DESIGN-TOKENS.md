@@ -12,7 +12,7 @@ tags: [neora, nds, design-tokens]
 
 ## Konteks dan batas
 
-Web HR didahulukan, diikuti Android ESS. D-060–D-064 menetapkan master merek, acuan V0.2, urutan desain, target WCAG 2.2 AA dan tinjauan token. [[NEORA-COLOR-PALETTE]] tetap menjadi rujukan fill aset serta asal warna. Token NDS V0.1 berikut disetujui sebagai spesifikasi desain melalui D-065–D-067 untuk [[TASK-UX-003]]. Brand V0.2 tetap menjadi versi terpisah. Verifikasi Figma dan runtime masih terbuka.
+Web HR didahulukan, diikuti Android ESS. D-060–D-064 menetapkan master merek, acuan V0.2, urutan desain, target WCAG 2.2 AA dan tinjauan token. [[NEORA-COLOR-PALETTE]] tetap menjadi rujukan fill aset serta asal warna. Token NDS V0.1 berikut disetujui sebagai spesifikasi desain melalui D-065–D-067 untuk [[TASK-UX-003]]. Brand V0.2 tetap menjadi versi terpisah. Verifikasi implementasi mengikuti D-070.
 
 ## Lapisan warna
 
@@ -32,7 +32,7 @@ Gunakan `ui.surface.info` untuk pilihan, dengan teks utama, penanda, dan state y
 
 ### Nilai primitive dan alias
 
-Gunakan nama dot-path dengan namespace `primitive`, `ui`, `semantic`, atau `component`. Token primitive warna bertipe COLOR. Binding alias tidak menduplikasi nilai. Nama `ui`/ `semantic` dipertahankan agar mudah dipetakan dari V0.2; hapus spasi dan gunakan slash sebagai pemisah di Figma.
+Gunakan nama dot-path dengan namespace `primitive`, `ui`, `semantic`, atau `component`. Token primitive warna bertipe COLOR. Binding alias tidak menduplikasi nilai. Nama `ui`/ `semantic` dipertahankan agar mudah dipetakan dari V0.2.
 
 | Primitive COLOR | Nilai |
 |---|---|
@@ -167,7 +167,7 @@ Inter disetujui sebagai arah tipografi untuk konsistensi Web dan Mobile, dengan 
 | `type.supporting` | 12 / 16 | 400 | Bantuan dan metadata hanya bila tetap terbaca saat uji skala |
 | `type.numeric` | 24 / 32 | 600 | Metric; gunakan angka tabular jika tersedia |
 
-Pertimbangkan 14/20 untuk metadata tabel Web yang padat dan pertahankan 16/24 sebagai default body/input yang mudah dibaca. Display 32/40 dievaluasi pada 600 dan 700; 700 disetujui untuk judul pembuka terbatas. Pakai letter spacing default font. Gunakan rem di Web dan ukuran teks yang mengikuti skala sistem di Flutter. Validasi nama/konten ID dan EN, angka, pembesaran, dan perubahan jarak baris tanpa memotong isi atau menyembunyikan aksi. Pakai angka tabular untuk pembandingan bila tersedia. Bandingkan Inter dengan fallback system-first untuk biaya loading dan perbedaan metrik. Rencana mendatang adalah font Web teroptimasi dan fallback selama pemuatan serta bundel Android versi yang dikunci. Belum ada font yang ditambahkan.
+Pertimbangkan 14/20 untuk metadata tabel Web yang padat dan pertahankan 16/24 sebagai default body/input yang mudah dibaca. Display 32/40 dievaluasi pada 600 dan 700; 700 disetujui untuk judul pembuka terbatas. Pakai letter spacing default font. Gunakan rem di Web dan ukuran teks yang mengikuti skala sistem di Flutter. Validasi nama/konten ID dan EN, angka, pembesaran, dan perubahan jarak baris tanpa memotong isi atau menyembunyikan aksi. Pakai angka tabular untuk pembandingan bila tersedia. Bandingkan Inter dengan fallback system-first untuk biaya loading dan perbedaan metrik. Web menggunakan WOFF2 lokal dengan fallback selama pemuatan. Bundel Android mengikuti increment terpisah.
 
 ## Tata letak, bentuk, ikon dan gerak
 
@@ -177,9 +177,9 @@ Pertimbangkan 14/20 untuk metadata tabel Web yang padat dan pertahankan 16/24 se
 - `icon`: 16 pendukung, 20 aksi padat, 24 navigasi. Pakai ikon garis yang konsisten. Beri nama aksesibel pada tombol ikon dan sembunyikan ikon dekoratif dari pembaca layar. Pertahankan simbol merek asli.
 - `motion`: 0 reduced, 120 ms feedback, 200 ms pergantian ringan dan 280 ms transisi panel. Hormati preferensi pengurangan gerak; status dan hasil aksi tersedia segera melalui teks, fokus dan pengumuman yang relevan.
 
-## Pemetaan implementasi mendatang
+## Pemetaan implementasi
 
-Di Web, petakan token semantik ke CSS custom properties seperti `--ui-text-secondary`, `--ui-border-control`, dan `--semantic-danger-foreground`. Di Flutter Material 3, petakan `ui.primary`/invers ke `primary`/`onPrimary`, `ui.surface`/teks utama ke `surface`/`onSurface`, dan garis kontrol ke `outline`. Simpan warna status dan fokus khusus dalam ekstensi tema agar kontras pasangan tetap eksplisit. Periksa state overlay secara terpisah setelah komposit. Pemetaan ini bersifat dokumentasi; integrasi memerlukan otorisasi implementasi tersendiri dan mengikuti audit [[NEORA-UX-PARITY-PLAN]].
+Di Web, petakan token semantik ke CSS custom properties seperti `--ui-text-secondary`, `--ui-border-control`, dan `--semantic-danger-foreground`. Di Flutter Material 3, petakan `ui.primary`/invers ke `primary`/`onPrimary`, `ui.surface`/teks utama ke `surface`/`onSurface`, dan garis kontrol ke `outline`. Simpan warna status dan fokus khusus dalam ekstensi tema agar kontras pasangan tetap eksplisit. Periksa state overlay secara terpisah setelah komposit. Increment Web pertama menggunakan CSS custom properties dan Inter 4.1 lokal beserta SIL OFL 1.1. Integrasi platform mengikuti D-070 dan [[NEORA-UX-PARITY-PLAN]].
 
 ## Dokumen terkait
 
@@ -191,3 +191,4 @@ Di Web, petakan token semantik ke CSS custom properties seperti `--ui-text-secon
 |---|---|---|
 | 2026-12-31 | Menyusun usulan token dan mengukur kontras warna solid. | SA |
 | 2026-12-31 | Mencatat persetujuan founder atas spesifikasi desain NDS V0.1 dan batas verifikasi. | orchestrator |
+| 2026-12-31 | Menyelaraskan ketentuan aktif dengan D-070. | orchestrator |

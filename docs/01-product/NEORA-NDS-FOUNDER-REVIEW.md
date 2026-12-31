@@ -1,7 +1,7 @@
 ---
 id: NDS-FOUNDER-REVIEW-001
 type: product-brief
-status: approved
+status: deprecated
 owner: orchestrator
 created: 2026-12-31
 updated: 2026-12-31
@@ -9,6 +9,8 @@ tags: [neora, nds, ux, founder-review]
 ---
 
 # Paket Tinjauan Founder Neora Design System
+
+> **Riwayat.** D-070 menggantikan seluruh instruksi, gate, dan pekerjaan Figma di bawah ini. Bagian ini dipertahankan sebagai bukti historis. D-065–D-068 tetap berlaku. Lihat [[DECISION-REGISTER]] dan [[TASK-UX-003]] untuk status aktif.
 
 ## Tujuan dan batas penerimaan
 
@@ -20,7 +22,7 @@ tags: [neora, nds, ux, founder-review]
 | NDS-R-B | Tipografi, jarak, bentuk (P3, P4, P5) | Inter + fallback platform, body 16/24, ritme 4 unit dan dimensi adaptif | [[NEORA-DESIGN-TOKENS]] · [[NEORA-PLATFORM-ADAPTATION]] | APPROVED |
 | NDS-R-C | Komponen dan interaksi (P6, P7) | Pertahankan 16 keluarga dan authoring sesuai alur prioritas | [[NEORA-COMPONENT-CATALOG]] · [[NEORA-DESIGN-VALIDATION]] | APPROVED |
 | NDS-R-D | Platform dan aksesibilitas (P8, P10) | Web-first, semantik bersama dan adaptasi native, dengan spesifikasi untuk target D-063 | [[NEORA-PLATFORM-ADAPTATION]] · [[NEORA-DESIGN-VALIDATION]] | APPROVED |
-| NDS-R-E | Figma dan cara authoring (P9) | Sembilan halaman, reuse dulu, slice manual bila akses editor terverifikasi, kemudian perluas setelah verifikasi | [[NEORA-DESIGN-SYSTEM-FOUNDATION]] · rencana slice di bawah | APPROVED |
+| NDS-R-E | Figma dan cara authoring (P9) | Sembilan halaman, reuse dulu, slice manual bila akses editor terverifikasi, kemudian perluas setelah verifikasi | [[NEORA-DESIGN-SYSTEM-FOUNDATION]] · rencana slice di bawah | SUPERSEDED (D-070) |
 
 ## NDS-R-A — Arsitektur dan warna
 
@@ -170,3 +172,4 @@ UX-02.1 DONE setelah penerimaan founder. Founder memilih editor manual dan menja
 |---|---|---|
 | 2026-12-31 | Menggabungkan P1–P10 menjadi lima paket founder, membandingkan metode Figma, dan menetapkan slice verifikasi usulan. | orchestrator |
 | 2026-12-31 | Mencatat persetujuan founder atas spesifikasi desain NDS V0.1 dan batas verifikasi. | orchestrator |
+| 2026-12-31 | Menyelaraskan ketentuan aktif dengan D-070. | orchestrator |

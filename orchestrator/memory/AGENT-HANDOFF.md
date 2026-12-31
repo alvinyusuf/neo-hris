@@ -28,7 +28,7 @@ The founder closed [[TASK-PRODUCT-001]] and TASK-PRODUCT-001b. PR #3 merged into
 
 ## UX-02 design-system foundation
 
-[[TASK-UX-003]] remains BLOCKED overall on `feat/neora-design-system-foundation`. UX-02.1 is DONE with D-065–D-069 accepting the packages at `ae1595385e6a1fddcb0317f671b4296365366deb`. Closure documentation is local. Founder is the manual Figma operator. UX-02.2 remains BLOCKED pending [[NEORA-NDS-FIGMA-AUTHORING-GUIDE|preflight evidence]] and separate authoring authorization. The historical MCP Starter error was not retried. No Figma artifact was verified. Plugin implementation, publication and UX-03 remain gated.
+[[TASK-UX-003]] is IN_PROGRESS under D-070. Review the local Web playground at `http://127.0.0.1:3100/nds-playground` and screenshot evidence documented in the task. Chromium passed 8/8. Arrange founder review of the rendered UI, manual assistive-technology verification and authenticated regression in the disposable test environment. Follow [[PROJECT-CONTEXT]] for the permanent workflow. UX-02.2 is SUPERSEDED. UX-03 and publication follow their own authorization.
 
 ## Historical controlled demo RC approval (2026-12-30)
 
@@ -146,3 +146,4 @@ Follow-ups (not blockers): automated migration-stage regression tests, test-DB p
 | 2026-12-31 | Handed off PR #6 integration, UX-02 specs, and the Figma authoring blocker. | orchestrator |
 | 2026-12-31 | Handed off the five founder packages and separate Figma gate. | orchestrator |
 | 2026-12-31 | Handed off UX-02.1 closure and manual Figma preflight. | orchestrator |
+| 2026-12-31 | Handed off code-first Web verification under D-070. | orchestrator |

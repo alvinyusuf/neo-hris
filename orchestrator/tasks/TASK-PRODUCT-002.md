@@ -64,7 +64,7 @@ Reviewer independen menyatakan PASS untuk penerimaan aset, dengan nol temuan Cri
 
 ## Penutupan founder
 
-**DONE.** Founder menerima arah merek kerja, penyimpanan kanonis, penerimaan dan validasi sepuluh ekspor, rekonsiliasi V0.2, bukti referensi, dan persiapan penyempurnaan UX. Persetujuan tercatat sebagai D-060 sampai D-064 di [[DECISION-REGISTER]]. Inspeksi node Figma, pengukuran kontras terhadap target WCAG 2.2 AA, dan verifikasi hak atas aset tetap terbuka.
+**DONE.** Founder menerima arah merek kerja, penyimpanan kanonis, penerimaan dan validasi sepuluh ekspor, rekonsiliasi V0.2, bukti referensi, dan persiapan penyempurnaan UX. Persetujuan tercatat sebagai D-060 sampai D-064 di [[DECISION-REGISTER]]. D-070 menutup inspeksi node Figma. Verifikasi hak atas aset dan pengujian aksesibilitas runtime tetap mengikuti ruang lingkup masing-masing.
 
 Setelah fetch, HEAD lokal dan remote `feat/neora-design-foundation` cocok di `2f66230977bcdc07dac55b47c3434edba63ea6c7`. Remote main tetap di `0acb38e8627b2d75a4e292a967d03c31ff457207`. Commit fitur sudah memuat 25 path awal termasuk sepuluh ekspor. Reviewer strategis melaporkan **NO WORKFLOW FOUND** pada SHA fitur untuk event `push`, `pull_request`, dan `workflow_dispatch`. Run 52886438898 adalah bukti historis main. Delta penutupan disiapkan lokal untuk publikasi dan integrasi PR secara manual.
 
@@ -87,3 +87,4 @@ UX-01A — Web Functional Parity Audit adalah pekerjaan berikut yang direkomenda
 | 2026-12-31 | Mencatat baseline, bukti CI, cakupan dokumentasi, dan status REVIEW. | orchestrator |
 | 2026-12-31 | Mencatat penerimaan sepuluh ekspor, validasi teknis, dan kesiapan tinjauan founder. | orchestrator |
 | 2026-12-31 | Mencatat keputusan D-060 sampai D-064, bukti publikasi fitur, dan status DONE. | orchestrator |
+| 2026-12-31 | Menyelaraskan ketentuan aktif dengan D-070. | orchestrator |

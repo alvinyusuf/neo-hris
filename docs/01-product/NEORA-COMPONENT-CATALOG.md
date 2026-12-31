@@ -43,12 +43,12 @@ Setiap pola dapat dipakai kembali dengan struktur, keadaan, dan perilaku aksesib
 | NDS-C15 Layout | Container, section, stack dan grid adaptif. | Konten tumbuh sesuai teks. Pertahankan satu urutan baca logis, overflow lokal untuk tabel, area sentuh dan safe area pada Android. | WEB-PAR-004/007/014, MOB-PAR-003/005/012 |
 | NDS-C16 Pagination | Aksi muat berikutnya, indikator proses dan informasi akhir daftar bila diperlukan. | Tersedia, pending, gagal, akhir. Pertahankan halaman saat append gagal. Gunakan cursor dan scope dari backend. Jangan perluas pagination ke riwayat lain tanpa kontrak. | WEB-PAR-008 |
 
-### Spesifikasi Figma yang dapat dibuat manual
+### Spesifikasi implementasi komponen
 
-- Buat komponen induk per keluarga di atas dengan nama `NDS-Cxx / Nama` dan properti `Variant` serta `State`. Gunakan properti teks, boolean atau instance swap untuk label, ikon opsional, pesan bantuan, dan komponen turunan.
-- Gunakan Auto Layout dan teks yang dapat diedit. Tetapkan konten pembungkus pada lebar sempit dan perlihatkan keadaan fokus, pending, invalid, kosong atau gagal yang relevan. Tambahkan catatan semantik dan keterbatasan desain pada frame.
-- Ikat nilai ke token yang sesuai di [[NEORA-DESIGN-TOKENS]]. Pertahankan hierarki koleksi Primitives dan Semantics dari [[NEORA-DESIGN-SYSTEM-FOUNDATION]]. Gunakan ekspor aset asli sebagai instance visual. Pertahankan garis besar, rasio, dan varian sumber.
-- Simpan contoh sebagai instance yang dapat diedit. Tandai platform, ID audit asal, serta keadaan yang masih bersyarat. Prioritaskan Web lalu Android.
+- Gunakan ID NDS-Cxx untuk melacak implementasi setiap keluarga. Ekspresikan varian, state, label dan ikon melalui properti atau slot sesuai platform.
+- Uji komponen pada lebar sempit dan keadaan fokus, pending, invalid, kosong dan gagal yang relevan.
+- Gunakan [[NEORA-DESIGN-TOKENS]] dan ekspor asli sesuai [[NEORA-DESIGN-SYSTEM-FOUNDATION]].
+- Simpan contoh yang berjalan, platform dan tautan paritas. Prioritaskan Web lalu Android.
 
 ### Prioritas, properti, ukuran dan binding
 
@@ -75,7 +75,7 @@ Semua keluarga disetujui sebagai spesifikasi desain NDS V0.1 dalam D-067, dengan
 
 ### Kandidat yang digabung atau ditunda
 
-Label, helper, validation message, dan password masuk C02/C03; icon-only masuk C01; alert dan error/permission denial masuk C08/C11; confirmation masuk C12; skeleton masuk C09. Divider ringan memakai `ui.border` sebagai bagian layout/tabel. Attendance event dan leave request item memakai C06/C07; saldo dan nilai key-value memakai C04. Filter memakai C02/C03/C06. Checkbox, radio, tab, dan avatar belum memiliki kebutuhan MVP yang cukup untuk master baru; dokumentasikan kasus penggunaan bila muncul, dan gunakan primitif platform yang sesuai saat diotorisasi. Ringkasan harian Mobile tetap di luar scope. Bukti Figma tiap komponen masih **belum dibuat**.
+Label, helper, validation message, dan password masuk C02/C03; icon-only masuk C01; alert dan error/permission denial masuk C08/C11; confirmation masuk C12; skeleton masuk C09. Divider ringan memakai `ui.border` sebagai bagian layout/tabel. Attendance event dan leave request item memakai C06/C07; saldo dan nilai key-value memakai C04. Filter memakai C02/C03/C06. Checkbox, radio, tab, dan avatar belum memiliki kebutuhan MVP yang cukup untuk master baru; dokumentasikan kasus penggunaan bila muncul, dan gunakan primitif platform yang sesuai saat diotorisasi. Ringkasan harian Mobile tetap di luar scope.
 
 ## Lingkup MVP
 
@@ -103,7 +103,7 @@ Validasi aksesibilitas pada komposisi nyata, termasuk fokus, teks besar, kontras
 
 ## Keputusan yang diperlukan dari founder
 
-Katalog disetujui. Workflows baru, penggunaan C12 yang bersyarat, desain layar dan implementasi memerlukan otorisasi sesuai tahap. Artefak editable Figma belum diverifikasi.
+Katalog disetujui. Workflows baru, penggunaan C12 yang bersyarat, desain layar dan implementasi memerlukan otorisasi sesuai tahap. Verifikasi menggunakan komponen yang dirender (D-070).
 
 ## Dokumen terkait
 
@@ -115,3 +115,4 @@ Katalog disetujui. Workflows baru, penggunaan C12 yang bersyarat, desain layar d
 |---|---|---|
 | 2026-12-31 | Menyusun katalog komponen untuk fondasi UX-02. | ui-ux-designer |
 | 2026-12-31 | Mencatat persetujuan founder atas spesifikasi desain NDS V0.1 dan batas verifikasi. | orchestrator |
+| 2026-12-31 | Menyelaraskan ketentuan aktif dengan D-070. | orchestrator |

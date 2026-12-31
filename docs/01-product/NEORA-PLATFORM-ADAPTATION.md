@@ -43,7 +43,7 @@ Urutan Web-first dipertahankan. Setiap adaptasi menjaga tugas, akses, dan kontek
 | Beranda dan cuti Android | NDS-C04, C06, C07, C01, C03, C08, C11 | Contoh kartu dan daftar untuk GPS/riwayat, saldo per jenis, tanggal dan pembatalan yang sah. MOB-PAR-008–014. |
 | Profil Android | NDS-C14, C04, C06, C01, C08 | Identitas, kondisi data parsial, ganti password dan Keluar. MOB-PAR-015–017. |
 
-Kode komponen ringkas `Cxx` merujuk ke `NDS-Cxx` di [[NEORA-COMPONENT-CATALOG]]. Saat menyiapkan frame Figma manual, susun instance dari katalog dengan Auto Layout. Buat contoh terpisah untuk viewport lebar/sempit di Web dan tinggi/pendek dengan IME pada Android. Gunakan data sintetis, label keadaan, dan anotasi ID paritas. Komposisi ini merupakan contoh fondasi, bukan spesifikasi layar final.
+Kode komponen ringkas `Cxx` merujuk ke `NDS-Cxx` di [[NEORA-COMPONENT-CATALOG]]. Implementasikan komposisi dari komponen reusable dan periksa hasil render sesuai D-070. Buat contoh terpisah untuk viewport lebar/sempit di Web dan tinggi/pendek dengan IME pada Android. Gunakan data sintetis, label keadaan, dan anotasi ID paritas. Komposisi ini merupakan contoh fondasi, bukan spesifikasi layar final.
 
 ## Lingkup MVP
 
@@ -71,7 +71,7 @@ Pola navigasi Android, perilaku Back/resume, dan komposisi viewport kecil perlu 
 
 ## Keputusan yang diperlukan dari founder
 
-D-068 menyetujui spesifikasi adaptasi NDS V0.1. Verifikasi editor, browser, Android dan teknologi bantu masih terbuka. UX-03 memerlukan otorisasi terpisah.
+D-068 menyetujui spesifikasi adaptasi NDS V0.1. Verifikasi dilakukan pada browser, Android dan teknologi bantu sesuai increment yang berlaku. UX-03 memerlukan otorisasi terpisah.
 
 ## Dokumen terkait
 
@@ -83,3 +83,4 @@ D-068 menyetujui spesifikasi adaptasi NDS V0.1. Verifikasi editor, browser, Andr
 |---|---|---|
 | 2026-12-31 | Mendokumentasikan adaptasi platform dan contoh komposisi UX-02. | ui-ux-designer |
 | 2026-12-31 | Mencatat persetujuan founder atas spesifikasi desain NDS V0.1 dan batas verifikasi. | orchestrator |
+| 2026-12-31 | Menyelaraskan ketentuan aktif dengan D-070. | orchestrator |

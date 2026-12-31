@@ -18,7 +18,7 @@ tags: [active-work, memory]
 | [[TASK-PRODUCT-002]] | DONE | Founder accepted the working masters and V0.2 baseline. PR #4 merged and exact-SHA main CI passed. |
 | [[TASK-UX-001]] | DONE | Founder accepted the Web parity baseline and PR #5 merged with exact-SHA main CI green. |
 | [[TASK-UX-002]] | DONE | Founder accepted the Mobile ESS baseline. Integrated through PR #6 with exact-SHA main CI green. |
-| [[TASK-UX-003]] | BLOCKED | UX-02.1 DONE with D-065–D-069. UX-02.2 BLOCKED pending founder manual preflight evidence and separate slice authorization. |
+| [[TASK-UX-003]] | IN_PROGRESS | UX-02.1 DONE. UX-02.2 SUPERSEDED by D-070. Web playground verified in Chromium. Founder review, assistive-technology checks and authenticated parity remain open. |
 
 ## Closed stabilization work (2026-12-30)
 
@@ -75,3 +75,4 @@ Founder decisions D-025–D-037 registered 2026-12-18. QA designed 303 MVP test 
 | 2026-12-31 | Reconciled PR #6 integration and recorded the UX-02 Figma authoring blocker. | orchestrator |
 | 2026-12-31 | Separated specification review from the Figma authoring gate. | orchestrator |
 | 2026-12-31 | Recorded UX-02.1 closure and the founder-operated preflight gate. | orchestrator |
+| 2026-12-31 | Opened the authorized Web implementation and retired UX-02.2. | orchestrator |

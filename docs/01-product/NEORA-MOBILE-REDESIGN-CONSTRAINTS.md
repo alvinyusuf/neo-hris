@@ -14,7 +14,7 @@ Founder menerima pemetaan enam tampilan V3, batas desain ulang Mobile, dan kandi
 
 ## Masalah dan bukti
 
-UX-01B membandingkan ekspor kanonis `assets/brand/neora/references/neora-android-ess-v3.png` yang diperiksa langsung dengan rute dan widget di `apps/mobile/lib` pada baseline `e37e8b6`. Papan V3 menyebut data ilustratif. PNG merekam enam tampilan statis. Interaksi, keadaan selain yang terlihat, nilai fill Figma, dan perilaku perangkat masih perlu diverifikasi.
+UX-01B membandingkan ekspor kanonis `assets/brand/neora/references/neora-android-ess-v3.png` yang diperiksa langsung dengan rute dan widget di `apps/mobile/lib` pada baseline `e37e8b6`. Papan V3 menyebut data ilustratif. PNG merekam enam tampilan statis. Verifikasi interaksi, keadaan lain, dan perilaku perangkat dilakukan pada aplikasi native.
 
 ## Pengguna
 
@@ -97,3 +97,4 @@ Batas paritas Mobile telah diterima. Lingkup pekerjaan desain lanjutan memerluka
 |---|---|---|
 | 2026-12-31 | Mendokumentasikan pemetaan V3 terhadap baseline Flutter dan batas desain native Mobile ESS. | ui-ux-designer |
 | 2026-12-31 | Mencatat penerimaan founder atas pemetaan V3, batas desain, dan kandidat masukan NDS. | orchestrator |
+| 2026-12-31 | Menyelaraskan ketentuan aktif dengan D-070. | orchestrator |

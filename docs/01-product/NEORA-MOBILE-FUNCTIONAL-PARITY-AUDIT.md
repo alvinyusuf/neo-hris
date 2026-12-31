@@ -79,7 +79,7 @@ Semua WEB-GAP-01 sampai WEB-GAP-08 tetap OPEN sesuai [[NEORA-WEB-FUNCTIONAL-PARI
 
 ## Langkah berikut dan dokumen terkait
 
-Gunakan ID matriks dan pemetaan V3 untuk memilih kandidat NDS setelah review founder. UX-02 menentukan token/varian, tipografi dan pola bersama secara terpisah, dengan urutan Web-first. Inspeksi Figma yang presisi, verifikasi runtime dan kebijakan terbuka tetap membutuhkan otorisasi tersendiri.
+Gunakan ID matriks dan pemetaan V3 untuk memilih kandidat NDS setelah review founder. UX-02 menentukan token/varian, tipografi dan pola bersama secara terpisah, dengan urutan Web-first. Verifikasi runtime Mobile dan keputusan kebijakan terbuka mengikuti otorisasi tersendiri. D-070 menetapkan ekspor V3 sebagai referensi statis.
 
 [[TASK-UX-002]] · [[TASK-UX-001]] · [[TASK-PRODUCT-002]] · [[NEORA-UX-PARITY-PLAN]] · [[NEORA-PRODUCT-IDENTITY]] · [[NEORA-COLOR-PALETTE]] · [[NEORA-DESIGN-REFERENCE]] · [[HRIS-MVP-demo]] · [[HRIS-basic-knowledge]] · [[MOBILE-ARCHITECTURE]] · [[FRONTEND-ARCHITECTURE]] · [[AUTHENTICATION-ARCHITECTURE]] · [[API-CONTRACT]] · [[PERMISSION-MATRIX]] · [[DECISION-REGISTER]] · [[BRD-ATTENDANCE]] · [[BRD-LEAVE]] · [[SRS-ATTENDANCE]] · [[SRS-LEAVE]] · [[SRS-EMPLOYEE]]
 
@@ -89,3 +89,4 @@ Gunakan ID matriks dan pemetaan V3 untuk memilih kandidat NDS setelah review fou
 |---|---|---|
 | 2026-12-31 | Mencatat inventaris Mobile, perbandingan Web, bukti, dan selisih UX-01B. | orchestrator |
 | 2026-12-31 | Mencatat penerimaan founder dengan seluruh tujuh gap Mobile tetap OPEN. | orchestrator |
+| 2026-12-31 | Menyelaraskan ketentuan aktif dengan D-070. | orchestrator |

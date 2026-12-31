@@ -10,6 +10,10 @@ tags: [memory, changelog]
 
 # Memory Changelog
 
+## 2026-12-31 — D-070 code-first closure and Web foundation
+
+D-070 supersedes D-069 and retires all Figma execution gates. [[PROJECT-CONTEXT]] records the permanent instruction. [[TASK-UX-003]] tracks the rendered Web playground, Chromium evidence and founder review. Earlier entries are historical snapshots.
+
 ## 2026-12-31 - UX-02.1 founder acceptance and manual preflight
 
 Recorded approvals D-065–D-069 and marked UX-02.1 DONE within [[TASK-UX-003]]. Founder selected manual Figma editor authoring and is the designated operator. UX-02.2 and the overall task remain BLOCKED pending [[NEORA-NDS-FIGMA-AUTHORING-GUIDE|preflight evidence]] and separate authoring authorization.
