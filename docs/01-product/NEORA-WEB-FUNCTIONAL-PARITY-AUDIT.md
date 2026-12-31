@@ -1,7 +1,7 @@
 ---
 id: AUDIT-NEORA-WEB-001
 type: product-brief
-status: proposed
+status: approved
 owner: orchestrator
 created: 2026-12-31
 updated: 2026-12-31
@@ -9,6 +9,8 @@ tags: [neora, web, ux, parity]
 ---
 
 # Audit Paritas Fungsional Web Neora
+
+Founder menerima audit ini sebagai acuan kerja paritas fungsional untuk desain Web berikutnya. Penerimaan mencakup inventaris, pemetaan, klasifikasi bukti, dan keterbatasan yang tercatat pada [[TASK-UX-001#Penutupan founder]]. Cakupannya terbatas pada bukti audit dan persiapan desain. Verifikasi runtime menyeluruh, sertifikasi aksesibilitas, dan kesiapan produksi berada di luar penerimaan ini.
 
 ## Masalah, bukti, dan hasil yang diharapkan
 
@@ -49,9 +51,11 @@ Verifikasi pohon `apps/web/app` pada SHA audit menemukan sembilan `page.tsx`. Di
 
 ## Ukuran keberhasilan dan dependensi
 
-Setiap rute dan tindakan material dapat ditelusuri ke source, API, rule, dan bukti dengan ID stabil. Referensi `PASS` mewarisi batas skenario. Source saja tidak membuktikan variasi browser, semua peran, interaksi keyboard, atau kepatuhan WCAG 2.2 AA. Verifikasi runtime berikutnya membutuhkan cakupan dan otorisasi tersendiri. Status REVIEW menunggu penerimaan founder.
+Setiap rute dan tindakan material dapat ditelusuri ke source, API, rule, dan bukti dengan ID stabil. Referensi `PASS` mewarisi batas skenario. Source saja tidak membuktikan variasi browser, semua peran, interaksi keyboard, atau kepatuhan WCAG 2.2 AA. Verifikasi runtime berikutnya membutuhkan cakupan dan otorisasi tersendiri.
 
 ## Daftar selisih dan keputusan terbuka
+
+WEB-GAP-01 sampai WEB-GAP-08 seluruhnya berstatus **OPEN**. Uraian bukti dan klasifikasi berikut tetap berlaku. D-058 tetap menjadi acuan scope daftar dan detail Manager. Perubahan kebijakan atau remediasi memerlukan otorisasi terpisah.
 
 | ID | Sumber dan klasifikasi | Dampak dan tindak lanjut |
 |---|---|---|
@@ -77,3 +81,4 @@ Pada UX-02, turunkan pola status, validasi, fokus, tabel, dan formulir dari ID m
 | Tanggal | Perubahan | Penulis |
 |---|---|---|
 | 2026-12-31 | Mendokumentasikan inventaris rute, prioritas, selisih, dan batas bukti UX-01A. | orchestrator |
+| 2026-12-31 | Mencatat penerimaan founder atas baseline audit dengan seluruh delapan selisih tetap OPEN. | orchestrator |

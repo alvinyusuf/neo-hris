@@ -1,7 +1,7 @@
 ---
 id: NEORA-WEB-REDESIGN-CONSTRAINTS
 type: product-brief
-status: proposed
+status: approved
 owner: ui-ux-designer
 created: 2026-12-31
 updated: 2026-12-31
@@ -9,6 +9,8 @@ tags: [hris, product, design, web]
 ---
 
 # Batas Desain Ulang Web Neora
+
+Founder menerima batas desain ulang ini sebagai bagian dari baseline kerja UX-01A. Rekomendasi tahap berikutnya memerlukan otorisasi terpisah. Lihat [[TASK-UX-001#Penutupan founder]].
 
 ## Masalah dan bukti
 
@@ -72,7 +74,7 @@ Perilaku reflow pada viewport sempit, fokus setelah tindakan, dan keterbacaan pe
 
 ## Keputusan yang diperlukan dari founder
 
-Tinjau hasil audit serta setujui lingkup tahap lanjutan secara terpisah.
+Batas desain ulang telah diterima. Lingkup tahap lanjutan memerlukan persetujuan terpisah.
 
 ## Dokumen terkait
 
@@ -83,3 +85,4 @@ Tinjau hasil audit serta setujui lingkup tahap lanjutan secara terpisah.
 | Tanggal | Perubahan | Penulis |
 |---|---|---|
 | 2026-12-31 | Mencatat batas desain ulang Web dari inspeksi sumber UX-01A. | ui-ux-designer |
+| 2026-12-31 | Mencatat penerimaan founder atas batas desain ulang Web. | orchestrator |

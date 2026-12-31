@@ -26,7 +26,7 @@ Entry point for project knowledge. Read this first, then follow only relevant li
 - [[NEORA-DESIGN-REFERENCE]] — working visual references and evidence limits.
 - [[NEORA-COLOR-PALETTE]] — Neora Color Palette V0.2 asset-verified working baseline.
 - [[NEORA-UX-PARITY-PLAN]] — Web-first UX-01 and UX-02 preparation.
-- [[TASK-UX-001]] — UX-01A Web functional parity audit review gate.
+- [[TASK-UX-001]] — UX-01A founder acceptance and closure evidence.
 - [[NEORA-WEB-FUNCTIONAL-PARITY-AUDIT]] — Web routes, priority journeys, discrepancies, and evidence scope.
 - [[NEORA-WEB-FUNCTIONAL-PARITY-MATRIX]] — auditable action, permission, API, state, and QA mappings.
 - [[NEORA-WEB-REDESIGN-CONSTRAINTS]] — functional constraints and presentation observations.
@@ -113,3 +113,4 @@ A link marked TODO/planned is a forward reference, not proof the document exists
 | 2026-12-31 | Indexed the brand foundation, asset directory, and UX preparation. | orchestrator |
 | 2026-12-31 | Updated the index for the approved V0.2 baseline and brand foundation closure. | orchestrator |
 | 2026-12-31 | Indexed UX-01A and its route audit, matrix, and redesign constraints. | orchestrator |
+| 2026-12-31 | Updated the UX-01A entry for founder acceptance and closure. | orchestrator |

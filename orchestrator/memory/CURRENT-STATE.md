@@ -18,7 +18,7 @@ tags: [project-state, memory]
 - **Phase:** Product Experience Refinement, with documentation-only [[TASK-PRODUCT-001]] and TASK-PRODUCT-001b closed by the founder. D-059 remains the approved Neora identity.
 - Historical identity closure evidence, including the feature SHA and its separate workflow lookup, remains in [[TASK-PRODUCT-001#Founder closure (2026-12-31)]].
 - [[TASK-PRODUCT-002]] is DONE and integrated through PR #4. The founder accepted the working masters, [[NEORA-COLOR-PALETTE|V0.2]], and the direction recorded in D-060 through D-064. Earlier feature checkpoint and workflow evidence remain in the task record.
-- [[TASK-UX-001]] is in REVIEW with the evidence-backed nine-route Web inventory, action matrix, and redesign constraints documented. UX-01B and UX-02 await separate authorization.
+- [[TASK-UX-001]] is DONE. The founder accepted the nine-route Web inventory, 21 parity entries, evidence classifications, and redesign constraints. Published audit commit `17fcec0f59f06cdf017373a256e4d2b8e1c16fc8` is one commit ahead of verified remote main. All eight Web gaps remain OPEN and QA dispositions are preserved. Closure documentation awaits manual publication and PR integration. UX-01B and UX-02 await separate authorization.
 - PR #1 merged feature HEAD `a5bf362a5ee7b32362e364cc5d51abfddd55c2a0` into main at `8ffe2d410acfc1b9c2737403a1b50f3fc2b2fdd9`, the starting point for `qa/mvp-stabilization`.
 - Backend, Web and Android support the correlated employee, GPS attendance and leave workflow. [[TASK-UAT-001]] passed 13/13. Functional acceptance covers the recorded scenario. Independent QA, security assurance and release authorization remain separate gates.
 - [[TASK-QA-001]] tracks fresh regression, focused defect reproduction and CI evidence. M2 and M3 keep their closed dispositions and M5 remains accepted. Approved policies are in [[DECISION-REGISTER]].
@@ -76,3 +76,4 @@ Record inspection date, branch/commit, verified capabilities with evidence, inco
 | 2026-12-31 | Recorded validated founder asset intake. | orchestrator |
 | 2026-12-31 | Recorded the published feature baseline and founder-approved brand closure. | orchestrator |
 | 2026-12-31 | Verified the PR #4 main baseline and recorded UX-01A review. | orchestrator |
+| 2026-12-31 | Recorded the published UX-01A baseline and founder-accepted closure. | orchestrator |

@@ -18,9 +18,9 @@ The founder closed [[TASK-PRODUCT-001]] and TASK-PRODUCT-001b. PR #3 merged into
 
 [[TASK-PRODUCT-002]] is DONE and integrated through PR #4 with D-060 through D-064 and [[NEORA-COLOR-PALETTE|V0.2]]. The merge SHA `6fc6eb7aa443244319430856bf68827cb7c80773` passed all four jobs in Actions 52904697973. Earlier feature publication and workflow evidence remain in the task record.
 
-## UX-01A Web functional parity review
+## UX-01A Web functional parity closure
 
-[[TASK-UX-001]] is in REVIEW on `feat/neora-ux-parity-audit`, with uncommitted documentation at the verified PR #4 baseline. [[NEORA-WEB-FUNCTIONAL-PARITY-AUDIT]] links the route inventory, action matrix, UX constraints, and source disagreements. Existing QA was reused. Founder acceptance is next. UX-01B and UX-02 require separate authorization.
+[[TASK-UX-001]] is DONE with the founder-accepted [[NEORA-WEB-FUNCTIONAL-PARITY-AUDIT|Web functional baseline]]. The nine-path audit was published on `feat/neora-ux-parity-audit` at `17fcec0f59f06cdf017373a256e4d2b8e1c16fc8`. The strategic review found no feature workflow for push or pull request and no PR. The closure delta remains local for founder publication and PR integration. All eight gaps remain OPEN. Existing QA dispositions and Controlled Demo RC acceptance retain their recorded scope. UX-01B is the recommended next audit once separately authorized, using the accepted Web baseline, Android ESS V3 and existing Mobile evidence. UX-02 also requires separate authorization.
 
 ## Historical controlled demo RC approval (2026-12-30)
 
@@ -132,3 +132,4 @@ Follow-ups (not blockers): automated migration-stage regression tests, test-DB p
 | 2026-12-31 | Handed off completed asset intake for founder acceptance. | orchestrator |
 | 2026-12-31 | Handed off founder-approved closure and manual publication. | orchestrator |
 | 2026-12-31 | Handed off verified PR #4 integration and UX-01A review. | orchestrator |
+| 2026-12-31 | Handed off UX-01A founder acceptance and manual publication. | orchestrator |
