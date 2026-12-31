@@ -3,7 +3,7 @@ id: AGENT-HANDOFF
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-30
+updated: 2026-12-31
 tags: [handoff, memory]
 ---
 
@@ -11,7 +11,7 @@ tags: [handoff, memory]
 
 ## Neora identity reconciliation
 
-The founder manually pushed `8223441` to `feat/neora-rebranding` and approved [[TASK-PRODUCT-001]] with minor documentation corrections. Keep the task in REVIEW pending final founder closure. See the task for exact-SHA CI evidence and TASK-PRODUCT-001b. D-059 approves the rename. Brand and redesign proposals in [[NEORA-PRODUCT-IDENTITY]] still require founder approval.
+The founder closed [[TASK-PRODUCT-001]] and TASK-PRODUCT-001b. Verified feature HEAD is `50044d49ddb2387ce6bcf118a775df944ae836b4` on `feat/neora-rebranding`, with **NO WORKFLOW FOUND** for that SHA. The founder will publish the closure delta and handle PR integration separately. Brand and redesign proposals in [[NEORA-PRODUCT-IDENTITY]] still require separate founder approval.
 
 ## Historical controlled demo RC approval (2026-12-30)
 
@@ -118,3 +118,4 @@ Follow-ups (not blockers): automated migration-stage regression tests, test-DB p
 |---|---|---|
 | 2026-12-30 | Added the Neora handoff and marked the earlier RC snapshot historical. | orchestrator |
 | 2026-12-30 | Recorded the post-push review handoff. | orchestrator |
+| 2026-12-31 | Recorded the founder closure and manual publication handoff. | orchestrator |

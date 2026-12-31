@@ -1,10 +1,10 @@
 ---
 id: TASK-PRODUCT-001
 type: task
-status: draft
+status: done
 owner: orchestrator
 created: 2026-12-30
-updated: 2026-12-30
+updated: 2026-12-31
 priority: medium
 tags: [hris, task, product]
 ---
@@ -59,7 +59,7 @@ Verified main and CI, branch isolation, independent review and separate founder 
 
 ## Files expected to change
 
-Markdown only. Product, agent, governance, selected engineering guidance and persistent memory. The original reconciliation is recorded in the founder-pushed commit. TASK-PRODUCT-001b is a local documentation correction.
+Markdown only. Product, agent, governance, selected engineering guidance and persistent memory. The original reconciliation is recorded in the founder-pushed commit. TASK-PRODUCT-001b was a documentation correction included in the verified feature HEAD.
 
 ## Verification plan
 
@@ -74,9 +74,17 @@ D-059 approves the product rename. Web-first governs pending a founder decision 
 - 2026-12-30 — Verified clean local main, matching remote main, passing exact-SHA main baseline CI and absence of the intended branch. Created local `feat/neora-rebranding` directly from that baseline before delegation.
 - 2026-12-30 — Reconciled documentation. PM, BA and UI/UX Designer reports received.
 
+## Founder closure (2026-12-31)
+
+**DONE.** The founder approved closure of TASK-PRODUCT-001 and TASK-PRODUCT-001b. Local HEAD and the remote `feat/neora-rebranding` ref matched `50044d49ddb2387ce6bcf118a775df944ae836b4`. The verified remote main baseline remains `e7e3007ed0a8de5648951c355239da97fa5cd4a6`.
+
+Feature CI at `50044d49ddb2387ce6bcf118a775df944ae836b4` is **NO WORKFLOW FOUND**. Exact-SHA push, pull request and manual dispatch lookups returned zero runs. Actions run 52719441856 applies to the main baseline.
+
+D-059 remains the approved product rename. The brand and UI/UX proposals in [[NEORA-PRODUCT-IDENTITY]] still require separate founder approval. The founder will publish the closure documentation and handle PR integration separately.
+
 ## Post-push founder review (TASK-PRODUCT-001b)
 
-**Status: REVIEW.** The founder manually pushed `82234410847c92c78986b33b17dbaad2e9118fba` on `feat/neora-rebranding` and approved the reconciliation with minor documentation corrections. Final founder closure remains pending.
+**Status at that checkpoint: REVIEW.** The founder manually pushed `82234410847c92c78986b33b17dbaad2e9118fba` on `feat/neora-rebranding` and approved the reconciliation with minor documentation corrections. Final founder closure was pending at that checkpoint.
 
 Actions run [52719441856](https://github.com/alvinyusuf/neo-hris/actions/runs/52719441856) passed for main baseline `e7e3007ed0a8de5648951c355239da97fa5cd4a6`. Feature SHA `82234410847c92c78986b33b17dbaad2e9118fba`: **NOT RUN / NO WORKFLOW FOUND**. Exact-SHA GitHub Actions lookups for push, pull request and manual dispatch returned no runs. The CI push trigger is scoped to main.
 
@@ -98,3 +106,4 @@ Git and documentation checks confirmed a Markdown-only, unstaged delta on the ve
 |---|---|---|
 | 2026-12-30 | Recorded identity reconciliation, inventory and verification plan. | orchestrator |
 | 2026-12-30 | Recorded the founder push, review status and distinct CI evidence in TASK-PRODUCT-001b. | orchestrator |
+| 2026-12-31 | Recorded founder closure for both batches and exact-SHA feature CI evidence. | orchestrator |
