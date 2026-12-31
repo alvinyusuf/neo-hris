@@ -3,7 +3,7 @@ id: AGENT-KNOWLEDGE
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-23
+updated: 2026-12-30
 tags: [agent-knowledge, memory]
 ---
 
@@ -17,6 +17,10 @@ tags: [agent-knowledge, memory]
 - A local workspace may already have generated Prisma artifacts. The merged clean-checkout CI failure and follow-up are in [[TASK-QA-001#Post-merge CI evidence]].
 
 Store stable role-specific discoveries that help future sessions. Each entry needs evidence and a status. This does not replace agent role definitions.
+
+## Product identity (verified)
+
+- Apply D-059 terminology using [[NEORA-PRODUCT-IDENTITY]]. Preserve technical identifiers, requirements, permissions and evidence. Branding and sequencing proposals require founder approval.
 
 ## PM
 No validated project-specific notes yet.
@@ -50,3 +54,9 @@ No validated project-specific notes yet.
 - **Knowledge:** concise reusable fact or convention
 - **Scope:** applicable agent(s) and modules
 - **Evidence:** task, code, test, ADR, or approved document
+
+## Change history
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-30 | Recorded shared guidance for applying D-059. | orchestrator |

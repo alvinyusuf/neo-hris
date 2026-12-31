@@ -1,7 +1,17 @@
-# Neoprism HRIS — Project Operating Rules
+---
+id: PROJECT-OPERATING-RULES
+type: operating-guide
+status: approved
+owner: orchestrator
+tags: [hris]
+updated: 2026-12-30
+---
+
+# Neora — Project Operating Rules
 
 ## Project goal
-Build the Neoprism HRIS MVP demo first, on a foundation that can evolve into the commercial product. The complete product vision and current MVP boundary are documented in [[HRIS-basic-knowledge]] and [[HRIS-MVP-demo]].
+Neora is the HRIS product owned by NEOPRISM. See [[NEORA-PRODUCT-IDENTITY]] for terminology, technical identifiers and historical references.
+Build the Neora MVP demo first, on a foundation that can evolve into the commercial product. The complete product vision and current MVP boundary are documented in [[HRIS-basic-knowledge]] and [[HRIS-MVP-demo]].
 
 ## Mandatory context protocol
 At the start of every task:
@@ -106,3 +116,9 @@ Inspect `git status` and diffs before broad edits. Never reset hard, drop databa
 
 ## Final reporting
 Report summary, changed files, decisions/assumptions, tests actually run, review findings, remaining risks, and task status.
+
+## Change history
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-30 | Applied the approved Neora identity to project operating context. | orchestrator |

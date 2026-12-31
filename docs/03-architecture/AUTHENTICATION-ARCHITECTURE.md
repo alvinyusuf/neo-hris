@@ -4,7 +4,7 @@ type: system-design
 status: proposed
 owner: SA
 created: 2026-12-17
-updated: 2026-12-29
+updated: 2026-12-30
 tags: [hris, architecture, authentication, session, security]
 ---
 
@@ -14,7 +14,7 @@ tags: [hris, architecture, authentication, session, security]
 
 ## 1. Context and scope
 
-Neoprism HRIS has two client families against one NestJS API: a Next.js web application and a Flutter employee self-service app. The API is multi-tenant and every request must eventually resolve a single authenticated principal carrying its tenant.
+Neora has two client families against one NestJS API: a Next.js web application and a Flutter employee self-service app. The API is multi-tenant and every request must eventually resolve a single authenticated principal carrying its tenant.
 
 This document defines:
 
@@ -506,3 +506,4 @@ No data migration is required for a greenfield database. Parameter values are re
 | 2026-12-18 | Governance cleanup L-2/L-6/L-7/L-8: parameter range extended to `AUTH-P-14`; forced-change completion clarified as `204`, restriction cleared, current session usable (refresh in family, no re-login); audit records `revokedFamilyCount`/reason plus one `auth.session.revoked` per family; bulk-revocation predicate documented as tenant-scoped, excluding the current family, only `revoked_at IS NULL`. | SA |
 | 2026-12-20 | D-049: login documented as `company_code` + `email` + `password` with the canonical code mandatory for Web/Mobile/API; tenant resolution never searches across tenants; added `400 COMPANY_CODE_REQUIRED`/`400 BAD_REQUEST` and `422 VALIDATION_FAILED` login mappings. | orchestrator |
 | 2026-12-29 | Documented D-057 successor derivation, key rotation, temporary unavailability, legacy rollout and transport ordering. | SA |
+| 2026-12-30 | Updated product display name under D-059. | orchestrator |

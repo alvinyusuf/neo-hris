@@ -1,19 +1,32 @@
-# Neo HRIS Mobile (ESS)
+---
+id: MOBILE-README
+type: engineering-guide
+status: draft
+owner: orchestrator
+tags: [hris]
+updated: 2026-12-30
+---
 
-Flutter/Dart employee self-service app for Neo HRIS. Employee-only; the web app
+# Neora Mobile (ESS)
+
+Flutter/Dart employee self-service app for Neora. Employee-only; the web app
 (Next.js) serves HR Admin, Manager, and Company Admin flows.
 
-## Status
+## Controlled Demo RC evidence
 
-Project skeleton only. Screens are shells; no API calls, business rules, or
-attendance/leave logic are implemented yet.
+See [[TASK-QA-001#Founder acceptance and final CI gate]] for physical Android acceptance and CI evidence.
+
+## Historical scaffold status
+
+At scaffold creation the project contained screen shells only. No API calls, business rules, or
+attendance/leave logic had been implemented.
 
 > **Note:** The Flutter/Dart SDK is not installed in the environment where this
 > skeleton was created. `flutter pub get`, `flutter analyze`, and `flutter test`
 > have **not** been run. Treat dependency versions and the SDK constraint in
 > `pubspec.yaml` as unverified assumptions until validated locally.
 
-## Structure
+## Historical scaffold structure
 
 ```
 lib/
@@ -62,3 +75,10 @@ flutter run --dart-define=API_BASE_URL=https://<your-api-host>
 - Access token: in memory only.
 - Refresh token: platform secure storage (iOS Keychain / Android Keystore).
 - Shared preferences must never be used for tokens or credentials.
+
+## Change history
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-30 | Updated the product display name under D-059. | orchestrator |
+| 2026-12-30 | Distinguished original Flutter scaffold notes from controlled-demo acceptance evidence. | orchestrator |

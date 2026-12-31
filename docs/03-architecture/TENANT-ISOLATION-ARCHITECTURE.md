@@ -4,7 +4,7 @@ type: system-design
 status: proposed
 owner: SA
 created: 2026-12-17
-updated: 2026-12-18
+updated: 2026-12-30
 tags: [hris, architecture, multi-tenancy, security, prisma]
 ---
 
@@ -14,7 +14,7 @@ tags: [hris, architecture, multi-tenancy, security, prisma]
 
 ## 1. Context and scope
 
-Neoprism HRIS is multi-tenant: one hosted deployment serves multiple companies, while a self-hosted deployment may serve only one. Every company-owned record must belong to exactly one tenant, and no request may read or write another tenant's data.
+Neora is multi-tenant: one hosted deployment serves multiple companies, while a self-hosted deployment may serve only one. Every company-owned record must belong to exactly one tenant, and no request may read or write another tenant's data.
 
 This document defines:
 
@@ -332,3 +332,4 @@ These extend the business negative tests NT-01…NT-12 in [[PERMISSION-MATRIX]];
 | 2026-12-17 | Initial tenant isolation architecture from D-009; extension, composite FK, raw SQL policy, self-hosted parity, RLS path, two-tenant negative tests. | SA |
 | 2026-12-17 | Resolved TEN-OQ-03: client-supplied tenant field is rejected with `400 TENANT_CONTEXT_FORBIDDEN`; cross-tenant resources return `404`. Documented D-019 login tenant resolution in the pre-authentication section. | SA |
 | 2026-12-18 | Applied [[ADR-004-sys-security-parameters]] TEN-P-01..05: context lifecycle and clearing, explicit background-job context, pre-auth auth-repository-only access, tenant-write validation, raw-SQL allowlist with `$queryRawUnsafe` banned, and a two-tenant negative fixture per endpoint. Resolved TEN-OQ-05 and TEN-OQ-07; aligned NT-TEN-08 to `400`. | SA |
+| 2026-12-30 | Updated product display name under D-059. | orchestrator |

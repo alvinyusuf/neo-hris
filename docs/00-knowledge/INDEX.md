@@ -19,6 +19,8 @@ Entry point for project knowledge. Read this first, then follow only relevant li
 - [[MEMORY-PROTOCOL]] — rules for loading/updating persistent memory.
 
 ## Product
+- [[NEORA-PRODUCT-IDENTITY]] — official identity, branding proposals and gated design roadmap.
+- [[TASK-PRODUCT-001]] — reconciliation inventory and verification.
 - [[HRIS-basic-knowledge]] — product vision, modules, packages, stack, deployment, Indonesian context, proposals.
 - [[HRIS-MVP-demo]] — approved MVP scope with Annex A, demo journey, in/out scope, screens, tables, delivery sequence.
 
@@ -97,3 +99,4 @@ A link marked TODO/planned is a forward reference, not proof the document exists
 |---|---|---|
 | 2026-12-28 | Indexed the Batch 3C scenario-level QA traceability report. | qa |
 | 2026-12-30 | Indexed the UI/UX designer agent. | orchestrator |
+| 2026-12-30 | Indexed the identity specification and task record. | orchestrator |

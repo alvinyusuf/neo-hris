@@ -3,8 +3,9 @@ id: HRIS-MVP-001
 type: mvp-scope
 status: approved
 owner: PM
-version: 1.1
-updated: 2026-12-29
+version: 1.2
+created: 2026-12-17
+updated: 2026-12-30
 tags:
   - hris
   - mvp
@@ -12,9 +13,9 @@ aliases:
   - HRIS MVP Demo
 ---
 
-# HRIS — Scope MVP Demo
+# Neora — Scope MVP Demo
 
-> Acuan pembangunan aplikasi demo. Gambaran produk lengkap ada di `HRIS-basic-knowledge.md`. Scope ini telah disetujui founder (D-004) dengan lampiran kebijakan untuk rincian yang masih perlu ditentukan; lihat Annex A.
+> Acuan scope demo Neora, produk HRIS milik NEOPRISM. Lihat [[HRIS-basic-knowledge]] untuk gambaran produk dan [[NEORA-PRODUCT-IDENTITY]] untuk ketentuan nama produk (D-059). Scope ini telah disetujui founder (D-004) dengan lampiran kebijakan untuk rincian yang masih perlu ditentukan; lihat Annex A.
 
 ## 1. Tujuan
 
@@ -173,6 +174,7 @@ Kontrak teknis belum final dan belum boleh dianggap sebagai bukti implementasi:
 | 2026-12-17 | Status MVP disetujui founder (D-004) dan ditambahkan Annex A berisi keputusan D-004 s.d. D-016, konfigurasi numerik demo, set 4 peran, kepemilikan implementasi, dan item terbuka. Scope dan alur demo tidak berubah. | PM |
 | 2026-12-17 | Annex A.5 diperbarui untuk keputusan yang sudah disetujui (D-017 reset password, D-019 login company code, D-022 kebijakan password, D-023 retensi lokasi); ketergantungan modul `ATT`→`EMP`→`ORG` dicatat; parameter yang benar-benar terbuka dipertahankan. Alur 7 langkah dan tabel scope tidak berubah. | PM |
 | 2026-12-29 | Mencatat klarifikasi D-058 untuk layar Karyawan. | PM |
+| 2026-12-30 | Menerapkan nama Neora (D-059) pada judul dan pengantar. Scope, alur demo, dan isi Annex A tetap berlaku. | PM |
 
 ---
 

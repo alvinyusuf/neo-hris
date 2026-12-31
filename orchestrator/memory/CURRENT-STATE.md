@@ -3,7 +3,7 @@ id: CURRENT-STATE
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-30
+updated: 2026-12-31
 tags: [project-state, memory]
 ---
 
@@ -11,9 +11,11 @@ tags: [project-state, memory]
 
 ## Current baseline (2026-12-30)
 
-- Draft PR #2 and stabilization branch matched `f903d93` at final acceptance. Actions 52705393261 passed all four jobs for that exact SHA.
+- Stable main baseline: `e7e3007ed0a8de5648951c355239da97fa5cd4a6`. Actions 52719441856 succeeded for that SHA.
+- At the stabilization checkpoint, draft PR #2 and the stabilization branch matched `f903d93` at final acceptance. Actions 52705393261 passed all four jobs for that exact SHA.
 - The founder approved the controlled demo RC after the exact-SHA gate. TASK-QA-001 is DONE within that scope. Catalogue totals are 70 PASS, 0 FAIL, 4 BLOCKED, 227 NOT RUN and 2 NOT APPLICABLE. See [[TASK-QA-001#Founder acceptance and final CI gate]].
-- **Phase:** Independent QA and MVP Stabilization within the founder-approved MVP scope.
+- **Phase:** Product Experience Refinement, with documentation-only [[TASK-PRODUCT-001]] and TASK-PRODUCT-001b closed by the founder. D-059 remains the approved Neora identity.
+- Verified feature HEAD: `50044d49ddb2387ce6bcf118a775df944ae836b4` on `feat/neora-rebranding`. Feature CI: **NO WORKFLOW FOUND**. See [[TASK-PRODUCT-001#Founder closure (2026-12-31)]].
 - PR #1 merged feature HEAD `a5bf362a5ee7b32362e364cc5d51abfddd55c2a0` into main at `8ffe2d410acfc1b9c2737403a1b50f3fc2b2fdd9`, the starting point for `qa/mvp-stabilization`.
 - Backend, Web and Android support the correlated employee, GPS attendance and leave workflow. [[TASK-UAT-001]] passed 13/13. Functional acceptance covers the recorded scenario. Independent QA, security assurance and release authorization remain separate gates.
 - [[TASK-QA-001]] tracks fresh regression, focused defect reproduction and CI evidence. M2 and M3 keep their closed dispositions and M5 remains accepted. Approved policies are in [[DECISION-REGISTER]].
@@ -60,3 +62,10 @@ No feature implementation exists. The Slice 1 scaffold is present: `apps/api` (N
 
 ## Update policy
 Record inspection date, branch/commit, verified capabilities with evidence, incomplete work, and explicit unknowns.
+
+## Change history
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-30 | Recorded the verified main and product refinement transition. | orchestrator |
+| 2026-12-31 | Recorded the closed product identity work and verified feature baseline. | orchestrator |

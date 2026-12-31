@@ -3,14 +3,15 @@ id: PROJECT-CONTEXT
 type: persistent-memory
 status: approved
 owner: orchestrator
-updated: 2026-12-18
+updated: 2026-12-30
 tags: [project-context, memory]
 ---
 
 # Project Context
 
 ## Stable identity
-- Project: Neoprism HRIS.
+- Product: Neora, the HRIS owned by NEOPRISM (D-059). See [[NEORA-PRODUCT-IDENTITY]].
+- Technical repository: `alvinyusuf/neo-hris`. Preserve existing identifiers and historical evidence.
 - Objective: deliver the scoped HRIS MVP demo first, with a credible path toward a commercial product.
 - Product vision/modules: [[HRIS-basic-knowledge]].
 - MVP boundary/demo journey: [[HRIS-MVP-demo]].
@@ -42,3 +43,9 @@ tags: [project-context, memory]
 - Keep business rules out of UI components.
 - Repository files are persistent project memory; fresh sessions must load them.
 - Memory summaries never override authoritative requirements, architecture docs, decisions, or evidence.
+
+## Change history
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-30 | Recorded the company, product and technical repository distinction. | orchestrator |

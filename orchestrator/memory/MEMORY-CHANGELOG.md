@@ -3,11 +3,23 @@ id: MEMORY-CHANGELOG
 type: persistent-memory-log
 status: approved
 owner: orchestrator
-updated: 2026-12-30
+updated: 2026-12-31
 tags: [memory, changelog]
 ---
 
 # Memory Changelog
+
+## 2026-12-31 - Founder closure of Neora identity work
+
+Recorded founder closure of both batches, the verified feature SHA and separate CI evidence in [[TASK-PRODUCT-001#Founder closure (2026-12-31)]].
+
+## 2026-12-30 - Post-push identity review
+
+Updated [[TASK-PRODUCT-001]], [[ACTIVE-WORK]] and [[AGENT-HANDOFF]] with the founder push, pending closure and separate baseline and feature CI evidence.
+
+## 2026-12-30 - Neora product identity
+
+Recorded D-059, the verified main baseline and the documentation-only review gate in [[TASK-PRODUCT-001]]. See [[NEORA-PRODUCT-IDENTITY]].
 
 ## 2026-12-30 - UI/UX Designer agent
 

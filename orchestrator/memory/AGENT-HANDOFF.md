@@ -3,15 +3,19 @@ id: AGENT-HANDOFF
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-30
+updated: 2026-12-31
 tags: [handoff, memory]
 ---
 
 # Latest Agent Handoff
 
-## Controlled demo RC approval (2026-12-30)
+## Neora identity reconciliation
 
-The founder approved the controlled MVP demo and Actions 52705393261 passed 4/4 for `f903d93f8d6d9d3178717bf8ac6eb8c5af27610e`. TASK-QA-001 is DONE for that scope. Draft PR #2 remains open for manual handling. The four scenario blocks and production prerequisites retain their dispositions. Acceptance records are local documentation changes. See [[TASK-QA-001#Founder acceptance and final CI gate]].
+The founder closed [[TASK-PRODUCT-001]] and TASK-PRODUCT-001b. Verified feature HEAD is `50044d49ddb2387ce6bcf118a775df944ae836b4` on `feat/neora-rebranding`, with **NO WORKFLOW FOUND** for that SHA. The founder will publish the closure delta and handle PR integration separately. Brand and redesign proposals in [[NEORA-PRODUCT-IDENTITY]] still require separate founder approval.
+
+## Historical controlled demo RC approval (2026-12-30)
+
+The founder approved the controlled MVP demo and Actions 52705393261 passed 4/4 for `f903d93f8d6d9d3178717bf8ac6eb8c5af27610e`. TASK-QA-001 is DONE for that scope. At that checkpoint, draft PR #2 remained open for manual handling. The four scenario blocks and production prerequisites retain their dispositions. See [[TASK-QA-001#Founder acceptance and final CI gate]].
 
 ## Previous physical Android acceptance (2026-12-30)
 
@@ -107,3 +111,11 @@ Follow-ups (not blockers): automated migration-stage regression tests, test-DB p
 
 ## Proposed memory updates from specialists
 - All proposals were verified and consolidated. No recommendation is recorded as an approved decision.
+
+## Change history
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-30 | Added the Neora handoff and marked the earlier RC snapshot historical. | orchestrator |
+| 2026-12-30 | Recorded the post-push review handoff. | orchestrator |
+| 2026-12-31 | Recorded the founder closure and manual publication handoff. | orchestrator |

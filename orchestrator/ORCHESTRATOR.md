@@ -1,9 +1,20 @@
+---
+id: ORCHESTRATION-PROTOCOL
+type: operating-guide
+status: approved
+owner: orchestrator
+tags: [hris]
+updated: 2026-12-30
+---
+
 # HRIS Multi-Agent Orchestration Protocol
 
 ## 1. Model
 One primary `orchestrator` coordinates specialist OpenCode subagents. Each subagent may have a fresh child-session context; every delegation prompt must include required context and exact document paths. Shared knowledge lives in the repository, not assumed agent memory. See [[MEMORY-PROTOCOL]].
 
 ## 2. Context loading
+
+Neora is the HRIS product owned by NEOPRISM. See [[NEORA-PRODUCT-IDENTITY]] for terminology, technical identifiers and historical references.
 At every fresh session/task start: read root `AGENTS.md`, this protocol, `docs/00-knowledge/INDEX.md`, `orchestrator/memory/README.md`, and `PROJECT-CONTEXT.md`, `CURRENT-STATE.md`, `ACTIVE-WORK.md`, `KNOWN-ISSUES.md`, `AGENT-HANDOFF.md`. Read relevant lessons and agent knowledge, then controlling source docs. Inspect Git status and actual repository state. If memory conflicts with source-of-truth docs or code evidence, verify and reconcile it; do not blindly trust stale memory.
 
 ## 3. Lifecycle
@@ -51,3 +62,9 @@ Follow [[MEMORY-PROTOCOL]]. At session start, load continuity files and verify a
 
 ## 11. Completion report
 Include objective, agents actually invoked and their results, changed files, commands/tests and observed outputs, reviewer findings, unresolved decisions, risks, final status, and memory files updated (or why none were needed).
+
+## Change history
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-30 | Linked shared identity guidance for all delegations. | orchestrator |

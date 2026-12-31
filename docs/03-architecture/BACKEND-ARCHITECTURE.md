@@ -4,7 +4,7 @@ type: system-design
 status: proposed
 owner: BE
 created: 2026-12-17
-updated: 2026-12-29
+updated: 2026-12-30
 tags: [hris, backend, nestjs, prisma, architecture]
 ---
 
@@ -16,7 +16,7 @@ tags: [hris, backend, nestjs, prisma, architecture]
 
 ### 1.1 Purpose
 
-Define how the Neoprism HRIS backend is structured and how it enforces the approved security, tenant-isolation, attendance, and leave behaviors. The backend is a NestJS modular monolith on PostgreSQL with Prisma, serving the Next.js web app and the Flutter ESS app through an OpenAPI contract.
+Define how the Neora backend is structured and how it enforces the approved security, tenant-isolation, attendance, and leave behaviors. The backend is a NestJS modular monolith on PostgreSQL with Prisma, serving the Next.js web app and the Flutter ESS app through an OpenAPI contract.
 
 ### 1.2 In scope
 
@@ -870,3 +870,4 @@ These items are outside this document's ownership and are recorded here for the 
 | 2026-12-18 | Finalized the error-code residual and D-034: replaced the non-canonical session-expired code with the canonical `AUTH_SESSION_REVOKED` (401); documented self-service password change revoking all other active session families while preserving the current family, with other families' refresh failing as revoked and `auth.password.changed` plus revocation counts/reason audited without secrets. Updated §4.2/§8.8 and added `AC-SYS-AUTH-18`. Status remains proposed. | BE |
 | 2026-12-20 | D-049: login contract updated to mandatory canonical `company_code` (no cross-tenant email search), 400/422 mappings documented, and `AC-SYS-AUTH-19…23` added for the approved target. Status remains proposed pending implementation. | orchestrator |
 | 2026-12-29 | Aligned Manager list and detail enforcement with D-058 and refresh retry acceptance with D-057. | BE |
+| 2026-12-30 | Updated product display name under D-059. | orchestrator |

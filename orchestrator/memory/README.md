@@ -1,4 +1,5 @@
 ---
+updated: 2026-12-30
 id: MEMORY-README
 type: operating-guide
 status: approved
@@ -8,7 +9,7 @@ tags: [memory, continuity, agents]
 
 # Persistent Agent Memory
 
-This folder is the repository-backed shared memory for Neoprism HRIS. It lets a fresh OpenCode session or another specialist recover verified project context without relying on chat history.
+This folder is the repository-backed shared memory for Neora. It lets a fresh OpenCode session or another specialist recover verified project context without relying on chat history.
 
 | File | Purpose | Owner |
 |---|---|---|
@@ -34,3 +35,9 @@ This folder is the repository-backed shared memory for Neoprism HRIS. It lets a 
 10. Do not manufacture updates when nothing durable changed.
 
 A new agent reads `PROJECT-CONTEXT`, `CURRENT-STATE`, `ACTIVE-WORK`, `KNOWN-ISSUES`, and `AGENT-HANDOFF`, then loads task-specific lessons and agent knowledge.
+
+## Change history
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-30 | Applied the approved product name. | orchestrator |

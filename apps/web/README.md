@@ -1,6 +1,15 @@
+---
+id: WEB-README
+type: engineering-guide
+status: draft
+owner: orchestrator
+tags: [hris]
+updated: 2026-12-30
+---
+
 # @neo-hris/web
 
-Next.js App Router frontend for Neoprism HRIS (web).
+Next.js App Router frontend for Neora (web). See [[TASK-QA-001#Founder acceptance and final CI gate]] for controlled-demo evidence and [[DEVELOPMENT]] for local setup.
 
 ## Requirements
 
@@ -35,7 +44,9 @@ NEXT_PUBLIC_API_URL=http://localhost:3001
 
 The port must match the API configuration.
 
-## Structure
+## Historical scaffold structure
+
+This directory map describes the initial Web scaffold.
 
 ```
 app/
@@ -49,9 +60,16 @@ lib/
   session.ts            in-memory session placeholder (no web storage)
 ```
 
-## Current limitations
+## Historical scaffold limitations
 
 - No authentication guard or API integration yet; screens are placeholders.
 - No business rules live in the UI; the backend remains authoritative.
 - Permission gating, shared Zod schemas, and the provisioning flow described in
   the frontend architecture are not implemented in this scaffold.
+
+## Change history
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-30 | Updated the product display name under D-059. | orchestrator |
+| 2026-12-30 | Labelled the original scaffold map and limitations as historical. | orchestrator |

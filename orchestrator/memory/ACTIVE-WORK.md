@@ -3,13 +3,19 @@ id: ACTIVE-WORK
 type: persistent-memory
 status: draft
 owner: orchestrator
-updated: 2026-12-30
+updated: 2026-12-31
 tags: [active-work, memory]
 ---
 
 # Active Work
 
-## Current stabilization work (2026-12-30)
+## Product Experience Refinement
+
+| Task | Status | Next action |
+|---|---|---|
+| [[TASK-PRODUCT-001]] | DONE | Founder approved both batches. Closure publication and PR integration remain with the founder. |
+
+## Closed stabilization work (2026-12-30)
 
 | Task | Status | Next action |
 |---|---|---|
@@ -46,3 +52,11 @@ Founder decisions D-025–D-037 registered 2026-12-18. QA designed 303 MVP test 
 - Status values: `BACKLOG`, `READY`, `IN_PROGRESS`, `REVIEW`, `BLOCKED`, `DONE`.
 - Move completed detail to task records/issues; do not accumulate finished work here.
 - Link each task to its canonical record.
+
+## Change history
+
+| Date | Change | Author |
+|---|---|---|
+| 2026-12-30 | Added the product identity review gate. | orchestrator |
+| 2026-12-30 | Updated the task to reflect the founder push and pending final closure. | orchestrator |
+| 2026-12-31 | Recorded founder closure of TASK-PRODUCT-001 and TASK-PRODUCT-001b. | orchestrator |
