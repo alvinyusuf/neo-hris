@@ -4,15 +4,15 @@ type: persistent-memory
 status: draft
 owner: orchestrator
 created: 2026-12-17
-updated: 2026-12-31
+updated: 2027-01-01
 tags: [project-state, memory]
 ---
 
 # Current Project State
 
-## Current baseline (2026-12-31)
+## Current baseline (2027-01-01)
 
-- Verified remote main baseline: `c816d3e11607d6ba03d84c75eef1a394db5d9a0a`, the PR #6 merge. Exact-SHA Actions 52955363129 passed 4/4. The isolated `feat/neora-design-system-foundation` branch starts at that commit. Earlier baseline CI remains in the respective task records.
+- Verified remote main baseline: `cc8471f0ed3b06a7ba22a1cb99f35ee46040fafa`, the TASK-UX-003 PR #7 merge. Exact-SHA Actions 52978158559 succeeded. Started `feat/neora-web-dashboard-redesign` from that baseline. See [[TASK-UX-004]].
 - At the stabilization checkpoint, draft PR #2 and the stabilization branch matched `f903d93` at final acceptance. Actions 52705393261 passed all four jobs for that exact SHA.
 - The founder approved the controlled demo RC after the exact-SHA gate. TASK-QA-001 is DONE within that scope. Catalogue totals are 70 PASS, 0 FAIL, 4 BLOCKED, 227 NOT RUN and 2 NOT APPLICABLE. See [[TASK-QA-001#Founder acceptance and final CI gate]].
 - **Phase:** Product Experience Refinement, with documentation-only [[TASK-PRODUCT-001]] and TASK-PRODUCT-001b closed by the founder. D-059 remains the approved Neora identity.
@@ -21,6 +21,7 @@ tags: [project-state, memory]
 - [[TASK-UX-001]] is DONE and integrated through PR #5. The accepted nine-route Web inventory and 21 entries retain all eight OPEN gaps and the recorded QA dispositions. Earlier feature publication evidence remains in the task record.
 - [[TASK-UX-002]] is DONE and integrated through PR #6. Five Mobile routes, 17 parity entries, and six V3 surfaces remain accepted. All seven Mobile and eight Web gaps remain OPEN. Existing QA dispositions and historical publication records are preserved.
 - [[TASK-UX-003]] is DONE under D-071. Founder visual review is APPROVED. Web 13/13, supporting API 25/25 and NDS 8/8 PASS; production playground HTTP 404. QA owns the outstanding NDS-V03 manual check (NOT RUN) at [[NEORA-DESIGN-VALIDATION#Final QA & Accessibility Acceptance]]. D-070 remains permanent.
+- [[TASK-UX-004]] is in REVIEW (UX-04F). Authenticated Web 17/17, supporting API 30/30 and NDS 8/8 PASS. The production playground returned HTTP 404. Founder visual acceptance is PENDING.
 - PR #1 merged feature HEAD `a5bf362a5ee7b32362e364cc5d51abfddd55c2a0` into main at `8ffe2d410acfc1b9c2737403a1b50f3fc2b2fdd9`, the starting point for `qa/mvp-stabilization`.
 - Backend, Web and Android support the correlated employee, GPS attendance and leave workflow. [[TASK-UAT-001]] passed 13/13. Functional acceptance covers the recorded scenario. Independent QA, security assurance and release authorization remain separate gates.
 - [[TASK-QA-001]] tracks fresh regression, focused defect reproduction and CI evidence. M2 and M3 keep their closed dispositions and M5 remains accepted. Approved policies are in [[DECISION-REGISTER]].
@@ -87,3 +88,4 @@ Record inspection date, branch/commit, verified capabilities with evidence, inco
 | 2026-12-31 | Recorded the code-first foundation baseline. | orchestrator |
 | 2026-12-31 | Recorded final Web verification and the unrun screen-reader check. | orchestrator |
 | 2026-12-31 | Recorded founder closure and the remaining QA-owned accessibility verification. | orchestrator |
+| 2027-01-01 | Recorded the verified PR #7 baseline and the Dashboard feature. | orchestrator |

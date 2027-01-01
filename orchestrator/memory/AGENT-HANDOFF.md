@@ -4,11 +4,15 @@ type: persistent-memory
 status: draft
 owner: orchestrator
 created: 2026-12-17
-updated: 2026-12-31
+updated: 2027-01-01
 tags: [handoff, memory]
 ---
 
 # Latest Agent Handoff
+
+## UX-04 Web Dashboard redesign
+
+[[TASK-UX-004]] is in REVIEW on `feat/neora-web-dashboard-redesign`. Preview runs at [Dashboard](http://127.0.0.1:3300/dashboard) with isolated QA fixtures. See the task for startup, screenshots and technical evidence. Await founder visual acceptance at UX-04F. Leave integration under founder control.
 
 ## Neora identity reconciliation
 
@@ -28,7 +32,7 @@ The founder closed [[TASK-PRODUCT-001]] and TASK-PRODUCT-001b. PR #3 merged into
 
 ## UX-02 design-system foundation
 
-[[TASK-UX-003]] is DONE under D-071. Await founder-controlled integration of the foundation. Web Dashboard Redesign is next after separate founder authorization. QA owns actual screen-reader verification (NDS-V03, NOT RUN) after redesigned pages are implemented. Follow [[NEORA-DESIGN-VALIDATION#Final QA & Accessibility Acceptance]] for scope and acceptance criteria.
+[[TASK-UX-003]] is DONE under D-071. The foundation is integrated through PR #7 with exact-SHA main CI success. The founder subsequently authorized [[TASK-UX-004]]. QA owns actual screen-reader verification (NDS-V03, NOT RUN) after redesigned pages are implemented. Follow [[NEORA-DESIGN-VALIDATION#Final QA & Accessibility Acceptance]] for scope and acceptance criteria.
 
 ## Historical controlled demo RC approval (2026-12-30)
 
@@ -149,3 +153,4 @@ Follow-ups (not blockers): automated migration-stage regression tests, test-DB p
 | 2026-12-31 | Handed off code-first Web verification under D-070. | orchestrator |
 | 2026-12-31 | Handed off the sole outstanding screen-reader check after visual and regression acceptance. | orchestrator |
 | 2026-12-31 | Handed off the completed foundation for founder-controlled integration. | orchestrator |
+| 2027-01-01 | Handed off the Dashboard preview and updated foundation integration status. | orchestrator |

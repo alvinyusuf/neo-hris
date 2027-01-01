@@ -4,7 +4,7 @@ type: persistent-memory
 status: draft
 owner: orchestrator
 created: 2026-12-17
-updated: 2026-12-31
+updated: 2027-01-01
 tags: [active-work, memory]
 ---
 
@@ -18,7 +18,8 @@ tags: [active-work, memory]
 | [[TASK-PRODUCT-002]] | DONE | Founder accepted the working masters and V0.2 baseline. PR #4 merged and exact-SHA main CI passed. |
 | [[TASK-UX-001]] | DONE | Founder accepted the Web parity baseline and PR #5 merged with exact-SHA main CI green. |
 | [[TASK-UX-002]] | DONE | Founder accepted the Mobile ESS baseline. Integrated through PR #6 with exact-SHA main CI green. |
-| [[TASK-UX-003]] | DONE | D-071 accepts the Web foundation. Await founder-controlled integration. |
+| [[TASK-UX-003]] | DONE | D-071 accepts the Web foundation. PR #7 merged and exact-SHA main CI passed. |
+| [[TASK-UX-004]] | REVIEW | UX-04A–E verified. Founder visual acceptance PENDING at UX-04F. |
 | [[NEORA-DESIGN-VALIDATION#Final QA & Accessibility Acceptance|Final QA & Accessibility Acceptance]] | BACKLOG | QA owns NDS-V03 manual verification (NOT RUN) after redesigned pages are implemented. |
 
 ## Closed stabilization work (2026-12-30)
@@ -79,3 +80,4 @@ Founder decisions D-025–D-037 registered 2026-12-18. QA designed 303 MVP test 
 | 2026-12-31 | Opened the authorized Web implementation and retired UX-02.2. | orchestrator |
 | 2026-12-31 | Reconciled visual acceptance, passing regression and the remaining screen-reader gate. | orchestrator |
 | 2026-12-31 | Closed TASK-UX-003 and assigned the manual accessibility verification to QA. | orchestrator |
+| 2027-01-01 | Recorded PR #7 integration and Dashboard redesign progress. | orchestrator |

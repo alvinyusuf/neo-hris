@@ -108,19 +108,6 @@ a:hover {
   gap: 1rem;
 }
 
-.dashboard-indicators {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-  gap: 1rem;
-  margin: 0;
-}
-
-.dashboard-indicators dd {
-  margin: 0.5rem 0 0;
-  font-size: 1.75rem;
-  font-weight: 600;
-}
-
 .form-field {
   display: grid;
   gap: 0.35rem;

@@ -4,11 +4,15 @@ type: persistent-memory-log
 status: approved
 owner: orchestrator
 created: 2026-12-17
-updated: 2026-12-31
+updated: 2027-01-01
 tags: [memory, changelog]
 ---
 
 # Memory Changelog
+
+## 2027-01-01 — UX-04 Dashboard redesign
+
+Verified PR #7 integration and the Dashboard branch baseline. [[TASK-UX-004]] records the implementation, parity evidence and preview. UX-04A–E are verified. UX-04F awaits founder visual acceptance. D-071 retains manual screen-reader verification for Final QA.
 
 ## 2026-12-31 — UX-02 MVP closure
 

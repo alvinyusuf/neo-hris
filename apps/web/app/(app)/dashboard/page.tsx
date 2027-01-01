@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { MetricCard } from "@/components/nds/MetricCard";
+import { PageHeader } from "@/components/nds/PageHeader";
 import { ApiError, apiFetch } from "@/lib/api";
 import { usePrincipal } from "@/lib/use-session";
+import styles from "./dashboard.module.css";
 
 type DashboardSummary = {
   employee_count: number;
@@ -48,26 +51,35 @@ function DashboardIndicators() {
   }, []);
 
   if (state.status === "loading") {
-    return <p className="status-message" role="status">Memuat ringkasan dashboard…</p>;
+    return (
+      <>
+        <p className={styles.feedback} role="status">Memuat ringkasan dashboard…</p>
+        <div className={styles.grid} aria-hidden="true">
+          {INDICATORS.map(({ key }) => (
+            <div className={styles.placeholder} key={key}>
+              <span />
+              <span />
+            </div>
+          ))}
+        </div>
+      </>
+    );
   }
   if (state.status === "error") {
-    return <p className="status-message" data-tone="error" role="alert">{state.message}</p>;
+    return <p className={styles.feedback} data-tone="error" role="alert">{state.message}</p>;
   }
 
   const { summary } = state;
   return (
     <>
       {INDICATORS.every(({ key }) => summary[key] === 0) ? (
-        <p className="status-message">Belum ada data untuk ringkasan dashboard.</p>
+        <p className={styles.feedback} role="status">Belum ada data untuk ringkasan dashboard.</p>
       ) : null}
-      <dl className="dashboard-indicators">
+      <div className={`dashboard-indicators ${styles.grid}`}>
         {INDICATORS.map(({ key, label }) => (
-          <div className="card" key={key}>
-            <dt>{label}</dt>
-            <dd>{summary[key]}</dd>
-          </div>
+          <MetricCard key={key} title={label} value={summary[key]} />
         ))}
-      </dl>
+      </div>
     </>
   );
 }
@@ -76,12 +88,15 @@ export default function DashboardPage() {
   const principal = usePrincipal();
 
   return (
-    <div className="stack">
-      <h1 style={{ marginBlock: 0 }}>Dashboard</h1>
+    <div className={styles.dashboard}>
+      <PageHeader title="Dashboard" />
       {principal?.permissions.includes("dashboard:read:tenant") && !principal.must_change_password ? (
-        <DashboardIndicators key={`${principal.tenant_id}:${principal.user_id}`} />
+        <section className={styles.summary} aria-labelledby="dashboard-summary">
+          <h2 id="dashboard-summary">Ringkasan HR</h2>
+          <DashboardIndicators key={`${principal.tenant_id}:${principal.user_id}`} />
+        </section>
       ) : (
-        <p className="status-message" data-tone="error" role="alert">{FORBIDDEN}</p>
+        <p className={styles.feedback} data-tone="error" role="alert">{FORBIDDEN}</p>
       )}
     </div>
   );

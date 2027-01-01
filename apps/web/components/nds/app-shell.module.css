@@ -1,0 +1,215 @@
+.shell {
+  --shell-sidebar-width: 15rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  min-block-size: 100vh;
+  background: var(--ui-background);
+}
+
+.header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-column: 1 / -1;
+  align-items: stretch;
+  background: var(--ui-surface);
+  border-block-end: var(--border-default) solid var(--ui-border);
+  font: var(--type-body);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  padding: var(--space-8) var(--space-24);
+}
+
+.logo {
+  display: block;
+  width: min(9rem, 100%);
+  height: auto;
+}
+
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-8) var(--space-16);
+  min-inline-size: 0;
+  padding: var(--space-12) var(--space-24);
+}
+
+.accountName {
+  min-inline-size: 0;
+  color: var(--ui-text-secondary);
+  font: var(--type-label);
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.sidebar {
+  min-inline-size: 0;
+  padding: var(--space-20) var(--space-12);
+  background: var(--ui-surface);
+  border-inline-end: var(--border-default) solid var(--ui-border);
+}
+
+.menuToggle {
+  display: none;
+}
+
+.menuIcon {
+  inline-size: var(--icon-supporting);
+  block-size: var(--icon-supporting);
+}
+
+.navigation ul {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.navigation a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-inline-size: 0;
+  min-block-size: var(--target-web);
+  padding: var(--space-8) var(--space-12);
+  border-inline-start: var(--border-emphasis) solid transparent;
+  border-radius: var(--radius-8);
+  color: var(--ui-text-secondary);
+  font: var(--type-label);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.navigation a:hover {
+  background: var(--ui-action-secondary-hover);
+  color: var(--ui-text-primary);
+  text-decoration: underline;
+}
+
+.navigation a[aria-current] {
+  border-inline-start-color: var(--ui-action-selected-indicator);
+  background: var(--ui-action-selected-background);
+  color: var(--ui-action-selected-foreground);
+}
+
+.navigation a svg {
+  flex: none;
+  inline-size: var(--icon-action);
+  block-size: var(--icon-action);
+}
+
+.main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-16);
+  width: min(100%, 78rem);
+  min-inline-size: 0;
+  margin-inline: auto;
+  padding: var(--space-32);
+}
+
+.main > * {
+  min-inline-size: 0;
+}
+
+.error {
+  margin: 0;
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-8);
+  background: var(--semantic-danger-background);
+  color: var(--semantic-danger-foreground);
+  font: var(--type-body);
+}
+
+.skipLink {
+  position: fixed;
+  z-index: 1;
+  inset-block-start: var(--space-8);
+  inset-inline-start: var(--space-8);
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-8);
+  background: var(--ui-surface);
+  color: var(--ui-link);
+  font: var(--type-label);
+}
+
+.skipLink:not(:focus) {
+  clip-path: inset(50%);
+}
+
+.navigation a:focus-visible,
+.skipLink:focus-visible {
+  outline: var(--border-emphasis) solid var(--ui-focus);
+  outline-offset: var(--focus-offset);
+}
+
+.main:focus-visible {
+  outline: var(--border-emphasis) solid var(--ui-focus);
+  outline-offset: calc(-1 * var(--border-emphasis));
+}
+
+@media (width > 55rem) {
+  .shell[data-has-nav="true"],
+  .shell[data-has-nav="true"] .header {
+    grid-template-columns: var(--shell-sidebar-width) minmax(0, 1fr);
+  }
+
+  .shell[data-has-nav="true"] .brand {
+    border-inline-end: var(--border-default) solid var(--ui-border);
+  }
+}
+
+@media (width <= 55rem) {
+  .shell[data-has-nav="true"] {
+    grid-template-rows: auto auto 1fr;
+  }
+
+  .header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .brand,
+  .account {
+    padding-inline: var(--space-16);
+  }
+
+  .brand {
+    flex: 0 1 11rem;
+  }
+
+  .account {
+    flex: 1 1 11rem;
+  }
+
+  .sidebar {
+    padding: var(--space-8) var(--space-16);
+    border-inline-end: none;
+    border-block-end: var(--border-default) solid var(--ui-border);
+  }
+
+  .menuToggle {
+    display: block;
+  }
+
+  .navigation {
+    margin-block-start: var(--space-8);
+  }
+
+  .sidebar:not([data-open="true"]) .navigation {
+    display: none;
+  }
+
+  .main {
+    padding: var(--space-24) var(--space-16);
+  }
+}

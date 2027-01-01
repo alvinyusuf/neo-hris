@@ -1,18 +1,19 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { AppShell } from "@/components/nds/AppShell";
 import { bootstrapSession, logout } from "@/lib/api";
 import { usePrincipal } from "@/lib/use-session";
+import "@/components/nds/tokens.css";
 
 const NAV = [
-  { href: "/dashboard", label: "Dashboard", permission: "dashboard:read:tenant" },
-  { href: "/employees", label: "Karyawan", permission: "employee:read:own" },
-  { href: "/attendance", label: "Kehadiran", permission: "attendance_event:read:self" },
-  { href: "/leave", label: "Cuti", permission: "leave_request:read:own" },
-  { href: "/settings", label: "Pengaturan", permission: "company_settings:manage" },
-];
+  { href: "/dashboard", label: "Dashboard", permission: "dashboard:read:tenant", icon: "dashboard" },
+  { href: "/employees", label: "Karyawan", permission: "employee:read:own", icon: "employees" },
+  { href: "/attendance", label: "Kehadiran", permission: "attendance_event:read:self", icon: "attendance" },
+  { href: "/leave", label: "Cuti", permission: "leave_request:read:own", icon: "leave" },
+  { href: "/settings", label: "Pengaturan", permission: "company_settings:manage", icon: "settings" },
+] as const;
 
 export default function AppShellLayout({ children }: { children: ReactNode }) {
   const principal = usePrincipal();
@@ -93,36 +94,15 @@ export default function AppShellLayout({ children }: { children: ReactNode }) {
   }
 
   return (
-    <>
-      <a className="skip-link" href="#main-content">
-        Lewati ke konten utama
-      </a>
-      <header className="site-header">
-        <div className="site-header__inner">
-          <p className="site-title">Neoprism HRIS</p>
-          <nav aria-label="Navigasi utama" className="site-nav">
-            <ul>
-              {items.map((item) => (
-                <li key={item.href}>
-                  <Link href={item.href} aria-current={pathname === item.href ? "page" : undefined}>
-                    {item.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <div className="site-nav" style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
-            <span className="hint">{principal.employee?.full_name ?? principal.role}</span>
-            <button type="button" onClick={handleLogout} disabled={loggingOut}>
-              Keluar
-            </button>
-          </div>
-        </div>
-      </header>
-      <main id="main-content" className="page">
-        {logoutError && <p role="alert">Sesi belum berhasil diakhiri. Coba keluar lagi.</p>}
-        {children}
-      </main>
-    </>
+    <AppShell
+      items={items}
+      pathname={pathname}
+      accountName={principal.employee?.full_name ?? principal.role}
+      loggingOut={loggingOut}
+      logoutError={logoutError}
+      onLogout={handleLogout}
+    >
+      {children}
+    </AppShell>
   );
 }

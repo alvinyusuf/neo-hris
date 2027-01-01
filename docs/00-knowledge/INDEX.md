@@ -4,7 +4,7 @@ type: knowledge-index
 status: approved
 owner: orchestrator
 created: 2026-12-17
-updated: 2026-12-31
+updated: 2027-01-01
 tags: [hris, knowledge-base, obsidian]
 ---
 
@@ -34,7 +34,8 @@ Entry point for project knowledge. Read this first, then follow only relevant li
 - [[NEORA-MOBILE-FUNCTIONAL-PARITY-AUDIT]] — Mobile route inventory, cross-platform parity, gaps and evidence.
 - [[NEORA-MOBILE-FUNCTIONAL-PARITY-MATRIX]] — Mobile action, permission, API, platform state and QA mappings.
 - [[NEORA-MOBILE-REDESIGN-CONSTRAINTS]] — Android ESS V3 alignment, native constraints, and candidate NDS inputs.
-- [[TASK-UX-003]] — active Web-first NDS implementation and acceptance.
+- [[TASK-UX-003]] — integrated NDS V0.1 Web foundation.
+- [[TASK-UX-004]] — authenticated shell and Web Dashboard redesign.
 - [[NEORA-DESIGN-SYSTEM-FOUNDATION]] — active code-first foundation and approved architecture.
 - [[NEORA-DESIGN-TOKENS]] — approved token catalog and contrast calculations.
 - [[NEORA-COMPONENT-CATALOG]] — approved component families and state specifications.
@@ -135,3 +136,4 @@ A link marked TODO/planned is a forward reference, not proof the document exists
 | 2026-12-31 | Indexed the UX-02.1 founder review package. | orchestrator |
 | 2026-12-31 | Indexed approved NDS specifications and the pending manual Figma preflight. | orchestrator |
 | 2026-12-31 | Distinguished active NDS specifications from retired Figma records. | orchestrator |
+| 2027-01-01 | Indexed the Web Dashboard redesign and integrated foundation. | orchestrator |
