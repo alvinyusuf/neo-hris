@@ -153,11 +153,13 @@
     display: none;
   }
 
-  /* Leave scrolling room for the last field on short screens. */
-  body:has([data-slot="select"]:open)::after {
-    content: "";
-    display: block;
-    height: min(16rem, 45dvh);
+  /* Only narrow layouts need extra page space below the picker. */
+  @media (width <= 55rem) {
+    body:has([data-slot="select"]:open)::after {
+      content: "";
+      display: block;
+      height: min(16rem, 45dvh);
+    }
   }
 
   [data-slot="select"]::picker(select) {

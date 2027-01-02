@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { CalendarDays, Clock3, LayoutGrid, LogOut, Menu, PanelLeftClose, Settings2, UsersRound } from "lucide-react";
+import { CalendarDays, Clock3, LayoutGrid, LogOut, Menu, Settings2, UsersRound, X } from "lucide-react";
 import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import symbol from "../../../../assets/brand/neora/icon/neora-app-icon-light.png";
 import logo from "../../../../assets/brand/neora/logo/neora-logo-primary.svg";
@@ -64,6 +64,7 @@ export function AppShell({
   const hasNavigation = items.length > 0;
   const expanded = !hasNavigation || (desktop ? sidebarExpanded : menuOpen);
   const setExpanded = desktop ? setSidebarExpanded : setMenuOpen;
+  const MobileMenuIcon = expanded ? X : Menu;
 
   function closeNavigation() {
     setExpanded(false);
@@ -78,7 +79,7 @@ export function AppShell({
       <a className={cn("sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-10 focus:rounded-md focus:bg-background focus:px-4 focus:py-3 focus:text-(--ui-link) focus:[font:var(--type-label)]", focusRing)} href="#main-content">Lewati ke konten utama</a>
       <aside
         className={cn(
-          "flex min-w-0 flex-col gap-7 py-3 min-[55.001rem]:sticky min-[55.001rem]:top-0 min-[55.001rem]:h-dvh min-[55.001rem]:overflow-y-auto min-[55.001rem]:py-6",
+          "sticky top-0 z-1 flex max-h-dvh min-w-0 flex-col gap-7 self-start bg-(--ui-background) py-3 min-[55.001rem]:h-dvh min-[55.001rem]:py-6",
           expanded ? "px-4" : "px-4 min-[55.001rem]:px-3",
         )}
         aria-label="Panel Neora"
@@ -96,6 +97,7 @@ export function AppShell({
             ref={menuTrigger}
             className={cn("min-w-(--target-web) max-w-full self-start bg-transparent hover:bg-transparent", expanded ? "w-full justify-between px-3" : "w-full justify-between p-0 min-[55.001rem]:justify-center")}
             aria-label="Menu utama Neora"
+            title={expanded ? "Tutup menu" : "Buka menu"}
             aria-controls={navId}
             aria-expanded={expanded}
             onClick={() => setExpanded((open) => !open)}
@@ -106,12 +108,12 @@ export function AppShell({
               alt=""
               unoptimized
             />
-            {expanded ? <PanelLeftClose aria-hidden="true" /> : <Menu className="min-[55.001rem]:hidden" aria-hidden="true" />}
+            <MobileMenuIcon className="min-[55.001rem]:hidden" aria-hidden="true" />
           </Button>
         ) : (
           <Image className={logoClass} src={logo} alt="Neora" unoptimized />
         )}
-        <div className={cn("flex min-w-0 flex-1 flex-col gap-6", !expanded && "max-[55rem]:hidden")} id={navId}>
+        <div className={cn("flex min-h-0 min-w-0 flex-auto flex-col gap-6 overflow-y-auto -m-1 p-1", !expanded && "max-[55rem]:hidden")} id={navId}>
           {hasNavigation && (
             <nav aria-label="Navigasi utama">
               <ul className="m-0 grid list-none gap-1 p-0">
