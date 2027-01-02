@@ -116,8 +116,78 @@
 
   & label { @apply font-semibold; }
 
-  & :is(input:not([data-slot="input"], [type="checkbox"]), select, textarea) {
+  & :is(input:not([data-slot="input"], [type="checkbox"]), textarea) {
     @apply form-control;
+  }
+}
+
+[data-slot="select"] {
+  @apply appearance-none truncate pe-11 text-sm;
+}
+
+[data-slot="select"]:open {
+  @apply border-ring;
+}
+
+[data-slot="select"]:open + svg {
+  @apply rotate-180 text-primary;
+}
+
+@supports (appearance: base-select) {
+  [data-slot="select"], [data-slot="select"]::picker(select) {
+    appearance: base-select;
+  }
+
+  /* Keep long selections out of the space reserved for the chevron. */
+  [data-slot="select"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    align-items: center;
+    scroll-margin-block-end: min(16rem, 45dvh);
+    overflow: clip;
+    overflow-clip-margin: content-box;
+  }
+
+  [data-slot="select"]::picker-icon {
+    display: none;
+  }
+
+  /* Leave scrolling room for the last field on short screens. */
+  body:has([data-slot="select"]:open)::after {
+    content: "";
+    display: block;
+    height: min(16rem, 45dvh);
+  }
+
+  [data-slot="select"]::picker(select) {
+    @apply overflow-y-auto overscroll-contain rounded-lg border border-border bg-card p-1.5 text-foreground shadow-(--elevation-popover);
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-inline;
+    max-height: min(20rem, 45dvh, 100% - 0.75rem);
+    width: anchor-size(width);
+    min-width: min(11rem, 90vw);
+    margin-block: 0.375rem;
+  }
+
+  [data-slot="select"] option {
+    @apply flex min-h-(--target-web) cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm whitespace-normal wrap-anywhere;
+  }
+
+  [data-slot="select"] option:hover {
+    @apply bg-muted;
+  }
+
+  [data-slot="select"] option:checked {
+    @apply bg-accent font-medium text-accent-foreground;
+  }
+
+  [data-slot="select"] option::checkmark {
+    @apply order-last ms-auto;
+  }
+
+  [data-slot="select"] option:focus-visible {
+    @apply outline-2 -outline-offset-2 outline-ring;
   }
 }
 

@@ -5,6 +5,7 @@ import { ArrowLeft, ChevronDown } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { ApiError, apiFetch } from "@/lib/api";
 import { usePrincipal } from "@/lib/use-session";
 import { employeeLayout } from "../layout-classes";
@@ -284,7 +285,7 @@ export default function EmployeeDetailPage() {
                 <>
                   <div className="form-field">
                     <label htmlFor="manager_id">Manajer</label>
-                    <select id="manager_id" name="manager_id" defaultValue={employee.manager_id ?? ""}>
+                    <Select id="manager_id" name="manager_id" defaultValue={employee.manager_id ?? ""}>
                       <option value="">Tanpa manajer</option>
                       {employee.manager_id && !references.managers.some((item) => item.id === employee.manager_id) ? (
                         <option value={employee.manager_id}>Manajer saat ini ({employee.manager_id})</option>
@@ -292,11 +293,11 @@ export default function EmployeeDetailPage() {
                       {references.managers.filter((item) => item.id !== employee.id).map((item) => (
                         <option key={item.id} value={item.id}>{item.full_name} ({item.employee_no})</option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
                   <div className="form-field">
                     <label htmlFor="work_location_id">Lokasi kerja</label>
-                    <select id="work_location_id" name="work_location_id" defaultValue={employee.work_location_id ?? ""}>
+                    <Select id="work_location_id" name="work_location_id" defaultValue={employee.work_location_id ?? ""}>
                       <option value="">Tanpa lokasi kerja</option>
                       {employee.work_location_id && !references.locations.some((item) => item.id === employee.work_location_id) ? (
                         <option value={employee.work_location_id}>Lokasi saat ini ({employee.work_location_id})</option>
@@ -304,19 +305,19 @@ export default function EmployeeDetailPage() {
                       {references.locations.map((item) => (
                         <option key={item.id} value={item.id}>{item.name}</option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
                 </>
               ) : null}
               <div className="form-field">
                 <label htmlFor="edit_status">Status</label>
-                <select id="edit_status" name="status" defaultValue={employee.status}>
+                <Select id="edit_status" name="status" defaultValue={employee.status}>
                   <option value="ACTIVE">ACTIVE</option>
                   <option value="PROBATION">PROBATION</option>
                   <option value="CONTRACT">CONTRACT</option>
                   <option value="RESIGNED">RESIGNED</option>
                   <option value="INACTIVE">INACTIVE</option>
-                </select>
+                </Select>
               </div>
             </div>
             <div>

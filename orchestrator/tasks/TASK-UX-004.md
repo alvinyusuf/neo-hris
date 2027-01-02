@@ -13,6 +13,8 @@ tags: [neora, nds, web, dashboard, task]
 
 ## Web layout revision
 
+The shared Web Select covers employee status filtering, manager, work location, employment status and leave type. Supporting browsers center the selection vertically and open a rounded picker below the field. The page scrolls to make room on small screens. Chromium verified pointer and keyboard opening, selection and Escape at 1100 x 680, 320 x 700, 320 x 350 and 390 x 520. Other browsers retain the system list. Chromium at 320 and 1100 CSS pixels verified status keyboard selection, Escape, long leave options and form values with synthetic data. Typecheck and lint passed.
+
 The founder requested softer corners across Web. See [[NEORA-DESIGN-TOKENS#Palet Web per 2027-01-02]] for the revised radius scale. Chromium verified computed radii and horizontal fit on Dashboard and Login at 1280, 390 and 320 CSS pixels with a synthetic session.
 
 The founder requested a full layout and interaction redesign using the existing palette. The shell now collapses navigation on narrow screens. Dashboard presents headcount above attendance and pending leave. The dial shows late arrivals within recorded attendance. Employee creation uses a dismissible dialog. Settings retain input between categories. Login, password change, employee detail, leave and attendance use the revised layout.
@@ -121,6 +123,7 @@ TypeScript, Git whitespace and NDS Playwright (8/8) passed. Chromium smoke check
 
 | Date | Change | Author |
 |---|---|---|
+| 2027-01-02 | Recorded Web dropdown styling, positioning and browser verification. | orchestrator |
 | 2027-01-02 | Recorded the Web corner radius refinement. | orchestrator |
 | 2027-01-02 | Recorded the UX-04 web palette, full layout revision and verification. | orchestrator |
 | 2027-01-01 | Created the founder-authorized task and recorded implementation, parity and runtime evidence. | orchestrator |

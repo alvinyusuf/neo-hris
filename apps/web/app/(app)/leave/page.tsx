@@ -5,6 +5,7 @@ import { CalendarDays, History, Send } from "lucide-react";
 import { PageHeader } from "@/components/nds/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { ApiError, apiFetch } from "@/lib/api";
 import { usePrincipal } from "@/lib/use-session";
 
@@ -188,8 +189,7 @@ export default function LeavePage() {
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3">
               <div className={`${fieldClass} col-span-full`}>
                 <label htmlFor="leave_type_id">Jenis cuti</label>
-                <select
-                  className="form-control w-full"
+                <Select
                   id="leave_type_id"
                   name="leave_type_id"
                   required
@@ -202,7 +202,7 @@ export default function LeavePage() {
                         {type.name}
                       </option>
                     ))}
-                </select>
+                </Select>
               </div>
               <div className={fieldClass}>
                 <label htmlFor="start_date">Mulai</label>

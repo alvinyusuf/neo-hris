@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { PageHeader } from "@/components/nds/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { ApiError, apiFetch } from "@/lib/api";
 import { usePrincipal } from "@/lib/use-session";
 import { employeeLayout } from "./layout-classes";
@@ -126,14 +127,14 @@ export default function EmployeesPage() {
             </div>
             <div className="form-field">
               <label className="sr-only" htmlFor="status">Status</label>
-              <select id="status" value={status} onChange={(event) => setStatus(event.target.value)}>
+              <Select id="status" value={status} onChange={(event) => setStatus(event.target.value)}>
                 <option value="">Semua status</option>
                 <option value="ACTIVE">ACTIVE</option>
                 <option value="PROBATION">PROBATION</option>
                 <option value="CONTRACT">CONTRACT</option>
                 <option value="RESIGNED">RESIGNED</option>
                 <option value="INACTIVE">INACTIVE</option>
-              </select>
+              </Select>
             </div>
             <Button type="submit" variant="outline" disabled={loading}>Terapkan</Button>
           </form>
