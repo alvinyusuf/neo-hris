@@ -57,8 +57,8 @@ test('HR dashboard renders the four tenant counts and reads a new pending leave 
     await employeePage.getByRole('link', { name: 'Cuti', exact: true }).click();
     const start = pickWorkingRange(new Date(Date.UTC(new Date().getUTCFullYear(), 3, 6))).start;
     await employeePage.getByLabel('Jenis cuti').selectOption({ label: 'Annual Leave' });
-    await employeePage.getByLabel('Mulai').fill(start);
-    await employeePage.getByLabel('Selesai').fill(start);
+    await employeePage.getByLabel('Mulai', { exact: true }).fill(start);
+    await employeePage.getByLabel('Selesai', { exact: true }).fill(start);
     await employeePage.getByRole('button', { name: 'Kirim pengajuan' }).click();
     const requestRow = employeePage.getByRole('row').filter({ hasText: start });
     await expect(requestRow).toContainText('PENDING');

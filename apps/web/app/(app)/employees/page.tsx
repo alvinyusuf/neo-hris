@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { PageHeader } from "@/components/nds/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { Select } from "@/components/ui/select";
 import { ApiError, apiFetch } from "@/lib/api";
 import { usePrincipal } from "@/lib/use-session";
@@ -203,7 +204,7 @@ export default function EmployeesPage() {
                 </div>
                 <div className="form-field">
                   <label htmlFor="join_date">Tanggal masuk</label>
-                  <Input className="[font:var(--type-body)]" id="join_date" name="join_date" type="date" required />
+                  <DateInput id="join_date" label="tanggal masuk" />
                 </div>
                 <div className="form-field">
                   <label htmlFor="email">Email</label>

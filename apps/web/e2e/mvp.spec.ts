@@ -111,8 +111,8 @@ test('employee submits leave and manager approves the exact request through the 
   await login(page, 'employee@demo.test');
   await page.goto('/leave');
   await page.getByLabel('Jenis cuti').selectOption({ label: 'Annual Leave' });
-  await page.getByLabel('Mulai').fill(start);
-  await page.getByLabel('Selesai').fill(end);
+  await page.getByLabel('Mulai', { exact: true }).fill(start);
+  await page.getByLabel('Selesai', { exact: true }).fill(end);
   await page.getByRole('button', { name: 'Kirim pengajuan' }).click();
   await expect(page.getByText('Pengajuan cuti dikirim.')).toBeVisible();
 

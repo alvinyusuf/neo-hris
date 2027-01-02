@@ -12,6 +12,8 @@ tags: [handoff, memory]
 
 ## Web layout revision
 
+The shared calendar covers Leave, employee creation and holiday settings. See [[TASK-UX-004#Web layout revision]] for browser coverage and fallback behavior.
+
 See [[TASK-UX-004#Web layout revision]] for shared dropdown behavior and Chromium checks. Verify the system picker fallback when reviewing other browsers.
 
 The web corner radius refinement follows [[NEORA-DESIGN-TOKENS#Palet Web per 2027-01-02]]. See [[TASK-UX-004#Web layout revision]] for preview checks.
@@ -159,6 +161,7 @@ The current preview design uses a light rail, a split Login and a unified Dashbo
 
 | Date | Change | Author |
 |---|---|---|
+| 2027-01-02 | Recorded shared calendar behavior and verification. | orchestrator |
 | 2027-01-02 | Recorded Web dropdown styling and browser verification. | orchestrator |
 | 2027-01-02 | Recorded the Web corner radius refinement. | orchestrator |
 | 2027-01-02 | Recorded the UX-04 web palette, full layout revision and verification. | orchestrator |

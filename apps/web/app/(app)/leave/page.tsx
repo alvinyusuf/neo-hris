@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { CalendarDays, History, Send } from "lucide-react";
 import { PageHeader } from "@/components/nds/PageHeader";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { Select } from "@/components/ui/select";
 import { ApiError, apiFetch } from "@/lib/api";
 import { usePrincipal } from "@/lib/use-session";
@@ -206,11 +206,11 @@ export default function LeavePage() {
               </div>
               <div className={fieldClass}>
                 <label htmlFor="start_date">Mulai</label>
-                <Input id="start_date" name="start_date" type="date" required />
+                <DateInput id="start_date" label="tanggal mulai" />
               </div>
               <div className={fieldClass}>
                 <label htmlFor="end_date">Selesai</label>
-                <Input id="end_date" name="end_date" type="date" required />
+                <DateInput id="end_date" label="tanggal selesai" />
               </div>
               <div className={`${fieldClass} col-span-full`}>
                 <label htmlFor="reason">Alasan <span className="font-normal text-muted-foreground">(opsional)</span></label>

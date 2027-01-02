@@ -5,6 +5,7 @@ import { Building2, CalendarDays, MapPin } from "lucide-react";
 import { PageHeader } from "@/components/nds/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DateInput } from "@/components/ui/date-input";
 import { ApiError, apiFetch } from "@/lib/api";
 import { usePrincipal } from "@/lib/use-session";
 
@@ -299,7 +300,7 @@ export default function SettingsPage() {
             <form className="grid grid-cols-1 items-end gap-4 @min-[40rem]:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]" onSubmit={handleHoliday}>
                 <div className="form-field">
                   <label htmlFor="holiday_date">Tanggal</label>
-                  <Input id="holiday_date" name="holiday_date" type="date" required />
+                  <DateInput id="holiday_date" label="hari libur" />
                 </div>
                 <div className="form-field">
                   <label htmlFor="holiday_name">Nama</label>

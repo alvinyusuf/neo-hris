@@ -13,6 +13,8 @@ tags: [neora, nds, web, dashboard, task]
 
 ## Web layout revision
 
+The shared DateInput uses an Indonesian Monday-first calendar for leave dates, joining date and holidays. Native date fields retain ISO form values, keyboard input and required validation. Browsers without popover support use native controls. Chromium with synthetic data covered all three forms, month navigation, leap day and reset. The 11 Playwright tests, lint and typecheck passed. The final spacing adjustment was verified on the holiday form. Live API submission remains unverified.
+
 The shared Web Select covers employee status filtering, manager, work location, employment status and leave type. Supporting browsers center the selection vertically and open a rounded picker below the field. The page scrolls to make room on small screens. Chromium verified pointer and keyboard opening, selection and Escape at 1100 x 680, 320 x 700, 320 x 350 and 390 x 520. Other browsers retain the system list. Chromium at 320 and 1100 CSS pixels verified status keyboard selection, Escape, long leave options and form values with synthetic data. Typecheck and lint passed.
 
 The founder requested softer corners across Web. See [[NEORA-DESIGN-TOKENS#Palet Web per 2027-01-02]] for the revised radius scale. Chromium verified computed radii and horizontal fit on Dashboard and Login at 1280, 390 and 320 CSS pixels with a synthetic session.
@@ -123,6 +125,7 @@ TypeScript, Git whitespace and NDS Playwright (8/8) passed. Chromium smoke check
 
 | Date | Change | Author |
 |---|---|---|
+| 2027-01-02 | Recorded shared calendar behavior and verification. | orchestrator |
 | 2027-01-02 | Recorded Web dropdown styling, positioning and browser verification. | orchestrator |
 | 2027-01-02 | Recorded the Web corner radius refinement. | orchestrator |
 | 2027-01-02 | Recorded the UX-04 web palette, full layout revision and verification. | orchestrator |
