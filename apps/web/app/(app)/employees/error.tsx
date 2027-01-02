@@ -9,7 +9,7 @@ export default function EmployeesError({
   reset: () => void;
 }) {
   return (
-    <div className="grid min-w-0 gap-4 rounded-[var(--radius-16)] border border-border bg-card p-[clamp(1rem,3cqi,1.5rem)]" role="alert">
+    <div className="grid min-w-0 gap-4 rounded-xl border border-border bg-card p-[clamp(1rem,3cqi,1.5rem)]" role="alert">
       <h1 className="m-0 wrap-anywhere tracking-[-0.035em] [font:var(--type-display)]">Daftar karyawan gagal dimuat</h1>
       <p className="hint my-0">
         Terjadi kesalahan saat memuat halaman ini. Coba lagi.

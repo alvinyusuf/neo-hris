@@ -12,6 +12,8 @@ tags: [handoff, memory]
 
 ## Web layout revision
 
+The web corner radius refinement follows [[NEORA-DESIGN-TOKENS#Palet Web per 2027-01-02]]. See [[TASK-UX-004#Web layout revision]] for preview checks.
+
 Review http://localhost:3000/dashboard on the uncommitted feat/neora-web-dashboard-redesign branch. See [[TASK-UX-004#Web layout revision]] for Chromium coverage and outstanding live integration checks.
 
 ## 2027-01-02 - UX-04 web palette
@@ -155,6 +157,7 @@ The current preview design uses a light rail, a split Login and a unified Dashbo
 
 | Date | Change | Author |
 |---|---|---|
+| 2027-01-02 | Recorded the Web corner radius refinement. | orchestrator |
 | 2027-01-02 | Recorded the UX-04 web palette, full layout revision and verification. | orchestrator |
 | 2026-12-30 | Added the Neora handoff and marked the earlier RC snapshot historical. | orchestrator |
 | 2026-12-30 | Recorded the post-push review handoff. | orchestrator |

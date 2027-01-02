@@ -168,7 +168,7 @@ export function AppShell({
           </div>
         </div>
       </aside>
-      <main id="main-content" tabIndex={-1} className={cn("grid min-w-0 grid-cols-[minmax(0,72rem)] content-start justify-center gap-6 border-border bg-background px-4 py-6 [&>*]:min-w-0 min-[55.001rem]:my-2 min-[55.001rem]:mr-2 min-[55.001rem]:rounded-2xl min-[55.001rem]:border min-[55.001rem]:px-[clamp(2rem,5vw,6rem)] min-[55.001rem]:py-[clamp(2rem,5vw,5rem)]", focusRing, "focus-visible:outline-offset-[-2px]")}>
+      <main id="main-content" tabIndex={-1} className={cn("grid min-w-0 grid-cols-[minmax(0,72rem)] content-start justify-center gap-6 border-border bg-background px-4 py-6 [&>*]:min-w-0 min-[55.001rem]:my-2 min-[55.001rem]:mr-2 min-[55.001rem]:rounded-3xl min-[55.001rem]:border min-[55.001rem]:px-[clamp(2rem,5vw,6rem)] min-[55.001rem]:py-[clamp(2rem,5vw,5rem)]", focusRing, "focus-visible:outline-offset-[-2px]")}>
         {logoutError && <p className="m-0 rounded-md bg-(--semantic-danger-background) px-4 py-3 text-destructive [font:var(--type-body)]" role="alert">Sesi belum berhasil diakhiri. Coba keluar lagi.</p>}
         {children}
       </main>

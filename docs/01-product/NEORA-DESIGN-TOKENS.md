@@ -12,6 +12,8 @@ tags: [neora, nds, design-tokens]
 
 ## Palet Web per 2027-01-02
 
+Khusus Web, arahan founder pada [[TASK-UX-004#Web layout revision]] memperbarui radius V0.1. Pada ukuran dasar 16 px, gunakan 12 px untuk kontrol, 14 px untuk navigasi, 20 px untuk kartu dan dialog, 26 px untuk panel Dashboard dan login, serta 32 px untuk bingkai utama desktop. Nilai rem ada di `components/nds/tokens.css` dan dipetakan di `app/shadcn.css`.
+
 Arahan founder untuk [[TASK-UX-004#Web palette]] menggantikan nilai warna V0.1 di bawah khusus untuk Web. Acuan implementasi ada di `apps/web/components/nds/tokens.css`. Gunakan `#F8FAFC` untuk latar aplikasi, `#FFFFFF` untuk konten, `#F1F5F9` untuk permukaan sekunder, `#111827` untuk teks utama dan `#31384B` untuk teks sekunder. Teks pendukung memakai `#475569` agar tetap terbaca di permukaan berwarna. Garis kontrol memakai `#64748B`. Garis dekoratif memakai `#E2E8F0` atau `#CBD5E1`.
 
 Aksi utama memakai `#0832CE`, hover `#072BB5`, tekan `#062594`. Navigasi aktif memakai `#0832CE` di atas `#EEF2FF`. Fokus memakai `#5672E4` dengan jarak dari kontrol. Pertahankan pasangan status semantik dan latar logo inverse dari [[NEORA-COLOR-PALETTE]]. Perhitungan lama berlaku untuk V0.1. Untuk Web jalankan `node --test nds-tests/contrast.test.mjs` dari `apps/web`.
@@ -195,6 +197,7 @@ Di Web, petakan token semantik ke CSS custom properties seperti `--ui-text-secon
 
 | Tanggal | Perubahan | Penulis |
 |---|---|---|
+| 2027-01-02 | Memperbarui skala radius Web. | orchestrator |
 | 2027-01-02 | Mencatat palet khusus Web untuk UX-04. | orchestrator |
 | 2026-12-31 | Menyusun usulan token dan mengukur kontras warna solid. | SA |
 | 2026-12-31 | Mencatat persetujuan founder atas spesifikasi desain NDS V0.1 dan batas verifikasi. | orchestrator |
