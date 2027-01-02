@@ -4,7 +4,7 @@ type: decision-register
 status: approved
 owner: orchestrator
 created: 2026-12-17
-updated: 2026-12-31
+updated: 2027-01-02
 tags: [hris, decisions]
 ---
 
@@ -92,6 +92,7 @@ Approved during project initialization after review of the Initialization Decisi
 | D-069 | Founder 2026-12-31, UX-02.1 | NDS-R-E — Figma dan strategi authoring (P9) | Setujui sembilan page, discovery dan reuse, dua koleksi, styles, masters, variants, Auto Layout dan slice editable di [[NEORA-DESIGN-SYSTEM-FOUNDATION]]. Founder memilih editor manual dan menjadi operator. Preflight, kapabilitas variable/alias, verifikasi, slice dan ekspansi library merupakan bagian dari gate historis yang dibatalkan. V3, brand master, publikasi dan sharing dilindungi. **SUPERSEDED oleh D-070.** | Product/Design |
 | D-070 | Founder 2026-12-31 | Code-first — design consistency by specification | Gantikan D-069 sepenuhnya. Tutup penggunaan Figma setelah eksplorasi visual awal. Implementasikan NDS V0.1 dari spesifikasi/aset yang disetujui, Web-first, dengan review founder atas UI yang berjalan, verifikasi runtime, serta regresi paritas. D-065–D-068, Brand V0.2, sepuluh ekspor dan referensi statis Android ESS V3 tetap berlaku. Hanya keputusan founder eksplisit dapat mengaktifkan kembali Figma. | Product/Design |
 | D-071 | Founder 2026-12-31 | Penerimaan MVP fondasi Web NDS V0.1 | Terima increment awal. Pindahkan verifikasi manual pembaca layar NDS-V03 (NOT RUN) ke Final QA & Accessibility Acceptance setelah halaman desain ulang diimplementasikan. QA memiliki pelaksanaan dan bukti. Target WCAG 2.2 AA tetap berlaku. D-070 dan prasyarat kesiapan produksi tetap berlaku. Lihat [[NEORA-DESIGN-VALIDATION#Final QA & Accessibility Acceptance]]. | Product/QA |
+| D-072 | Founder 2027-01-02, UX-04F | Penerimaan visual redesign Web | Setujui preview seluruh antarmuka Web sebagai baseline visual. Cakupan mencakup komponen bersama, Tailwind CSS, shadcn/ui, Lucide, DateInput, Select, serta warna dan radius khusus Web pada [[NEORA-DESIGN-TOKENS]]. Aset merek dan baseline Flutter tetap berlaku. D-070 dan D-071 tetap berlaku. Bukti teknis dan status tugas tercatat di [[TASK-UX-004#Founder visual acceptance]]. | Product/Design |
 
 D-065–D-069 merekam penerimaan awal pada [baseline publik ae159538](https://github.com/alvinyusuf/neo-hris/commit/ae1595385e6a1fddcb0317f671b4296365366deb). D-070 menggantikan D-069. Disposisi dan gate aktif tercatat di [[TASK-UX-003]].
 
@@ -172,3 +173,4 @@ Use [[TEMPLATE-ADR]] for technical decisions and update this register with links
 | 2026-12-31 | Recorded founder decision D-070 and supersession of D-069. | orchestrator |
 | 2026-12-31 | Recorded founder visual acceptance under D-070. | orchestrator |
 | 2026-12-31 | Recorded D-071 and the new owner and timing for manual NDS-V03 verification. | orchestrator |
+| 2027-01-02 | Recorded founder visual approval of the full Web redesign in D-072. | orchestrator |

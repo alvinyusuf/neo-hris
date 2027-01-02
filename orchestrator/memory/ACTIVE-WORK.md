@@ -4,11 +4,15 @@ type: persistent-memory
 status: draft
 owner: orchestrator
 created: 2026-12-17
-updated: 2026-12-31
+updated: 2027-01-02
 tags: [active-work, memory]
 ---
 
 # Active Work
+
+## Web layout revision
+
+The founder approved the Web preview. See [[TASK-UX-004#Founder visual acceptance]].
 
 ## Product Experience Refinement
 
@@ -18,7 +22,8 @@ tags: [active-work, memory]
 | [[TASK-PRODUCT-002]] | DONE | Founder accepted the working masters and V0.2 baseline. PR #4 merged and exact-SHA main CI passed. |
 | [[TASK-UX-001]] | DONE | Founder accepted the Web parity baseline and PR #5 merged with exact-SHA main CI green. |
 | [[TASK-UX-002]] | DONE | Founder accepted the Mobile ESS baseline. Integrated through PR #6 with exact-SHA main CI green. |
-| [[TASK-UX-003]] | DONE | D-071 accepts the Web foundation. Await founder-controlled integration. |
+| [[TASK-UX-003]] | DONE | D-071 accepts the Web foundation. PR #7 merged and exact-SHA main CI passed. |
+| [[TASK-UX-004]] | DONE | Founder-controlled Web integration. Android ESS Redesign follows successful integration and separate founder authorization. |
 | [[NEORA-DESIGN-VALIDATION#Final QA & Accessibility Acceptance|Final QA & Accessibility Acceptance]] | BACKLOG | QA owns NDS-V03 manual verification (NOT RUN) after redesigned pages are implemented. |
 
 ## Closed stabilization work (2026-12-30)
@@ -63,6 +68,7 @@ Founder decisions D-025–D-037 registered 2026-12-18. QA designed 303 MVP test 
 
 | Date | Change | Author |
 |---|---|---|
+| 2027-01-02 | Recorded the UX-04 web palette, full layout revision and verification. | orchestrator |
 | 2026-12-30 | Added the product identity review gate. | orchestrator |
 | 2026-12-30 | Updated the task to reflect the founder push and pending final closure. | orchestrator |
 | 2026-12-31 | Recorded founder closure of TASK-PRODUCT-001 and TASK-PRODUCT-001b. | orchestrator |
@@ -79,3 +85,4 @@ Founder decisions D-025–D-037 registered 2026-12-18. QA designed 303 MVP test 
 | 2026-12-31 | Opened the authorized Web implementation and retired UX-02.2. | orchestrator |
 | 2026-12-31 | Reconciled visual acceptance, passing regression and the remaining screen-reader gate. | orchestrator |
 | 2026-12-31 | Closed TASK-UX-003 and assigned the manual accessibility verification to QA. | orchestrator |
+| 2027-01-01 | Recorded PR #7 integration and Dashboard redesign progress. | orchestrator |

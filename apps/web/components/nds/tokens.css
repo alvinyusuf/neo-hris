@@ -1,4 +1,4 @@
-/* Neora Design System V0.1. See NEORA-DESIGN-TOKENS. */
+/* Neora web palette. Keep asset colors separate from interaction states. */
 @font-face {
   font-family: "Neora Inter";
   src: url("./fonts/InterVariable.woff2") format("woff2");
@@ -8,15 +8,15 @@
 }
 
 :root {
-  --primitive-navy-900: #0F1827;
-  --primitive-navy-800: #253247;
-  --primitive-navy-950: #080F1C;
-  --primitive-blue-50: #F1F4FF;
-  --primitive-blue-100: #EDF2FE;
+  --primitive-brand-black: #111827;
+  --primitive-royal-hover: #072BB5;
+  --primitive-royal-pressed: #062594;
+  --primitive-red-800: #991B1B;
+  --primitive-blue-100: #EEF2FF;
   --primitive-blue-150: #EFF6FF;
   --primitive-blue-700: #1D4ED8;
   --primitive-neutral-0: #FFFFFF;
-  --primitive-neutral-50: #F9FBFC;
+  --primitive-brand-white: #F8FAFC;
   --primitive-neutral-100: #F1F5F9;
   --primitive-neutral-200: #E2E8F0;
   --primitive-neutral-500: #64748B;
@@ -33,37 +33,40 @@
   --primitive-brand-inverse-blue: #4169F5;
   --primitive-brand-silver: #CBD5E1;
   --primitive-brand-periwinkle: #8B9FFF;
-  --primitive-brand-inverse-wordmark: #F8FAFC;
+  --primitive-brand-inverse-wordmark: var(--primitive-brand-white);
   --primitive-brand-inverse-backdrop: #111727;
 
-  --ui-background: var(--primitive-blue-50);
+  --ui-background: var(--primitive-brand-white);
+  --ui-inverse-backdrop: var(--primitive-brand-inverse-backdrop);
   --ui-surface: var(--primitive-neutral-0);
-  --ui-surface-subtle: var(--primitive-neutral-50);
-  --ui-surface-info: var(--primitive-blue-100);
-  --ui-primary: var(--primitive-navy-900);
-  --ui-action-primary-hover: var(--primitive-navy-800);
-  --ui-action-primary-pressed: var(--primitive-navy-950);
-  --ui-text-primary: var(--primitive-navy-900);
-  --ui-text-secondary: var(--primitive-neutral-600);
+  --ui-surface-subtle: var(--primitive-neutral-100);
+  --ui-surface-info: var(--semantic-information-background);
+  --ui-primary: var(--primitive-brand-royal);
+  --ui-action-primary-hover: var(--primitive-royal-hover);
+  --ui-action-primary-pressed: var(--primitive-royal-pressed);
+  --ui-text-primary: var(--primitive-brand-black);
+  --ui-text-secondary: var(--primitive-brand-graphite);
   --ui-text-muted: var(--primitive-neutral-600);
   --ui-text-inverse: var(--primitive-neutral-0);
   --ui-border: var(--primitive-neutral-200);
+  --ui-border-strong: var(--primitive-brand-silver);
   --ui-border-control: var(--primitive-neutral-500);
-  --ui-link: var(--primitive-blue-700);
-  --ui-focus: var(--primitive-blue-700);
+  --ui-link: var(--ui-primary);
+  --ui-focus: var(--primitive-brand-indigo);
   --ui-focus-inverse: var(--primitive-neutral-0);
   --ui-disabled-foreground: var(--primitive-neutral-600);
   --ui-disabled-background: var(--primitive-neutral-100);
-  --ui-action-secondary-foreground: var(--primitive-navy-900);
+  --ui-action-secondary-foreground: var(--primitive-brand-black);
   --ui-action-secondary-background: var(--primitive-neutral-0);
-  --ui-action-secondary-hover: var(--primitive-neutral-50);
-  --ui-action-secondary-pressed: var(--primitive-blue-100);
+  --ui-action-secondary-hover: var(--primitive-neutral-100);
+  --ui-action-secondary-pressed: var(--primitive-neutral-200);
   --ui-action-destructive-foreground: var(--primitive-neutral-0);
   --ui-action-destructive-background: var(--primitive-red-700);
+  --ui-action-destructive-hover: var(--primitive-red-800);
   --ui-action-selected-background: var(--primitive-blue-100);
-  --ui-action-selected-foreground: var(--primitive-navy-900);
-  --ui-action-selected-indicator: var(--primitive-blue-700);
-  --ui-scrim-base: var(--primitive-navy-900);
+  --ui-action-selected-foreground: var(--ui-primary);
+  --ui-action-selected-indicator: var(--ui-primary);
+  --ui-scrim-base: var(--primitive-brand-black);
   --semantic-success-foreground: var(--primitive-green-700);
   --semantic-success-background: var(--primitive-green-50);
   --semantic-warning-foreground: var(--primitive-amber-700);
@@ -101,7 +104,11 @@
   --radius-4: 0.25rem;
   --radius-8: 0.5rem;
   --radius-12: 0.75rem;
+  --radius-14: 0.875rem;
   --radius-16: 1rem;
+  --radius-20: 1.25rem;
+  --radius-26: 1.625rem;
+  --radius-32: 2rem;
   --radius-full: 9999px;
   --border-default: 1px;
   --border-emphasis: 2px;

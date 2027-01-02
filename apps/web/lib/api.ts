@@ -171,7 +171,24 @@ export async function login(input: {
 }
 
 export async function fetchMe(): Promise<Principal> {
-  const me = await apiFetch<Principal>("/auth/me");
+  let me: Principal;
+  try {
+    me = await apiFetch<Principal>("/auth/me");
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.status !== 403 ||
+      error.code !== "AUTH_PASSWORD_CHANGE_REQUIRED") {
+      throw error;
+    }
+    // The API withholds the profile until the temporary password is replaced.
+    me = {
+      user_id: "",
+      tenant_id: "",
+      role: "",
+      permissions: [],
+      employee: null,
+      must_change_password: true,
+    };
+  }
   setPrincipal(me);
   return me;
 }

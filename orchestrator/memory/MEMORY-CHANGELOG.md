@@ -4,11 +4,35 @@ type: persistent-memory-log
 status: approved
 owner: orchestrator
 created: 2026-12-17
-updated: 2026-12-31
+updated: 2027-01-02
 tags: [memory, changelog]
 ---
 
 # Memory Changelog
+
+## 2027-01-02 - UX-04 final verification
+
+Closed the Full Web Experience Redesign under D-072 after clean-build verification and independent review. Linked founder-controlled integration and remaining Final QA from [[TASK-UX-004#Final verification]], [[CURRENT-STATE]], [[ACTIVE-WORK]] and [[AGENT-HANDOFF]].
+
+## 2027-01-02 - UX-04F visual approval
+
+Recorded founder approval in [[TASK-UX-004#Founder visual acceptance]] and linked the remaining regression from [[CURRENT-STATE]], [[ACTIVE-WORK]] and [[AGENT-HANDOFF]].
+
+## 2027-01-02 - Web layout revision
+
+Updated UX-04 verification and preview details in [[TASK-UX-004#Web layout revision]], [[CURRENT-STATE]], [[ACTIVE-WORK]] and [[AGENT-HANDOFF]].
+
+## 2027-01-02 - UX-04 web palette
+
+Recorded the web color direction and scoped verification in [[TASK-UX-004#Web palette]], [[CURRENT-STATE]], [[ACTIVE-WORK]] and [[AGENT-HANDOFF]].
+
+## 2027-01-01 — UX-04 visual refinement
+
+Recorded the requested FE visual revision and shadcn/ui adoption in [[TASK-UX-004]]. Founder visual acceptance remains pending.
+
+## 2027-01-01 — UX-04 Dashboard redesign
+
+Verified PR #7 integration and the Dashboard branch baseline. [[TASK-UX-004]] records the implementation, parity evidence and preview. UX-04A–E are verified. UX-04F awaits founder visual acceptance. D-071 retains manual screen-reader verification for Final QA.
 
 ## 2026-12-31 — UX-02 MVP closure
 

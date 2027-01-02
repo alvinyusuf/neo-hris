@@ -1,12 +1,18 @@
+import { employeeLayout } from "./layout-classes";
+
 export default function EmployeesLoading() {
   return (
-    <div className="stack" aria-busy="true" aria-live="polite">
-      <div className="skeleton" style={{ width: "12rem", height: "2rem" }} />
-      <div className="card stack">
-        <div className="skeleton" style={{ width: "10rem" }} />
-        <div className="skeleton" />
-        <div className="skeleton" />
-        <div className="skeleton" />
+    <div className={employeeLayout.page} aria-busy="true">
+      <header className={employeeLayout.heading}>
+        <h1 className={employeeLayout.title}>Karyawan</h1>
+      </header>
+      <div className={employeeLayout.panel}>
+        <p className="hint" role="status">Memuat daftar karyawan…</p>
+        <div className="stack" aria-hidden="true">
+          <div className="skeleton" />
+          <div className="skeleton" />
+          <div className="skeleton" />
+        </div>
       </div>
     </div>
   );

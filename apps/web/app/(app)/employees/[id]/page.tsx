@@ -1,9 +1,18 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
+import { ArrowLeft, ChevronDown } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { ApiError, apiFetch } from "@/lib/api";
 import { usePrincipal } from "@/lib/use-session";
+import { employeeLayout } from "../layout-classes";
+
+const panel = "grid min-w-0 grid-cols-1 gap-4 rounded-xl border border-border bg-card p-5 text-sm";
+const sectionTitle = "m-0 text-base font-semibold tracking-tight";
+const disclosure = "flex min-h-(--target-web) cursor-pointer items-center justify-between gap-3 font-semibold [&::-webkit-details-marker]:hidden";
 
 type Employee = {
   id: string;
@@ -180,12 +189,12 @@ export default function EmployeeDetailPage() {
 
   if (!employee) {
     return (
-      <div className="stack">
-        <button type="button" onClick={() => router.back()}>
-          Kembali
-        </button>
+      <div className={employeeLayout.page}>
+        <div><Button type="button" variant="outline" onClick={() => router.back()}>
+          <ArrowLeft aria-hidden="true" /> Kembali
+        </Button></div>
         {error ? (
-          <p className="status-message" role="alert">
+          <p className="status-message" data-tone="error" role="alert">
             {error}
           </p>
         ) : (
@@ -198,21 +207,28 @@ export default function EmployeeDetailPage() {
   }
 
   return (
-    <div className="stack">
-      <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem", flexWrap: "wrap" }}>
-        <div>
-          <h1 style={{ marginBlock: 0 }}>{employee.full_name}</h1>
-          <p className="hint" style={{ marginBlockStart: "0.5rem" }}>
-            {employee.employee_no} · {employee.status} · masuk {employee.join_date}
-          </p>
+    <div className={employeeLayout.page}>
+      <header className="grid min-w-0 justify-items-start gap-3">
+        <Button type="button" variant="ghost" onClick={() => router.back()}>
+          <ArrowLeft aria-hidden="true" /> Kembali
+        </Button>
+        <div className="flex min-w-0 items-center gap-4">
+          <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-full border border-border bg-card text-xl font-semibold uppercase text-muted-foreground">
+            {employee.full_name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("")}
+          </span>
+          <div className="min-w-0">
+            <h1 className="m-0 wrap-anywhere text-2xl font-semibold tracking-tight">{employee.full_name}</h1>
+            <p className="m-0 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              <span className="wrap-anywhere">NIP {employee.employee_no}</span>
+              <span>Masuk {employee.join_date}</span>
+              <span className="rounded-md bg-muted px-2 py-1 text-xs font-medium">{employee.status}</span>
+            </p>
+          </div>
         </div>
-        <button type="button" onClick={() => router.back()}>
-          Kembali
-        </button>
-      </div>
+      </header>
 
       {error ? (
-        <p className="status-message" role="alert">
+        <p className="status-message" data-tone="error" role="alert">
           {error}
         </p>
       ) : null}
@@ -222,169 +238,179 @@ export default function EmployeeDetailPage() {
         </p>
       ) : null}
 
-      <section className="card stack">
-        <h2 style={{ marginBlockStart: 0 }}>Ringkasan</h2>
-        <dl style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(12rem, 1fr))", gap: "0.75rem", margin: 0 }}>
+      <section className={panel} aria-labelledby="employee-summary">
+        <h2 className="sr-only" id="employee-summary">Ringkasan</h2>
+        <dl className="m-0 grid grid-cols-1 gap-4 @min-[32rem]:grid-cols-2 @min-[58rem]:grid-cols-4 [&>div]:min-w-0 [&_dd]:m-0 [&_dd]:mt-1 [&_dd]:wrap-anywhere [&_dd]:font-medium">
           <div>
             <dt className="hint">Email</dt>
-            <dd style={{ margin: 0 }}>{employee.email ?? "—"}</dd>
+            <dd>{employee.email ?? "—"}</dd>
           </div>
           <div>
             <dt className="hint">Telepon</dt>
-            <dd style={{ margin: 0 }}>{employee.phone ?? "—"}</dd>
+            <dd>{employee.phone ?? "—"}</dd>
           </div>
           <div>
             <dt className="hint">Akun login</dt>
-            <dd style={{ margin: 0 }}>{employee.user_id ? "Tertaut" : "Belum ada"}</dd>
+            <dd>{employee.user_id ? "Tertaut" : "Belum ada"}</dd>
           </div>
           <div>
             <dt className="hint">Lokasi kerja</dt>
-            <dd style={{ margin: 0 }}>{employee.work_location_id ?? "—"}</dd>
+            <dd>{references?.locations.find(location => location.id === employee.work_location_id)?.name ?? employee.work_location_id ?? "—"}</dd>
           </div>
         </dl>
       </section>
 
-      {canManage ? (
-        <form className="card stack" key={employee.id} onSubmit={handleUpdate}>
-          <h2 style={{ marginBlockStart: 0 }}>Ubah data</h2>
-          <div style={{ display: "grid", gap: "0.75rem", gridTemplateColumns: "repeat(auto-fit, minmax(12rem, 1fr))" }}>
-            <div className="form-field">
-              <label htmlFor="full_name">Nama lengkap</label>
-              <input id="full_name" name="full_name" defaultValue={employee.full_name} required />
-            </div>
-            <div className="form-field">
-              <label htmlFor="edit_email">Email</label>
-              <input id="edit_email" name="email" type="email" defaultValue={employee.email ?? ""} />
-            </div>
-            <div className="form-field">
-              <label htmlFor="edit_phone">Telepon</label>
-              <input id="edit_phone" name="phone" defaultValue={employee.phone ?? ""} />
-            </div>
-            <div className="form-field">
-              <label htmlFor="edit_address">Alamat</label>
-              <input id="edit_address" name="address" defaultValue={employee.address ?? ""} />
-            </div>
-            {references ? (
-              <>
-                <div className="form-field">
-                  <label htmlFor="manager_id">Manajer</label>
-                  <select id="manager_id" name="manager_id" defaultValue={employee.manager_id ?? ""}>
-                    <option value="">Tanpa manajer</option>
-                    {employee.manager_id && !references.managers.some((item) => item.id === employee.manager_id) ? (
-                      <option value={employee.manager_id}>Manajer saat ini ({employee.manager_id})</option>
-                    ) : null}
-                    {references.managers.filter((item) => item.id !== employee.id).map((item) => (
-                      <option key={item.id} value={item.id}>{item.full_name} ({item.employee_no})</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="form-field">
-                  <label htmlFor="work_location_id">Lokasi kerja</label>
-                  <select id="work_location_id" name="work_location_id" defaultValue={employee.work_location_id ?? ""}>
-                    <option value="">Tanpa lokasi kerja</option>
-                    {employee.work_location_id && !references.locations.some((item) => item.id === employee.work_location_id) ? (
-                      <option value={employee.work_location_id}>Lokasi saat ini ({employee.work_location_id})</option>
-                    ) : null}
-                    {references.locations.map((item) => (
-                      <option key={item.id} value={item.id}>{item.name}</option>
-                    ))}
-                  </select>
-                </div>
-              </>
-            ) : null}
-            <div className="form-field">
-              <label htmlFor="edit_status">Status</label>
-              <select id="edit_status" name="status" defaultValue={employee.status}>
-                <option value="ACTIVE">ACTIVE</option>
-                <option value="PROBATION">PROBATION</option>
-                <option value="CONTRACT">CONTRACT</option>
-                <option value="RESIGNED">RESIGNED</option>
-                <option value="INACTIVE">INACTIVE</option>
-              </select>
-            </div>
-          </div>
-          <div>
-            <button type="submit">Simpan perubahan</button>
-          </div>
-        </form>
-      ) : null}
-
-      {canProvision && !employee.user_id ? (
-        <form className="card stack" onSubmit={handleProvision}>
-          <h2 style={{ marginBlockStart: 0 }}>Buat akun login</h2>
-          <p className="hint" style={{ margin: 0 }}>
-            Akun selalu berperan EMPLOYEE dan wajib mengganti password saat pertama masuk.
-          </p>
-          <div style={{ display: "grid", gap: "0.75rem", gridTemplateColumns: "repeat(auto-fit, minmax(12rem, 1fr))" }}>
-            <div className="form-field">
-              <label htmlFor="account_email">Email login</label>
-              <input id="account_email" name="account_email" type="email" required />
-            </div>
-            <div className="form-field">
-              <label htmlFor="temporary_password">Password sementara</label>
-              <input
-                id="temporary_password"
-                name="temporary_password"
-                type="password"
-                minLength={12}
-                required
-              />
-            </div>
-          </div>
-          <div>
-            <button type="submit">Buat akun</button>
-          </div>
-        </form>
-      ) : null}
-
-      {canSeeContacts ? (
-        <section className="card stack">
-          <h2 style={{ marginBlockStart: 0 }}>Kontak darurat</h2>
-          {contacts.length === 0 ? (
-            <p className="status-message" role="status">
-              Belum ada kontak darurat.
-            </p>
-          ) : (
-            <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
-              {contacts.map((contact) => (
-                <li key={contact.id} style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem", alignItems: "center" }}>
-                  <span>
-                    {contact.name} · {contact.phone}
-                    {contact.relationship ? ` · ${contact.relationship}` : ""}
-                    {contact.is_primary ? " · utama" : ""}
-                  </span>
-                  <button type="button" onClick={() => void handleDeleteContact(contact.id)}>
-                    Hapus
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <form className="stack" onSubmit={handleAddContact}>
-            <div style={{ display: "grid", gap: "0.75rem", gridTemplateColumns: "repeat(auto-fit, minmax(10rem, 1fr))" }}>
+      <div className="grid grid-cols-1 items-start gap-4 @min-[52rem]:has-[>:nth-child(2)]:grid-cols-[minmax(0,1.5fr)_minmax(16rem,1fr)]">
+        {canManage ? (
+          <form className={panel} key={employee.id} onSubmit={handleUpdate}>
+            <h2 className={sectionTitle}>Ubah data</h2>
+            <div className="grid grid-cols-1 gap-4 @min-[36rem]:grid-cols-2 [&>div:first-child]:col-span-full">
               <div className="form-field">
-                <label htmlFor="contact_name">Nama kontak</label>
-                <input id="contact_name" name="name" required />
+                <label htmlFor="full_name">Nama lengkap</label>
+                <Input className="[font:var(--type-body)]" id="full_name" name="full_name" defaultValue={employee.full_name} required />
               </div>
               <div className="form-field">
-                <label htmlFor="contact_phone">Telepon</label>
-                <input id="contact_phone" name="phone" required />
+                <label htmlFor="edit_email">Email</label>
+                <Input className="[font:var(--type-body)]" id="edit_email" name="email" type="email" defaultValue={employee.email ?? ""} />
               </div>
               <div className="form-field">
-                <label htmlFor="contact_relationship">Hubungan</label>
-                <input id="contact_relationship" name="relationship" />
+                <label htmlFor="edit_phone">Telepon</label>
+                <Input className="[font:var(--type-body)]" id="edit_phone" name="phone" defaultValue={employee.phone ?? ""} />
+              </div>
+              <div className="form-field">
+                <label htmlFor="edit_address">Alamat</label>
+                <Input className="[font:var(--type-body)]" id="edit_address" name="address" defaultValue={employee.address ?? ""} />
+              </div>
+              {references ? (
+                <>
+                  <div className="form-field">
+                    <label htmlFor="manager_id">Manajer</label>
+                    <Select id="manager_id" name="manager_id" defaultValue={employee.manager_id ?? ""}>
+                      <option value="">Tanpa manajer</option>
+                      {employee.manager_id && !references.managers.some((item) => item.id === employee.manager_id) ? (
+                        <option value={employee.manager_id}>Manajer saat ini ({employee.manager_id})</option>
+                      ) : null}
+                      {references.managers.filter((item) => item.id !== employee.id).map((item) => (
+                        <option key={item.id} value={item.id}>{item.full_name} ({item.employee_no})</option>
+                      ))}
+                    </Select>
+                  </div>
+                  <div className="form-field">
+                    <label htmlFor="work_location_id">Lokasi kerja</label>
+                    <Select id="work_location_id" name="work_location_id" defaultValue={employee.work_location_id ?? ""}>
+                      <option value="">Tanpa lokasi kerja</option>
+                      {employee.work_location_id && !references.locations.some((item) => item.id === employee.work_location_id) ? (
+                        <option value={employee.work_location_id}>Lokasi saat ini ({employee.work_location_id})</option>
+                      ) : null}
+                      {references.locations.map((item) => (
+                        <option key={item.id} value={item.id}>{item.name}</option>
+                      ))}
+                    </Select>
+                  </div>
+                </>
+              ) : null}
+              <div className="form-field">
+                <label htmlFor="edit_status">Status</label>
+                <Select id="edit_status" name="status" defaultValue={employee.status}>
+                  <option value="ACTIVE">ACTIVE</option>
+                  <option value="PROBATION">PROBATION</option>
+                  <option value="CONTRACT">CONTRACT</option>
+                  <option value="RESIGNED">RESIGNED</option>
+                  <option value="INACTIVE">INACTIVE</option>
+                </Select>
               </div>
             </div>
-            <label style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
-              <input type="checkbox" name="is_primary" /> Jadikan kontak utama
-            </label>
             <div>
-              <button type="submit">Tambah kontak</button>
+              <Button type="submit">Simpan perubahan</Button>
             </div>
           </form>
-        </section>
-      ) : null}
+        ) : null}
+        {(canProvision && !employee.user_id) || canSeeContacts ? (
+          <div className="stack">
+            {canProvision && !employee.user_id ? (
+              <form className={panel} onSubmit={handleProvision}>
+                <h2 className={sectionTitle}>Buat akun login</h2>
+                <p className="hint m-0">
+                  Karyawan wajib mengganti password saat pertama masuk dengan akun EMPLOYEE.
+                </p>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-3">
+                  <div className="form-field">
+                    <label htmlFor="account_email">Email login</label>
+                    <Input className="[font:var(--type-body)]" id="account_email" name="account_email" type="email" required />
+                  </div>
+                  <div className="form-field">
+                    <label htmlFor="temporary_password">Password sementara</label>
+                    <Input className="[font:var(--type-body)]"
+                      id="temporary_password"
+                      name="temporary_password"
+                      type="password"
+                      minLength={12}
+                      required
+                    />
+                  </div>
+                </div>
+                <div>
+                  <Button type="submit">Buat akun</Button>
+                </div>
+              </form>
+            ) : null}
+
+            {canSeeContacts ? (
+              <section className={panel}>
+                <h2 className={sectionTitle}>Kontak darurat</h2>
+                {contacts.length === 0 ? (
+                  <p className="m-0 text-muted-foreground" role="status">
+                    Belum ada kontak darurat.
+                  </p>
+                ) : (
+                  <ul className="m-0 grid list-none gap-2 p-0">
+                    {contacts.map((contact) => (
+                      <li key={contact.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-border py-2 wrap-anywhere">
+                        <span>
+                          {contact.name} · {contact.phone}
+                          {contact.relationship ? ` · ${contact.relationship}` : ""}
+                          {contact.is_primary ? " · utama" : ""}
+                        </span>
+                        <Button type="button" variant="destructive" onClick={() => void handleDeleteContact(contact.id)}>
+                          Hapus
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <details className="group border-t border-border pt-2">
+                  <summary className={disclosure}>
+                    Tambah kontak darurat <ChevronDown className="size-4 group-open:rotate-180" aria-hidden="true" />
+                  </summary>
+                  <form className="stack mt-3" onSubmit={handleAddContact}>
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-3">
+                      <div className="form-field">
+                        <label htmlFor="contact_name">Nama kontak</label>
+                        <Input className="[font:var(--type-body)]" id="contact_name" name="name" required />
+                      </div>
+                      <div className="form-field">
+                        <label htmlFor="contact_phone">Telepon</label>
+                        <Input className="[font:var(--type-body)]" id="contact_phone" name="phone" required />
+                      </div>
+                      <div className="form-field">
+                        <label htmlFor="contact_relationship">Hubungan</label>
+                        <Input className="[font:var(--type-body)]" id="contact_relationship" name="relationship" />
+                      </div>
+                    </div>
+                    <label className="flex items-center gap-2">
+                      <input type="checkbox" name="is_primary" /> Jadikan kontak utama
+                    </label>
+                    <div>
+                      <Button type="submit">Tambah kontak</Button>
+                    </div>
+                  </form>
+                </details>
+              </section>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

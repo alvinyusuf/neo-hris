@@ -5,6 +5,38 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sistem Desain Neora");
 });
 
+test("Primary actions preserve contrast through hover and press", async ({ page }) => {
+  const save = page.getByRole("button", { name: "Simpan", exact: true });
+  await expect(save).toHaveCSS("color", "rgb(255, 255, 255)");
+  await save.hover();
+  await expect(save).toHaveCSS("background-color", "rgb(7, 43, 181)");
+  await page.mouse.down();
+  await expect(save).toHaveCSS("background-color", "rgb(6, 37, 148)");
+  await page.mouse.up();
+  const selected = page.getByRole("button", { name: "Simulasikan proses" });
+  await expect(selected).toHaveCSS("background-color", "rgb(238, 242, 255)");
+  await expect(selected).toHaveCSS("color", "rgb(8, 50, 206)");
+});
+
+test("Dashboard reserves brand color for the current navigation item", async ({ page }) => {
+  await page.route("**/auth/refresh", route => route.fulfill({ json: { access_token: "fixture" } }));
+  await page.route("**/auth/me", route => route.fulfill({ json: {
+    role: "Demo", employee: null, must_change_password: false,
+    permissions: ["dashboard:read:tenant", "employee:read:own"],
+  } }));
+  await page.route("**/dashboard/summary", route => route.fulfill({ json: {
+    employee_count: 12, present_today: 9, late_today: 1, pending_leave_requests: 2,
+  } }));
+  await page.goto("/dashboard");
+  const current = page.locator('nav [aria-current="page"]');
+  await current.hover();
+  await expect(current).toHaveCSS("background-color", "rgb(238, 242, 255)");
+  await expect(current).toHaveCSS("border-inline-start-color", "rgb(8, 50, 206)");
+  await expect(current.locator("svg")).toHaveCSS("color", "rgb(8, 50, 206)");
+  await expect(page.locator("nav a:not([aria-current]) svg")).toHaveCSS("color", "rgb(71, 85, 105)");
+  await expect(page.locator("dd").first()).toHaveCSS("color", "rgb(17, 24, 39)");
+});
+
 test("Button uses native keyboard activation, focus, and pending semantics", async ({ page }) => {
   const save = page.getByRole("button", { name: "Simpan", exact: true });
   const retry = page.getByRole("button", { name: "Coba lagi", exact: true });
@@ -17,7 +49,7 @@ test("Button uses native keyboard activation, focus, and pending semantics", asy
   await expect(page.getByLabel("Nomor karyawan")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(save).toBeFocused();
-  await expect(save).toHaveCSS("outline-color", "rgb(29, 78, 216)");
+  await expect(save).toHaveCSS("outline-color", "rgb(86, 114, 228)");
   await expect(save).toHaveCSS("outline-width", "2px");
   await save.press("Space");
   await save.press("Enter");
@@ -28,7 +60,7 @@ test("Button uses native keyboard activation, focus, and pending semantics", asy
   await expect(send).toBeDisabled();
   await expect(send).toHaveAttribute("aria-busy", "true");
   await expect(send).toHaveCSS("opacity", "1");
-  await expect(send).toHaveCSS("background-color", "rgb(15, 24, 39)");
+  await expect(send).toHaveCSS("background-color", "rgb(8, 50, 206)");
   await expect(page.getByRole("status").filter({ hasText: "Sedang mengirim draf" })).toHaveCount(1);
   await page.getByRole("button", { name: "Simulasikan proses" }).click();
   await expect(send).toBeEnabled();

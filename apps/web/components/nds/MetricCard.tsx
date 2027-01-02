@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import styles from "./components.module.css";
+import { Card } from "@/components/ui/card";
 
 type MetricCardProps = {
   title: string;
@@ -12,19 +12,19 @@ type MetricCardProps = {
 
 export function MetricCard(props: MetricCardProps) {
   return (
-    <div className={styles.metric}>
-      <dl>
-        <dt>{props.title}</dt>
-        <dd>
+    <Card className="grid min-w-0 content-start justify-items-start gap-2 p-5 wrap-anywhere [box-shadow:var(--elevation-raised)]">
+      <dl className="m-0">
+        <dt className="text-muted-foreground [font:var(--type-label)]">{props.title}</dt>
+        <dd className="m-0 mt-1">
           <span role="status" aria-atomic="true">
             {"value" in props
-              ? <span className={styles.metricValue}>{props.value}</span>
-              : <span className={styles.metricStatus} data-state={props.state}>{props.message}</span>}
+              ? <span className="text-2xl leading-8 font-semibold tabular-nums">{props.value}</span>
+              : <span className="text-muted-foreground [font:var(--type-supporting)] data-[state=error]:text-destructive" data-state={props.state}>{props.message}</span>}
           </span>
         </dd>
       </dl>
-      {props.meta && <p className={styles.helper}>{props.meta}</p>}
+      {props.meta && <p className="m-0 text-muted-foreground [font:var(--type-supporting)]">{props.meta}</p>}
       {props.action}
-    </div>
+    </Card>
   );
 }

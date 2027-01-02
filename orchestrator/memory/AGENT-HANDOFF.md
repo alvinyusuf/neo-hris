@@ -4,11 +4,35 @@ type: persistent-memory
 status: draft
 owner: orchestrator
 created: 2026-12-17
-updated: 2026-12-31
+updated: 2027-01-02
 tags: [handoff, memory]
 ---
 
 # Latest Agent Handoff
+
+## Current UX-04 handoff
+
+Full Web Experience Redesign is DONE under D-072. The founder can integrate the verified working-copy corrections on feature baseline `4d9a1fd`. See [[TASK-UX-004#Final verification]] for tests, independent review and closure. Manual screen-reader verification remains with Final QA. Android ESS Redesign follows successful Web integration and separate founder authorization.
+
+## Earlier Web layout evidence
+
+The shared calendar covers Leave, employee creation and holiday settings. See [[TASK-UX-004#Web layout revision]] for browser coverage and fallback behavior.
+
+See [[TASK-UX-004#Web layout revision]] for shared dropdown behavior and Chromium checks. Verify the system picker fallback when reviewing other browsers.
+
+The web corner radius refinement follows [[NEORA-DESIGN-TOKENS#Palet Web per 2027-01-02]]. See [[TASK-UX-004#Web layout revision]] for preview checks.
+
+The initial local preview used port 3000. See [[TASK-UX-004#Web layout revision]] for that Chromium checkpoint.
+
+## 2027-01-02 - UX-04 web palette
+
+The palette checkpoint passed contrast, Playwright, typecheck and lint checks. See [[TASK-UX-004#Web palette]]. Earlier captures predate this change.
+
+## UX-04 Web Dashboard redesign
+
+The first visual revision covered Dashboard, shell and Login with shadcn/ui. See [[TASK-UX-004#Decisions and assumptions]].
+
+The subsequent revision added employee directory/detail, Attendance, Leave, Settings and Change Password. Earlier screenshots and QA evidence are linked from [[TASK-UX-004#Visual refinement verification]].
 
 ## Neora identity reconciliation
 
@@ -28,7 +52,7 @@ The founder closed [[TASK-PRODUCT-001]] and TASK-PRODUCT-001b. PR #3 merged into
 
 ## UX-02 design-system foundation
 
-[[TASK-UX-003]] is DONE under D-071. Await founder-controlled integration of the foundation. Web Dashboard Redesign is next after separate founder authorization. QA owns actual screen-reader verification (NDS-V03, NOT RUN) after redesigned pages are implemented. Follow [[NEORA-DESIGN-VALIDATION#Final QA & Accessibility Acceptance]] for scope and acceptance criteria.
+[[TASK-UX-003]] is DONE under D-071. The foundation is integrated through PR #7 with exact-SHA main CI success. The founder subsequently authorized [[TASK-UX-004]]. QA owns actual screen-reader verification (NDS-V03, NOT RUN) after redesigned pages are implemented. Follow [[NEORA-DESIGN-VALIDATION#Final QA & Accessibility Acceptance]] for scope and acceptance criteria.
 
 ## Historical controlled demo RC approval (2026-12-30)
 
@@ -129,10 +153,20 @@ Follow-ups (not blockers): automated migration-stage regression tests, test-DB p
 ## Proposed memory updates from specialists
 - All proposals were verified and consolidated. No recommendation is recorded as an approved decision.
 
+### Web visual pass follow-up
+
+The latest Web styling pass removes CSS Modules and migrates all routes and the design playground to Tailwind with shared shadcn/ui primitives. See [[TASK-UX-004#Tailwind and shadcn Web migration]] for verification.
+
+The current preview design uses a light rail, a split Login and a unified Dashboard summary. See [[TASK-UX-004#Modern minimal redesign follow-up]] for historical responsive Chromium evidence.
+
 ## Change history
 
 | Date | Change | Author |
 |---|---|---|
+| 2027-01-02 | Recorded shared calendar behavior and verification. | orchestrator |
+| 2027-01-02 | Recorded Web dropdown styling and browser verification. | orchestrator |
+| 2027-01-02 | Recorded the Web corner radius refinement. | orchestrator |
+| 2027-01-02 | Recorded the UX-04 web palette, full layout revision and verification. | orchestrator |
 | 2026-12-30 | Added the Neora handoff and marked the earlier RC snapshot historical. | orchestrator |
 | 2026-12-30 | Recorded the post-push review handoff. | orchestrator |
 | 2026-12-31 | Recorded the founder closure and manual publication handoff. | orchestrator |
@@ -149,3 +183,4 @@ Follow-ups (not blockers): automated migration-stage regression tests, test-DB p
 | 2026-12-31 | Handed off code-first Web verification under D-070. | orchestrator |
 | 2026-12-31 | Handed off the sole outstanding screen-reader check after visual and regression acceptance. | orchestrator |
 | 2026-12-31 | Handed off the completed foundation for founder-controlled integration. | orchestrator |
+| 2027-01-01 | Handed off the Dashboard preview and updated foundation integration status. | orchestrator |

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import { pickWorkingRange } from './leave-dates';
 
 const DEMO_PASSWORD = 'DemoPassword!123';
@@ -31,6 +32,51 @@ test('logs in, restores the session on reload, and logs out', async ({ page }) =
 
   await page.getByRole('button', { name: 'Keluar' }).click();
   await expect(page).toHaveURL(/\/login/);
+});
+
+test('a provisioned employee can complete the live mandatory password change', async ({ browser, page }) => {
+  const id = randomUUID();
+  const employeeName = `QA Employee ${id}`;
+  const email = `qa-${id}@demo.test`;
+  const temporaryPassword = `Temporary-${id}`;
+
+  await login(page, 'hr@demo.test');
+  await page.getByRole('button', { name: 'Tambah karyawan' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Tambah karyawan' });
+  await dialog.getByLabel('NIP', { exact: true }).fill(`QA-${id.slice(0, 12)}`);
+  await dialog.getByLabel('Nama lengkap').fill(employeeName);
+  await dialog.getByLabel('Tanggal masuk', { exact: true }).fill('2024-02-29');
+  await dialog.getByRole('button', { name: 'Simpan karyawan' }).click();
+  await page.getByRole('link', { name: employeeName, exact: true }).click();
+  await page.getByLabel('Email login').fill(email);
+  await page.getByLabel('Password sementara').fill(temporaryPassword);
+  await page.getByRole('button', { name: 'Buat akun' }).click();
+  await expect(page.getByText('Akun login dibuat.', { exact: false })).toBeVisible();
+
+  const employee = await browser.newPage();
+  try {
+    const baseUrl = new URL(page.url()).origin;
+    await employee.goto(`${baseUrl}/login`);
+    await employee.getByLabel('Kode perusahaan').fill('demo');
+    await employee.getByLabel('Email').fill(email);
+    await employee.getByLabel('Password').fill(temporaryPassword);
+    await employee.getByRole('button', { name: 'Masuk' }).click();
+    await expect(employee).toHaveURL(/\/change-password$/);
+    await employee.goto(`${baseUrl}/dashboard`);
+    await expect(employee).toHaveURL(/\/change-password$/);
+    await expect(employee.locator('aside nav a')).toHaveCount(0);
+    await expect(employee.getByRole('button', { name: 'Keluar', exact: true })).toBeVisible();
+
+    const newPassword = `Permanent-${id}`;
+    await employee.getByLabel('Password saat ini').fill(temporaryPassword);
+    await employee.getByLabel('Password baru', { exact: true }).fill(newPassword);
+    await employee.getByLabel('Konfirmasi password baru').fill(newPassword);
+    await employee.locator('form button[type="submit"]').click();
+    await expect(employee).toHaveURL(/\/employees$/);
+    await expect(employee.getByRole('link', { name: 'Karyawan', exact: true })).toBeVisible();
+  } finally {
+    await employee.close();
+  }
 });
 
 test('shows an error for invalid credentials', async ({ page }) => {
@@ -111,8 +157,8 @@ test('employee submits leave and manager approves the exact request through the 
   await login(page, 'employee@demo.test');
   await page.goto('/leave');
   await page.getByLabel('Jenis cuti').selectOption({ label: 'Annual Leave' });
-  await page.getByLabel('Mulai').fill(start);
-  await page.getByLabel('Selesai').fill(end);
+  await page.getByLabel('Mulai', { exact: true }).fill(start);
+  await page.getByLabel('Selesai', { exact: true }).fill(end);
   await page.getByRole('button', { name: 'Kirim pengajuan' }).click();
   await expect(page.getByText('Pengajuan cuti dikirim.')).toBeVisible();
 
