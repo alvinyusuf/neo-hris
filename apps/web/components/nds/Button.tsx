@@ -11,11 +11,11 @@ type ButtonProps = Omit<ComponentPropsWithRef<"button">, "children" | "aria-labe
 );
 
 const appearance = {
-  primary: "bg-primary text-primary-foreground enabled:hover:bg-(--ui-action-primary-hover) enabled:active:bg-(--ui-action-primary-pressed)",
-  secondary: "border-input bg-background text-foreground enabled:hover:bg-(--ui-action-secondary-hover) enabled:active:bg-accent",
-  text: "text-(--ui-link) enabled:hover:bg-(--ui-action-secondary-hover) enabled:active:bg-accent",
-  icon: "px-2 text-(--ui-link) enabled:hover:bg-(--ui-action-secondary-hover) enabled:active:bg-accent",
-  destructive: "bg-destructive text-primary-foreground enabled:hover:bg-destructive enabled:hover:underline enabled:active:underline enabled:active:inset-ring-2 enabled:active:inset-ring-current",
+  primary: "default",
+  secondary: "secondary",
+  text: "link",
+  icon: "ghost",
+  destructive: "destructive",
 } as const;
 
 const glyph = "inline-grid size-(--icon-supporting) shrink-0 place-items-center leading-none";
@@ -28,12 +28,11 @@ export function Button({
     <span className="inline-flex max-w-full">
       <ShadcnButton
         {...props}
-        variant="ghost"
+        variant={appearance[variant]}
         className={cn(
-          "h-auto min-h-(--target-web) min-w-(--target-web) max-w-full cursor-pointer py-2 wrap-anywhere [font:var(--type-label)] transition-colors focus-visible:ring-0 disabled:cursor-default disabled:opacity-100!",
-          "[&:disabled:not([aria-busy=true])]:border-input [&:disabled:not([aria-busy=true])]:bg-muted [&:disabled:not([aria-busy=true])]:text-(--ui-disabled-foreground)",
+          "h-auto min-h-(--target-web) min-w-(--target-web) max-w-full cursor-pointer py-2 wrap-anywhere [font:var(--type-label)]",
           "[&[aria-pressed=true]:enabled]:border-(--ui-action-selected-indicator) [&[aria-pressed=true]:enabled]:bg-accent [&[aria-pressed=true]:enabled]:text-(--ui-action-selected-foreground)",
-          appearance[variant],
+          variant === "icon" && "px-2",
           className,
         )}
         type={type}

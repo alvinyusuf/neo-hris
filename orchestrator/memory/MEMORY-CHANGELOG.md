@@ -4,11 +4,19 @@ type: persistent-memory-log
 status: approved
 owner: orchestrator
 created: 2026-12-17
-updated: 2027-01-01
+updated: 2027-01-02
 tags: [memory, changelog]
 ---
 
 # Memory Changelog
+
+## 2027-01-02 - Web layout revision
+
+Updated UX-04 verification and preview details in [[TASK-UX-004#Web layout revision]], [[CURRENT-STATE]], [[ACTIVE-WORK]] and [[AGENT-HANDOFF]].
+
+## 2027-01-02 - UX-04 web palette
+
+Recorded the web color direction and scoped verification in [[TASK-UX-004#Web palette]], [[CURRENT-STATE]], [[ACTIVE-WORK]] and [[AGENT-HANDOFF]].
 
 ## 2027-01-01 — UX-04 visual refinement
 

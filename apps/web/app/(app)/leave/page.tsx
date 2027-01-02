@@ -1,21 +1,24 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { CalendarDays, History, Send } from "lucide-react";
+import { PageHeader } from "@/components/nds/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError, apiFetch } from "@/lib/api";
 import { usePrincipal } from "@/lib/use-session";
 
-const panelClass = "min-w-0 rounded-2xl border border-border bg-card";
-const panelHeadingClass = "m-0 px-5 py-6 [font:var(--type-component)]";
-const emptyClass = "m-0 border-t border-border px-5 py-6 text-(--ui-text-secondary)";
+const panelClass = "min-w-0 rounded-xl border border-border bg-card";
+const panelHeadingClass = "m-0 flex items-center gap-2.5 px-5 py-4 text-[.95rem] font-semibold tracking-tight [&>svg]:size-4 [&>svg]:text-muted-foreground";
+const emptyClass = "m-0 border-t border-border px-5 py-12 text-center text-sm text-muted-foreground";
 const viewportClass = "overflow-x-auto rounded-b-[inherit] border-t border-border focus-visible:-outline-offset-2";
 const tableClass =
-  "min-w-[31rem] tabular-nums [&_:is(th,td)]:whitespace-nowrap [&_:is(th,td)]:px-4 " +
+  "tabular-nums sm:min-w-[31rem] sm:[&_:is(th,td)]:whitespace-nowrap sm:[&_:is(th,td)]:px-3 " +
+  "max-sm:stacked-table " +
   "[&_tbody_td]:font-normal [&_tbody_td]:text-sm/5 [&_tbody_tr:last-child_td]:border-b-0";
-const fieldClass = "grid min-w-0 gap-1 [font:var(--type-label)]";
+const fieldClass = "grid min-w-0 gap-1.5 text-sm font-medium";
 const statusClass =
-  "inline-block rounded-full bg-muted px-2 py-1 text-(--ui-text-secondary) [font:var(--type-label)] " +
+  "inline-block rounded-md bg-muted px-2 py-1 text-xs font-semibold text-(--ui-text-secondary) " +
   "data-[status=PENDING]:bg-(--semantic-warning-background) data-[status=PENDING]:text-(--semantic-warning-foreground) " +
   "data-[status=APPROVED]:bg-(--semantic-success-background) data-[status=APPROVED]:text-(--semantic-success-foreground) " +
   "data-[status=REJECTED]:bg-(--semantic-danger-background) data-[status=REJECTED]:text-(--semantic-danger-foreground)";
@@ -55,6 +58,8 @@ export default function LeavePage() {
   const [requests, setRequests] = useState<LeaveRequest[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   async function load() {
     setError(null);
@@ -67,6 +72,7 @@ export default function LeavePage() {
       setTypes(typePage.data);
       setBalances(balancePage.data);
       setRequests(requestPage.data);
+      setLoaded(true);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Gagal memuat data cuti.");
     }
@@ -81,6 +87,7 @@ export default function LeavePage() {
     event.preventDefault();
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
+    setBusy(true);
     setError(null);
     setNotice(null);
     try {
@@ -98,10 +105,13 @@ export default function LeavePage() {
       await load();
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Gagal mengajukan cuti.");
+    } finally {
+      setBusy(false);
     }
   }
 
   async function act(id: string, action: "approve" | "reject" | "cancel") {
+    setBusy(true);
     setError(null);
     setNotice(null);
     try {
@@ -113,37 +123,38 @@ export default function LeavePage() {
       await load();
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Aksi gagal.");
+    } finally {
+      setBusy(false);
     }
   }
 
   return (
-    <div className="grid min-w-0 gap-6">
-      <header className="border-b border-border pb-4">
-        <h1 className="m-0 tracking-[-0.03em] [font:var(--type-display)]">Cuti</h1>
-        <p className="m-0 mt-2 text-(--ui-text-secondary)">Ajukan, setujui, dan batalkan cuti sesuai peran Anda.</p>
-      </header>
+    <div className="@container grid min-w-0 gap-5">
+      <PageHeader title="Cuti" />
 
       {error ? (
-        <p className="status-message" data-tone="error" role="alert">
+        <div className="status-message flex flex-wrap items-center justify-between gap-2" data-tone="error" role="alert">
           {error}
-        </p>
+          {!loaded && <Button variant="outline" onClick={() => void load()}>Coba lagi</Button>}
+        </div>
       ) : null}
       {notice ? (
-        <p className="status-message" role="status">
+        <p className="m-0 rounded-md bg-(--semantic-success-background) px-4 py-3 text-sm text-(--semantic-success-foreground)" role="status">
           {notice}
         </p>
       ) : null}
 
-      <div className="grid grid-cols-1 items-start gap-6 min-[76rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      {!loaded && !error && <p className="status-message" role="status">Memuat data cuti…</p>}
+      {loaded && <div className="grid grid-cols-1 content-start items-start gap-5 @[58rem]:grid-cols-[minmax(0,1fr)_22rem] @[58rem]:grid-rows-[auto_1fr]">
         <section className={panelClass} aria-labelledby="leave-balance-heading">
-          <h2 id="leave-balance-heading" className={panelHeadingClass}>Saldo</h2>
+          <h2 id="leave-balance-heading" className={panelHeadingClass}><CalendarDays aria-hidden="true" /> Saldo cuti</h2>
           {balances.length === 0 ? (
             <p className={emptyClass} role="status">
               Belum ada saldo cuti.
             </p>
           ) : (
             <div className={viewportClass} role="region" aria-label="Data jatah dan penggunaan cuti" tabIndex={0}>
-              <table className={tableClass}>
+              <table className={`${tableClass} [&_:is(th,td):not(:first-child)]:text-end`}>
                 <thead>
                   <tr>
                     <th scope="col">Jenis</th>
@@ -157,12 +168,12 @@ export default function LeavePage() {
                 <tbody>
                   {balances.map((balance) => (
                     <tr key={balance.id}>
-                      <td>{balance.leave_type?.name ?? balance.leave_type_id}</td>
-                      <td>{balance.leave_year}</td>
-                      <td>{balance.entitlement_days}</td>
-                      <td>{balance.used_days}</td>
-                      <td>{balance.pending_days}</td>
-                      <td><strong className="text-(--ui-link)">{balance.available_days}</strong></td>
+                      <td><strong className="font-semibold">{balance.leave_type?.name ?? balance.leave_type_id}</strong></td>
+                      <td data-label="Tahun">{balance.leave_year}</td>
+                      <td data-label="Jatah">{balance.entitlement_days}</td>
+                      <td data-label="Terpakai">{balance.used_days}</td>
+                      <td data-label="Tertahan">{balance.pending_days}</td>
+                      <td data-label="Tersedia"><strong className="text-lg font-semibold tracking-tight">{balance.available_days}</strong></td>
                     </tr>
                   ))}
                 </tbody>
@@ -171,9 +182,9 @@ export default function LeavePage() {
           )}
         </section>
 
-        <form className={panelClass} onSubmit={handleSubmit} aria-labelledby="leave-submit-heading">
+        <form className={`${panelClass} @[58rem]:col-start-2 @[58rem]:row-span-2 @[58rem]:row-start-1`} onSubmit={handleSubmit} aria-labelledby="leave-submit-heading">
           <h2 id="leave-submit-heading" className={panelHeadingClass}>Ajukan cuti</h2>
-          <div className="grid gap-4 rounded-b-[inherit] border-t border-border bg-(--ui-surface-subtle) px-5 pt-4 pb-5">
+          <div className="grid gap-5 border-t border-border p-5">
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3">
               <div className={`${fieldClass} col-span-full`}>
                 <label htmlFor="leave_type_id">Jenis cuti</label>
@@ -183,7 +194,7 @@ export default function LeavePage() {
                   name="leave_type_id"
                   required
                 >
-                  <option value="">Pilih</option>
+                  <option value="">Pilih jenis cuti</option>
                   {types
                     .filter((type) => type.is_active)
                     .map((type) => (
@@ -202,16 +213,16 @@ export default function LeavePage() {
                 <Input id="end_date" name="end_date" type="date" required />
               </div>
               <div className={`${fieldClass} col-span-full`}>
-                <label htmlFor="reason">Alasan</label>
-                <Input id="reason" name="reason" maxLength={1000} />
+                <label htmlFor="reason">Alasan <span className="font-normal text-muted-foreground">(opsional)</span></label>
+                <textarea className="form-control w-full resize-y" id="reason" name="reason" maxLength={1000} rows={3} />
               </div>
             </div>
-            <Button type="submit" className="justify-self-start">Kirim pengajuan</Button>
+            <Button type="submit" disabled={busy}><Send aria-hidden="true" /> Kirim pengajuan</Button>
           </div>
         </form>
 
-        <section className={`${panelClass} col-span-full`} aria-labelledby="leave-list-heading">
-          <h2 id="leave-list-heading" className={panelHeadingClass}>Riwayat pengajuan</h2>
+        <section className={panelClass} aria-labelledby="leave-list-heading">
+          <h2 id="leave-list-heading" className={panelHeadingClass}><History aria-hidden="true" /> Riwayat pengajuan</h2>
           {requests.length === 0 ? (
             <p className={emptyClass} role="status">
               Belum ada pengajuan.
@@ -231,33 +242,34 @@ export default function LeavePage() {
                   {requests.map((request) => (
                     <tr key={request.id}>
                       <td>
-                        {request.start_date} → {request.end_date}
+                        <span className="block font-medium">{request.start_date}</span>
+                        <span className="text-xs text-muted-foreground">s.d. {request.end_date}</span>
                       </td>
-                      <td>{request.working_days}</td>
-                      <td><span className={statusClass} data-status={request.status}>{request.status}</span></td>
+                      <td data-label="Hari kerja">{request.working_days}</td>
+                      <td data-label="Status"><span className={statusClass} data-status={request.status}>{request.status}</span></td>
                       <td>
-                        <div className="flex min-w-24 flex-wrap gap-2">
+                        <fieldset className="m-0 flex min-w-24 flex-wrap gap-1 border-0 p-0" disabled={busy} aria-label="Aksi pengajuan">
                           {canDecide && request.status === "PENDING" ? (
                             <>
-                              <Button type="button" variant="secondary" onClick={() => void act(request.id, "approve")}>
+                              <Button size="sm" type="button" variant="secondary" onClick={() => void act(request.id, "approve")}>
                                 Setujui
                               </Button>
-                              <Button type="button" variant="outline" onClick={() => void act(request.id, "reject")}>
+                              <Button size="sm" type="button" variant="ghost" className="text-destructive" onClick={() => void act(request.id, "reject")}>
                                 Tolak
                               </Button>
                             </>
                           ) : null}
                           {request.status === "PENDING" ? (
-                            <Button type="button" variant="outline" onClick={() => void act(request.id, "cancel")}>
+                            <Button size="sm" type="button" variant="ghost" onClick={() => void act(request.id, "cancel")}>
                               Batalkan
                             </Button>
                           ) : null}
                           {canCancelApproved && request.status === "APPROVED" ? (
-                            <Button type="button" variant="outline" onClick={() => void act(request.id, "cancel")}>
+                            <Button size="sm" type="button" variant="ghost" onClick={() => void act(request.id, "cancel")}>
                               Batalkan (admin)
                             </Button>
                           ) : null}
-                        </div>
+                        </fieldset>
                       </td>
                     </tr>
                   ))}
@@ -266,7 +278,7 @@ export default function LeavePage() {
             </div>
           )}
         </section>
-      </div>
+      </div>}
     </div>
   );
 }

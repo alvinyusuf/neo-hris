@@ -2,15 +2,15 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { CalendarDays, Clock3, LayoutGrid, LogOut, Settings2, UserRound, UsersRound } from "lucide-react";
+import { CalendarDays, Clock3, LayoutGrid, LogOut, Menu, PanelLeftClose, Settings2, UsersRound } from "lucide-react";
 import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import symbol from "../../../../assets/brand/neora/icon/neora-symbol-primary.svg";
+import symbol from "../../../../assets/brand/neora/icon/neora-app-icon-light.png";
 import logo from "../../../../assets/brand/neora/logo/neora-logo-primary.svg";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-(--focus-offset) focus-visible:outline-ring";
-const logoClass = "block h-auto w-[min(7rem,100%)]";
+const logoClass = "block h-auto w-[min(6.5rem,70%)]";
 
 const desktopQuery = "(width > 55rem)";
 
@@ -73,12 +73,12 @@ export function AppShell({
   return (
     <div className={cn(
       "grid min-h-dvh grid-cols-1 grid-rows-[auto_1fr] bg-(--ui-background) text-foreground [font:var(--type-body)] min-[55.001rem]:grid-rows-1",
-      expanded ? "min-[55.001rem]:grid-cols-[13rem_minmax(0,1fr)]" : "min-[55.001rem]:grid-cols-[calc(var(--target-web)+1.5rem+1px)_minmax(0,1fr)]",
+      expanded ? "min-[55.001rem]:grid-cols-[15rem_minmax(0,1fr)]" : "min-[55.001rem]:grid-cols-[calc(var(--target-web)+1.5rem+1px)_minmax(0,1fr)]",
     )} data-expanded={expanded}>
       <a className={cn("sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-10 focus:rounded-md focus:bg-background focus:px-4 focus:py-3 focus:text-(--ui-link) focus:[font:var(--type-label)]", focusRing)} href="#main-content">Lewati ke konten utama</a>
       <aside
         className={cn(
-          "flex min-w-0 flex-col gap-4 border-b border-border bg-background py-3 min-[55.001rem]:border-e min-[55.001rem]:border-b-0 min-[55.001rem]:py-5",
+          "flex min-w-0 flex-col gap-7 py-3 min-[55.001rem]:sticky min-[55.001rem]:top-0 min-[55.001rem]:h-dvh min-[55.001rem]:overflow-y-auto min-[55.001rem]:py-6",
           expanded ? "px-4" : "px-4 min-[55.001rem]:px-3",
         )}
         aria-label="Panel Neora"
@@ -94,35 +94,36 @@ export function AppShell({
             variant="ghost"
             type="button"
             ref={menuTrigger}
-            className={cn("min-w-(--target-web) max-w-full self-start bg-transparent hover:bg-transparent dark:hover:bg-transparent", expanded ? "p-2" : "grid size-(--target-web) place-items-center p-0")}
+            className={cn("min-w-(--target-web) max-w-full self-start bg-transparent hover:bg-transparent", expanded ? "w-full justify-between px-3" : "w-full justify-between p-0 min-[55.001rem]:justify-center")}
             aria-label="Menu utama Neora"
             aria-controls={navId}
             aria-expanded={expanded}
             onClick={() => setExpanded((open) => !open)}
           >
             <Image
-              className={expanded ? logoClass : "block size-8"}
+              className={expanded ? logoClass : "block size-9"}
               src={expanded ? logo : symbol}
               alt=""
               unoptimized
             />
+            {expanded ? <PanelLeftClose aria-hidden="true" /> : <Menu className="min-[55.001rem]:hidden" aria-hidden="true" />}
           </Button>
         ) : (
           <Image className={logoClass} src={logo} alt="Neora" unoptimized />
         )}
-        <div className="flex min-w-0 flex-1 flex-col gap-6" id={navId}>
+        <div className={cn("flex min-w-0 flex-1 flex-col gap-6", !expanded && "max-[55rem]:hidden")} id={navId}>
           {hasNavigation && (
             <nav aria-label="Navigasi utama">
-              <ul className={cn("m-0 grid list-none gap-1 p-0", !expanded && "max-[55rem]:flex max-[55rem]:flex-wrap")}>
+              <ul className="m-0 grid list-none gap-1 p-0">
                 {items.map((item) => {
                   const Icon = navigationIcons[item.icon];
                   return (
-                    <li key={item.href}>
+                    <li key={item.href} className={item.icon === "settings" ? "mt-4 border-t border-border pt-4" : undefined}>
                       <Link
                         href={item.href}
                         className={cn(
-                          "flex min-h-(--target-web) min-w-0 items-center gap-3 rounded-md border border-transparent py-2 text-muted-foreground no-underline [font:var(--type-label)] [overflow-wrap:anywhere]",
-                          "hover:bg-(--ui-action-secondary-hover) hover:text-foreground [&[aria-current]]:bg-accent [&[aria-current]]:text-(--ui-link) min-[55.001rem]:[&[aria-current]]:font-[650]",
+                          "flex min-h-(--target-web) min-w-0 items-center gap-3 rounded-lg border border-transparent py-2 text-(--ui-text-secondary) [&:not([aria-current])>svg]:text-muted-foreground no-underline text-sm font-medium transition-colors [overflow-wrap:anywhere]",
+                          "hover:bg-(--ui-action-secondary-hover) hover:text-foreground [&[aria-current]]:bg-accent [&[aria-current]]:text-accent-foreground [&[aria-current]]:border-s-(--ui-action-selected-indicator) min-[55.001rem]:[&[aria-current]]:font-[650]",
                           expanded ? "px-3" : "min-w-(--target-web) justify-center px-2",
                           focusRing,
                         )}
@@ -131,7 +132,7 @@ export function AppShell({
                         title={!expanded ? item.label : undefined}
                         onNavigate={!desktop && expanded ? closeNavigation : undefined}
                       >
-                        <Icon className="size-(--icon-action) shrink-0" aria-hidden="true" strokeWidth={1.8} />
+                        <Icon className="size-[1.125rem] shrink-0" aria-hidden="true" strokeWidth={1.8} />
                         <span className={expanded ? undefined : "hidden"}>{item.label}</span>
                       </Link>
                     </li>
@@ -141,34 +142,33 @@ export function AppShell({
             </nav>
           )}
           <div className={cn(
-            "mt-auto grid gap-2 border-t border-border pt-4",
-            expanded ? "justify-items-start" : "items-center justify-items-center max-[55rem]:flex",
+            "mt-auto flex gap-1 border-t border-border pt-4",
+            expanded ? "items-center justify-between" : "flex-col items-center",
           )}>
             <div className="flex min-w-0 items-center gap-2" title={!expanded ? accountName : undefined}>
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-accent text-(--ui-link)"><UserRound className="size-(--icon-supporting)" aria-hidden="true" /></span>
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><span aria-hidden="true" className="text-xs font-semibold">{accountName.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase()}</span></span>
               <span className={expanded ? "min-w-0 [font:var(--type-label)] [overflow-wrap:anywhere]" : "sr-only"}>{accountName}</span>
             </div>
             <Button
               variant="ghost"
-              size={expanded ? "default" : "icon"}
+              size="icon"
               className={cn(
                 "gap-3 text-muted-foreground [font:var(--type-label)] hover:bg-(--ui-action-secondary-hover) hover:text-foreground",
-                expanded ? "w-full justify-start" : "size-(--target-web)",
+                "size-(--target-web)",
               )}
               onClick={onLogout}
               disabled={loggingOut}
               aria-busy={loggingOut}
-              aria-label={!expanded ? "Keluar" : undefined}
-              title={!expanded ? "Keluar" : undefined}
+              aria-label="Keluar"
+              title="Keluar"
             >
               <LogOut className="size-[var(--icon-action)]" aria-hidden="true" strokeWidth={1.8} />
-              {expanded && "Keluar"}
             </Button>
             <span role="status" className="sr-only">{loggingOut && "Mengakhiri sesi…"}</span>
           </div>
         </div>
       </aside>
-      <main id="main-content" tabIndex={-1} className={cn("mx-auto grid w-full max-w-[86rem] min-w-0 grid-cols-1 content-start gap-4 px-4 py-6 [&>*]:min-w-0 min-[55.001rem]:px-[clamp(1.5rem,3vw,3rem)] min-[55.001rem]:py-10", focusRing, "focus-visible:outline-offset-[-2px]")}>
+      <main id="main-content" tabIndex={-1} className={cn("grid min-w-0 grid-cols-[minmax(0,72rem)] content-start justify-center gap-6 border-border bg-background px-4 py-6 [&>*]:min-w-0 min-[55.001rem]:my-2 min-[55.001rem]:mr-2 min-[55.001rem]:rounded-2xl min-[55.001rem]:border min-[55.001rem]:px-[clamp(2rem,5vw,6rem)] min-[55.001rem]:py-[clamp(2rem,5vw,5rem)]", focusRing, "focus-visible:outline-offset-[-2px]")}>
         {logoutError && <p className="m-0 rounded-md bg-(--semantic-danger-background) px-4 py-3 text-destructive [font:var(--type-body)]" role="alert">Sesi belum berhasil diakhiri. Coba keluar lagi.</p>}
         {children}
       </main>

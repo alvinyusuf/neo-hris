@@ -4,11 +4,19 @@ type: persistent-memory
 status: draft
 owner: orchestrator
 created: 2026-12-17
-updated: 2027-01-01
+updated: 2027-01-02
 tags: [active-work, memory]
 ---
 
 # Active Work
+
+## Web layout revision
+
+UX-04F awaits visual feedback on the full layout revision described in [[TASK-UX-004#Web layout revision]].
+
+## 2027-01-02 - UX-04 web palette
+
+UX-04F visual acceptance remains pending. Review the updated web colors against [[TASK-UX-004#Web palette]].
 
 ## Product Experience Refinement
 
@@ -64,6 +72,7 @@ Founder decisions D-025–D-037 registered 2026-12-18. QA designed 303 MVP test 
 
 | Date | Change | Author |
 |---|---|---|
+| 2027-01-02 | Recorded the UX-04 web palette, full layout revision and verification. | orchestrator |
 | 2026-12-30 | Added the product identity review gate. | orchestrator |
 | 2026-12-30 | Updated the task to reflect the founder push and pending final closure. | orchestrator |
 | 2026-12-31 | Recorded founder closure of TASK-PRODUCT-001 and TASK-PRODUCT-001b. | orchestrator |

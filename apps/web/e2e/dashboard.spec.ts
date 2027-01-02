@@ -170,7 +170,7 @@ test('dashboard and responsive shell reflow and support keyboard navigation', as
   await expect(sidebar).toHaveAttribute('aria-expanded', 'true');
   await expect(dashboardLink).toHaveAttribute('aria-current', 'page');
 
-  const viewports = [[1440, 'desktop', 4], [1280, 'laptop', 4], [768, 'tablet', 2], [390, 'mobile', 1]] as const;
+  const viewports = [[1440, 'desktop', 2], [1280, 'laptop', 2], [768, 'tablet', 2], [390, 'mobile', 1]] as const;
   for (const [width, name, columns] of viewports) {
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
@@ -191,7 +191,7 @@ test('dashboard and responsive shell reflow and support keyboard navigation', as
   await capture(page, 'mobile-navigation');
   await page.keyboard.press('Tab');
   await expect(dashboardLink).toBeFocused();
-  await expect(dashboardLink).toHaveCSS('outline-color', 'rgb(29, 78, 216)');
+  await expect(dashboardLink).toHaveCSS('outline-color', 'rgb(86, 114, 228)');
   await expect(dashboardLink).not.toHaveCSS('outline-style', 'none');
   await capture(page, 'keyboard-focus');
   await page.keyboard.press('Escape');

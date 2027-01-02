@@ -4,11 +4,19 @@ type: persistent-memory
 status: draft
 owner: orchestrator
 created: 2026-12-17
-updated: 2027-01-01
+updated: 2027-01-02
 tags: [handoff, memory]
 ---
 
 # Latest Agent Handoff
+
+## Web layout revision
+
+Review http://localhost:3000/dashboard on the uncommitted feat/neora-web-dashboard-redesign branch. See [[TASK-UX-004#Web layout revision]] for Chromium coverage and outstanding live integration checks.
+
+## 2027-01-02 - UX-04 web palette
+
+On `feat/neora-web-dashboard-redesign`, the uncommitted web palette passed contrast, Playwright, typecheck and lint checks. See [[TASK-UX-004#Web palette]]. Next, review the updated web preview at UX-04F. Earlier captures predate this change.
 
 ## UX-04 Web Dashboard redesign
 
@@ -147,6 +155,7 @@ The current preview design uses a light rail, a split Login and a unified Dashbo
 
 | Date | Change | Author |
 |---|---|---|
+| 2027-01-02 | Recorded the UX-04 web palette, full layout revision and verification. | orchestrator |
 | 2026-12-30 | Added the Neora handoff and marked the earlier RC snapshot historical. | orchestrator |
 | 2026-12-30 | Recorded the post-push review handoff. | orchestrator |
 | 2026-12-31 | Recorded the founder closure and manual publication handoff. | orchestrator |

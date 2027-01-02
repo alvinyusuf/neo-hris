@@ -1,13 +1,17 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronDown } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError, apiFetch } from "@/lib/api";
 import { usePrincipal } from "@/lib/use-session";
 import { employeeLayout } from "../layout-classes";
+
+const panel = "grid min-w-0 grid-cols-1 gap-4 rounded-xl border border-border bg-card p-5 text-sm";
+const sectionTitle = "m-0 text-base font-semibold tracking-tight";
+const disclosure = "flex min-h-(--target-web) cursor-pointer items-center justify-between gap-3 font-semibold [&::-webkit-details-marker]:hidden";
 
 type Employee = {
   id: string;
@@ -203,16 +207,23 @@ export default function EmployeeDetailPage() {
 
   return (
     <div className={employeeLayout.page}>
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className={employeeLayout.heading}>
-          <h1 className={employeeLayout.title}>{employee.full_name}</h1>
-          <p className="m-0 text-muted-foreground">
-            {employee.employee_no} · {employee.status} · masuk {employee.join_date}
-          </p>
-        </div>
-        <Button type="button" variant="outline" onClick={() => router.back()}>
+      <header className="grid min-w-0 justify-items-start gap-3">
+        <Button type="button" variant="ghost" onClick={() => router.back()}>
           <ArrowLeft aria-hidden="true" /> Kembali
         </Button>
+        <div className="flex min-w-0 items-center gap-4">
+          <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-full border border-border bg-card text-xl font-semibold uppercase text-muted-foreground">
+            {employee.full_name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("")}
+          </span>
+          <div className="min-w-0">
+            <h1 className="m-0 wrap-anywhere text-2xl font-semibold tracking-tight">{employee.full_name}</h1>
+            <p className="m-0 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              <span className="wrap-anywhere">NIP {employee.employee_no}</span>
+              <span>Masuk {employee.join_date}</span>
+              <span className="rounded-md bg-muted px-2 py-1 text-xs font-medium">{employee.status}</span>
+            </p>
+          </div>
+        </div>
       </header>
 
       {error ? (
@@ -226,9 +237,9 @@ export default function EmployeeDetailPage() {
         </p>
       ) : null}
 
-      <section className={employeeLayout.panel} aria-labelledby="employee-summary">
-        <h2 className={employeeLayout.sectionTitle} id="employee-summary">Ringkasan</h2>
-        <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-4 [&>div]:min-w-0 [&>div]:border-t [&>div]:border-border [&>div]:pt-2 [&_dd]:m-0 [&_dd]:wrap-anywhere">
+      <section className={panel} aria-labelledby="employee-summary">
+        <h2 className="sr-only" id="employee-summary">Ringkasan</h2>
+        <dl className="m-0 grid grid-cols-1 gap-4 @min-[32rem]:grid-cols-2 @min-[58rem]:grid-cols-4 [&>div]:min-w-0 [&_dd]:m-0 [&_dd]:mt-1 [&_dd]:wrap-anywhere [&_dd]:font-medium">
           <div>
             <dt className="hint">Email</dt>
             <dd>{employee.email ?? "—"}</dd>
@@ -243,16 +254,16 @@ export default function EmployeeDetailPage() {
           </div>
           <div>
             <dt className="hint">Lokasi kerja</dt>
-            <dd>{employee.work_location_id ?? "—"}</dd>
+            <dd>{references?.locations.find(location => location.id === employee.work_location_id)?.name ?? employee.work_location_id ?? "—"}</dd>
           </div>
         </dl>
       </section>
 
-      <div className="grid grid-cols-1 items-start gap-6 @min-[62rem]:has-[>:nth-child(2)]:grid-cols-[minmax(0,1.4fr)_minmax(16rem,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-4 @min-[52rem]:has-[>:nth-child(2)]:grid-cols-[minmax(0,1.5fr)_minmax(16rem,1fr)]">
         {canManage ? (
-          <form className={employeeLayout.panel} key={employee.id} onSubmit={handleUpdate}>
-            <h2 className={employeeLayout.sectionTitle}>Ubah data</h2>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-3">
+          <form className={panel} key={employee.id} onSubmit={handleUpdate}>
+            <h2 className={sectionTitle}>Ubah data</h2>
+            <div className="grid grid-cols-1 gap-4 @min-[36rem]:grid-cols-2 [&>div:first-child]:col-span-full">
               <div className="form-field">
                 <label htmlFor="full_name">Nama lengkap</label>
                 <Input className="[font:var(--type-body)]" id="full_name" name="full_name" defaultValue={employee.full_name} required />
@@ -316,10 +327,10 @@ export default function EmployeeDetailPage() {
         {(canProvision && !employee.user_id) || canSeeContacts ? (
           <div className="stack">
             {canProvision && !employee.user_id ? (
-              <form className={employeeLayout.panel} onSubmit={handleProvision}>
-                <h2 className={employeeLayout.sectionTitle}>Buat akun login</h2>
+              <form className={panel} onSubmit={handleProvision}>
+                <h2 className={sectionTitle}>Buat akun login</h2>
                 <p className="hint m-0">
-                  Akun selalu berperan EMPLOYEE dan wajib mengganti password saat pertama masuk.
+                  Karyawan wajib mengganti password saat pertama masuk dengan akun EMPLOYEE.
                 </p>
                 <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-3">
                   <div className="form-field">
@@ -344,10 +355,10 @@ export default function EmployeeDetailPage() {
             ) : null}
 
             {canSeeContacts ? (
-              <section className={employeeLayout.panel}>
-                <h2 className={employeeLayout.sectionTitle}>Kontak darurat</h2>
+              <section className={panel}>
+                <h2 className={sectionTitle}>Kontak darurat</h2>
                 {contacts.length === 0 ? (
-                  <p className="status-message" role="status">
+                  <p className="m-0 text-muted-foreground" role="status">
                     Belum ada kontak darurat.
                   </p>
                 ) : (
@@ -359,7 +370,7 @@ export default function EmployeeDetailPage() {
                           {contact.relationship ? ` · ${contact.relationship}` : ""}
                           {contact.is_primary ? " · utama" : ""}
                         </span>
-                        <Button type="button" variant="outline" onClick={() => void handleDeleteContact(contact.id)}>
+                        <Button type="button" variant="destructive" onClick={() => void handleDeleteContact(contact.id)}>
                           Hapus
                         </Button>
                       </li>
@@ -367,28 +378,33 @@ export default function EmployeeDetailPage() {
                   </ul>
                 )}
 
-                <form className="stack" onSubmit={handleAddContact}>
-                  <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-3">
-                    <div className="form-field">
-                      <label htmlFor="contact_name">Nama kontak</label>
-                      <Input className="[font:var(--type-body)]" id="contact_name" name="name" required />
+                <details className="group border-t border-border pt-2">
+                  <summary className={disclosure}>
+                    Tambah kontak darurat <ChevronDown className="size-4 group-open:rotate-180" aria-hidden="true" />
+                  </summary>
+                  <form className="stack mt-3" onSubmit={handleAddContact}>
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-3">
+                      <div className="form-field">
+                        <label htmlFor="contact_name">Nama kontak</label>
+                        <Input className="[font:var(--type-body)]" id="contact_name" name="name" required />
+                      </div>
+                      <div className="form-field">
+                        <label htmlFor="contact_phone">Telepon</label>
+                        <Input className="[font:var(--type-body)]" id="contact_phone" name="phone" required />
+                      </div>
+                      <div className="form-field">
+                        <label htmlFor="contact_relationship">Hubungan</label>
+                        <Input className="[font:var(--type-body)]" id="contact_relationship" name="relationship" />
+                      </div>
                     </div>
-                    <div className="form-field">
-                      <label htmlFor="contact_phone">Telepon</label>
-                      <Input className="[font:var(--type-body)]" id="contact_phone" name="phone" required />
+                    <label className="flex items-center gap-2">
+                      <input type="checkbox" name="is_primary" /> Jadikan kontak utama
+                    </label>
+                    <div>
+                      <Button type="submit">Tambah kontak</Button>
                     </div>
-                    <div className="form-field">
-                      <label htmlFor="contact_relationship">Hubungan</label>
-                      <Input className="[font:var(--type-body)]" id="contact_relationship" name="relationship" />
-                    </div>
-                  </div>
-                  <label className="flex items-center gap-2">
-                    <input type="checkbox" name="is_primary" /> Jadikan kontak utama
-                  </label>
-                  <div>
-                    <Button type="submit">Tambah kontak</Button>
-                  </div>
-                </form>
+                  </form>
+                </details>
               </section>
             ) : null}
           </div>

@@ -4,11 +4,19 @@ type: persistent-memory
 status: draft
 owner: orchestrator
 created: 2026-12-17
-updated: 2027-01-01
+updated: 2027-01-02
 tags: [project-state, memory]
 ---
 
 # Current Project State
+
+## Web layout revision
+
+The eight redesigned routes are available on the local dev preview at http://localhost:3000/dashboard. See [[TASK-UX-004#Web layout revision]].
+
+## 2027-01-02 - UX-04 web palette
+
+The web branch includes the neutral palette and verified interaction colors. See [[TASK-UX-004#Web palette]].
 
 ## Current baseline (2027-01-01)
 
@@ -73,6 +81,7 @@ Record inspection date, branch/commit, verified capabilities with evidence, inco
 
 | Date | Change | Author |
 |---|---|---|
+| 2027-01-02 | Recorded the UX-04 web palette, full layout revision and verification. | orchestrator |
 | 2026-12-30 | Recorded the verified main and product refinement transition. | orchestrator |
 | 2026-12-31 | Recorded the closed product identity work and verified feature baseline. | orchestrator |
 | 2026-12-31 | Verified the PR #3 merge, main CI, and isolated documentation branch. | orchestrator |

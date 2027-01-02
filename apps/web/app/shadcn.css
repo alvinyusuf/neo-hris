@@ -9,12 +9,12 @@
   --color-card-foreground: var(--ui-text-primary);
   --color-primary: var(--ui-primary);
   --color-primary-foreground: var(--ui-text-inverse);
-  --color-secondary: var(--ui-surface-info);
-  --color-secondary-foreground: var(--ui-text-primary);
+  --color-secondary: var(--ui-action-secondary-background);
+  --color-secondary-foreground: var(--ui-action-secondary-foreground);
   --color-muted: var(--ui-disabled-background);
-  --color-muted-foreground: var(--ui-text-secondary);
-  --color-accent: var(--ui-surface-info);
-  --color-accent-foreground: var(--ui-text-primary);
+  --color-muted-foreground: var(--ui-text-muted);
+  --color-accent: var(--ui-action-selected-background);
+  --color-accent-foreground: var(--ui-action-selected-foreground);
   --color-destructive: var(--semantic-danger-foreground);
   --color-border: var(--ui-border);
   --color-input: var(--ui-border-control);
@@ -38,7 +38,11 @@
   }
 
   body {
-    @apply min-h-screen bg-background text-foreground;
+    @apply min-h-screen bg-(--ui-background) text-foreground;
+  }
+
+  button:enabled, select:enabled {
+    @apply cursor-pointer;
   }
 
   a {
@@ -50,23 +54,27 @@
   }
 
   ::selection {
-    @apply bg-accent text-foreground;
+    @apply bg-primary text-primary-foreground;
   }
 
   button:disabled {
-    @apply cursor-not-allowed opacity-60;
+    @apply cursor-not-allowed;
+  }
+
+  input[type='checkbox'], input[type='radio'] {
+    @apply accent-primary;
   }
 
   table {
-    @apply w-full border-collapse;
+    @apply w-full border-collapse bg-background;
   }
 
   th, td {
-    @apply border-b border-border px-3 py-[.6rem] text-start;
+    @apply border-b border-border px-4 py-3 text-start text-sm tabular-nums;
   }
 
   thead th {
-    @apply bg-(--ui-surface-subtle) text-muted-foreground [font:var(--type-label)];
+    @apply bg-(--ui-background) text-muted-foreground text-[.8125rem] font-medium;
   }
 
   tbody tr:hover {
@@ -92,10 +100,10 @@
 }
 
 @utility form-control {
-  @apply min-h-(--target-web) min-w-0 max-w-full rounded-md border border-(--primitive-brand-indigo) bg-transparent px-3 py-2 text-foreground [font:var(--type-body)];
+  @apply min-h-(--target-web) min-w-0 max-w-full rounded-md border border-input bg-background px-3 py-2 text-foreground [font:var(--type-body)] min-[55.001rem]:text-sm;
   @apply transition-colors duration-(--motion-feedback) placeholder:text-muted-foreground;
-  @apply enabled:hover:border-ring focus:border-ring;
-  @apply disabled:cursor-not-allowed disabled:border-border disabled:text-(--ui-disabled-foreground);
+  @apply enabled:hover:border-(--ui-text-secondary) focus:border-ring;
+  @apply disabled:cursor-not-allowed disabled:bg-muted disabled:border-border disabled:text-(--ui-disabled-foreground);
   @apply aria-invalid:border-destructive aria-invalid:hover:border-destructive aria-invalid:focus:border-destructive;
 
   &[readonly]:not([aria-invalid="true"]) { @apply border-input; }
@@ -118,7 +126,7 @@
 @utility status-message {
   @apply m-0 rounded-xl border border-border bg-(--ui-surface-subtle) px-4 py-3;
 
-  &[data-tone="error"] { @apply border-destructive text-destructive; }
+  &[data-tone="error"] { @apply border-destructive bg-(--semantic-danger-background) text-destructive; }
 }
 
 @utility table-wrap {
@@ -127,4 +135,23 @@
 
 @utility skeleton {
   @apply h-4 animate-pulse rounded-sm bg-muted motion-reduce:animate-none;
+}
+
+@utility stacked-table {
+  @apply block;
+
+  & thead { @apply sr-only; }
+  & tbody { @apply block; }
+  & tr { @apply grid gap-2 p-4; }
+  & tr + tr { @apply border-t border-border; }
+  & td { @apply border-0 p-0 wrap-anywhere; }
+
+  & td[data-label] {
+    @apply flex items-center justify-between gap-2;
+  }
+
+  & td[data-label]::before {
+    content: attr(data-label);
+    @apply text-xs text-muted-foreground;
+  }
 }

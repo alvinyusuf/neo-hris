@@ -11,6 +11,18 @@ tags: [neora, nds, web, dashboard, task]
 
 # TASK-UX-004 — Neora Web Dashboard Redesign
 
+## Web layout revision
+
+The founder requested a full layout and interaction redesign using the existing palette. The shell now collapses navigation on narrow screens. Dashboard presents headcount above attendance and pending leave. The dial shows late arrivals within recorded attendance. Employee creation uses a dismissible dialog. Settings retain input between categories. Login, password change, employee detail, leave and attendance use the revised layout.
+
+Chromium on http://localhost:3000 verified the eight routes with synthetic data. Dashboard widths were 320, 390, 768, 1280 and 1440 CSS pixels, including a 320 px check with doubled text. The first NDS run hit a Next.js JSON parsing error on login. The single-worker rerun passed 10/10. Typecheck, lint and 71 solid contrast checks passed. Review found a pending dialog dismissal issue. The fix passed a delayed-response check with Escape. Live backend regression and founder acceptance remain pending.
+
+## Web palette
+
+The founder requested neutral surfaces with selective royal blue actions and selection. See [[NEORA-DESIGN-TOKENS#Palet Web per 2027-01-02]]. Shared web controls, navigation, login, metrics and status styling use the revised mapping. Logo exports, mobile, permissions and product flows are unchanged.
+
+On 2027-01-02, 71 solid contrast checks and 10 Playwright tests under `playwright.nds.config.ts` passed. Web typecheck and lint passed. The dashboard color test used mocked API responses. Independent review found no high or critical issue. The file input tint was corrected. Live API regression and founder visual acceptance remain unverified for this pass.
+
 ## Objective
 
 Implemented the founder-authorized Web Dashboard and shared application shell using the approved Neora Design System. UX-04A–E technical verification is complete. UX-04F is in REVIEW with founder visual acceptance PENDING.
@@ -107,6 +119,7 @@ TypeScript, Git whitespace and NDS Playwright (8/8) passed. Chromium smoke check
 
 | Date | Change | Author |
 |---|---|---|
+| 2027-01-02 | Recorded the UX-04 web palette, full layout revision and verification. | orchestrator |
 | 2027-01-01 | Created the founder-authorized task and recorded implementation, parity and runtime evidence. | orchestrator |
 | 2027-01-01 | Recorded the founder-requested visual refinement and shadcn/ui adoption. | orchestrator |
 | 2027-01-02 | Verified the shadcn/ui refinement and restored the local QA preview. | orchestrator |
