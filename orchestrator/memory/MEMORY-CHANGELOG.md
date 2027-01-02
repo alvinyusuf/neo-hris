@@ -10,6 +10,10 @@ tags: [memory, changelog]
 
 # Memory Changelog
 
+## 2027-01-01 — UX-04 visual refinement
+
+Recorded the requested FE visual revision and shadcn/ui adoption in [[TASK-UX-004]]. Founder visual acceptance remains pending.
+
 ## 2027-01-01 — UX-04 Dashboard redesign
 
 Verified PR #7 integration and the Dashboard branch baseline. [[TASK-UX-004]] records the implementation, parity evidence and preview. UX-04A–E are verified. UX-04F awaits founder visual acceptance. D-071 retains manual screen-reader verification for Final QA.

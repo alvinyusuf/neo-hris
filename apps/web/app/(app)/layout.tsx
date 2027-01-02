@@ -2,10 +2,10 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/nds/AppShell";
 import { bootstrapSession, logout } from "@/lib/api";
 import { usePrincipal } from "@/lib/use-session";
-import "@/components/nds/tokens.css";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", permission: "dashboard:read:tenant", icon: "dashboard" },
@@ -55,19 +55,19 @@ export default function AppShellLayout({ children }: { children: ReactNode }) {
   if (!ready || !principal) {
     if (restoreError) {
       return (
-        <main className="page">
+        <main className="mx-auto w-[min(72rem,100%-2rem)] py-8">
           <p role="alert">Layanan sesi sementara tidak tersedia.</p>
-          <button type="button" onClick={() => {
+          <Button type="button" onClick={() => {
             setRestoreError(false);
             setRestoreAttempt((attempt) => attempt + 1);
           }}>
             Coba pulihkan sesi
-          </button>
+          </Button>
         </main>
       );
     }
     return (
-      <main className="page">
+      <main className="mx-auto w-[min(72rem,100%-2rem)] py-8">
         <p className="status-message" role="status">
           Memuat sesi…
         </p>

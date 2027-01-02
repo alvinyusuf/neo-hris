@@ -1,9 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { ArrowUpRight, Search, UserRoundPlus, UsersRound } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { ApiError, apiFetch } from "@/lib/api";
 import { usePrincipal } from "@/lib/use-session";
+import { employeeLayout } from "./layout-classes";
 
 type EmployeeRow = {
   id: string;
@@ -78,131 +82,116 @@ export default function EmployeesPage() {
   }
 
   return (
-    <div className="stack">
-      <div>
-        <h1 style={{ marginBlock: 0 }}>Karyawan</h1>
-        <p className="hint" style={{ marginBlockStart: "0.5rem" }}>
+    <div className={employeeLayout.page}>
+      <header className={employeeLayout.heading}>
+        <h1 className={employeeLayout.title}>Karyawan</h1>
+        <p className="m-0 text-muted-foreground">
           {canManage ? "Kelola data karyawan tenant." : "Data karyawan yang dapat Anda akses."}
         </p>
-      </div>
+      </header>
 
-      <form
-        className="card stack"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void load();
-        }}
-      >
-        <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
-          <div className="form-field" style={{ flex: "1 1 14rem" }}>
-            <label htmlFor="search">Cari</label>
-            <input
-              id="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="NIP atau nama"
-            />
-          </div>
-          <div className="form-field" style={{ flex: "0 1 12rem" }}>
-            <label htmlFor="status">Status</label>
-            <select id="status" value={status} onChange={(event) => setStatus(event.target.value)}>
-              <option value="">Semua</option>
-              <option value="ACTIVE">ACTIVE</option>
-              <option value="PROBATION">PROBATION</option>
-              <option value="CONTRACT">CONTRACT</option>
-              <option value="RESIGNED">RESIGNED</option>
-              <option value="INACTIVE">INACTIVE</option>
-            </select>
-          </div>
-          <div style={{ display: "flex", alignItems: "flex-end" }}>
-            <button type="submit">Terapkan</button>
-          </div>
-        </div>
-      </form>
+      {error && <p className="status-message" data-tone="error" role="alert">{error}</p>}
 
-      {canManage ? (
-        <form className="card stack" onSubmit={handleCreate}>
-          <h2 style={{ marginBlockStart: 0 }}>Tambah karyawan</h2>
-          <div style={{ display: "grid", gap: "0.75rem", gridTemplateColumns: "repeat(auto-fit, minmax(12rem, 1fr))" }}>
-            <div className="form-field">
-              <label htmlFor="employee_no">NIP</label>
-              <input id="employee_no" name="employee_no" required />
-            </div>
-            <div className="form-field">
-              <label htmlFor="full_name">Nama lengkap</label>
-              <input id="full_name" name="full_name" required />
-            </div>
-            <div className="form-field">
-              <label htmlFor="join_date">Tanggal masuk</label>
-              <input id="join_date" name="join_date" type="date" required />
-            </div>
-            <div className="form-field">
-              <label htmlFor="email">Email</label>
-              <input id="email" name="email" type="email" />
-            </div>
-            <div className="form-field">
-              <label htmlFor="phone">Telepon</label>
-              <input id="phone" name="phone" />
-            </div>
+      <div className={canManage ? "grid grid-cols-1 items-start gap-6 @min-[62rem]:grid-cols-[minmax(0,2.6fr)_minmax(17rem,1fr)]" : undefined}>
+        <section className="min-w-0 rounded-[var(--radius-16)] border border-border bg-card" aria-labelledby="employee-list-heading">
+          <div className="flex items-center gap-3 border-b border-border px-5 py-4 [&>svg]:size-5 [&>svg]:text-[var(--ui-link)]">
+            <UsersRound aria-hidden="true" />
+            <h2 className={employeeLayout.sectionTitle} id="employee-list-heading">Daftar karyawan</h2>
           </div>
-          <div>
-            <button type="submit">Simpan karyawan</button>
-          </div>
-        </form>
-      ) : null}
+          <form className="grid grid-cols-1 items-end gap-3 bg-[var(--ui-surface-subtle)] p-5 @min-[38rem]:grid-cols-[minmax(0,1fr)_minmax(0,8rem)_auto]" onSubmit={(event) => {
+            event.preventDefault();
+            void load();
+          }}>
+            <div className="form-field">
+              <label htmlFor="search">Cari</label>
+              <Input className="[font:var(--type-body)]" id="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="NIP atau nama" />
+            </div>
+            <div className="form-field">
+              <label htmlFor="status">Status</label>
+              <select id="status" value={status} onChange={(event) => setStatus(event.target.value)}>
+                <option value="">Semua</option>
+                <option value="ACTIVE">ACTIVE</option>
+                <option value="PROBATION">PROBATION</option>
+                <option value="CONTRACT">CONTRACT</option>
+                <option value="RESIGNED">RESIGNED</option>
+                <option value="INACTIVE">INACTIVE</option>
+              </select>
+            </div>
+            <Button type="submit" variant="outline"><Search aria-hidden="true" /> Terapkan</Button>
+          </form>
 
-      {error ? (
-        <p className="status-message" role="alert">
-          {error}
-        </p>
-      ) : null}
-
-      <section className="card" aria-labelledby="employee-list-heading">
-        <h2 id="employee-list-heading" style={{ marginBlockStart: 0 }}>
-          Daftar karyawan
-        </h2>
-        {loading ? <p className="status-message" role="status">Memuat…</p> : null}
-        {!loading && rows.length === 0 ? (
-          <p className="status-message" role="status">
-            Belum ada data karyawan.
-          </p>
-        ) : null}
-        {rows.length > 0 ? (
-          <div style={{ overflowX: "auto" }}>
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">NIP</th>
-                  <th scope="col">Nama</th>
-                  <th scope="col">Email</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.id}>
-                    <td>{row.employee_no}</td>
-                    <td>{row.full_name}</td>
-                    <td>{row.email ?? "—"}</td>
-                    <td>{row.status}</td>
-                    <td>
-                      <Link href={`/employees/${row.id}`}>Detail</Link>
-                    </td>
+          {loading && <p className="m-0 border-t border-border p-5 text-muted-foreground" role="status">Memuat…</p>}
+          {!loading && rows.length === 0 && (
+            <p className="m-0 border-t border-border p-5 text-muted-foreground" role="status">Belum ada data karyawan.</p>
+          )}
+          {rows.length > 0 && (
+            <div className="max-w-full overflow-auto focus-visible:outline-offset-[-2px]" tabIndex={0} role="region" aria-label="Tabel karyawan">
+              <table className="min-w-[34rem] [&_:is(th,td)]:p-3 [&_:is(th,td):first-child]:ps-5 [&_tbody_tr:last-child_td]:border-b-0">
+                <thead>
+                  <tr>
+                    <th scope="col">Nama</th>
+                    <th scope="col">NIP</th>
+                    <th scope="col">Email</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Aksi</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : null}
-        {hasMore ? (
-          <div style={{ marginBlockStart: "0.75rem" }}>
-            <button type="button" onClick={() => void load({ cursor, append: true })}>
-              Muat lebih banyak
-            </button>
-          </div>
-        ) : null}
-      </section>
+                </thead>
+                <tbody>
+                  {rows.map((row) => (
+                    <tr key={row.id}>
+                      <td className="[font:var(--type-label)]">{row.full_name}</td>
+                      <td className="tabular-nums text-muted-foreground">{row.employee_no}</td>
+                      <td>{row.email ?? "—"}</td>
+                      <td><span className="inline-flex rounded-full bg-[var(--semantic-neutral-background)] px-2 py-1 text-[var(--semantic-neutral-foreground)] [font:var(--type-supporting)] data-[current=true]:bg-[var(--semantic-success-background)] data-[current=true]:text-[var(--semantic-success-foreground)]" data-current={row.status === "ACTIVE"}>{row.status}</span></td>
+                      <td><Button asChild variant="ghost"><Link href={`/employees/${row.id}`}>Detail <ArrowUpRight aria-hidden="true" /></Link></Button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {hasMore && (
+            <div className="border-t border-border px-5 py-4 [&_button]:max-w-full">
+              <Button variant="outline" type="button" onClick={() => void load({ cursor, append: true })}>
+                Muat lebih banyak
+              </Button>
+            </div>
+          )}
+        </section>
+        {canManage && (
+          <form className="min-w-0 rounded-[var(--radius-16)] border border-border bg-card" onSubmit={handleCreate}>
+            <div className="flex items-center gap-3 border-b border-border px-5 py-4 [&>svg]:size-5 [&>svg]:text-[var(--ui-link)]">
+              <UserRoundPlus aria-hidden="true" />
+              <h2 className={employeeLayout.sectionTitle}>Tambah karyawan</h2>
+            </div>
+            <div className="grid gap-3 px-5 py-4">
+              <div className="form-field">
+                <label htmlFor="employee_no">NIP</label>
+                <Input className="[font:var(--type-body)]" id="employee_no" name="employee_no" required />
+              </div>
+              <div className="form-field">
+                <label htmlFor="full_name">Nama lengkap</label>
+                <Input className="[font:var(--type-body)]" id="full_name" name="full_name" required />
+              </div>
+              <div className="form-field">
+                <label htmlFor="join_date">Tanggal masuk</label>
+                <Input className="[font:var(--type-body)]" id="join_date" name="join_date" type="date" required />
+              </div>
+              <div className="form-field">
+                <label htmlFor="email">Email</label>
+                <Input className="[font:var(--type-body)]" id="email" name="email" type="email" />
+              </div>
+              <div className="form-field">
+                <label htmlFor="phone">Telepon</label>
+                <Input className="[font:var(--type-body)]" id="phone" name="phone" />
+              </div>
+            </div>
+            <div className="border-t border-border px-5 py-4 [&_button]:max-w-full">
+              <Button type="submit">Simpan karyawan</Button>
+            </div>
+          </form>
+        )}
+      </div>
     </div>
   );
 }

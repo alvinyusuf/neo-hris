@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import "./globals.css";
+import "./shadcn.css";
+import "../components/nds/tokens.css";
 
 export const metadata: Metadata = {
   title: {
-    default: "Neoprism HRIS",
-    template: "%s | Neoprism HRIS",
+    default: "Neora",
+    template: "%s | Neora",
   },
   description: "Aplikasi web administrasi HR Neoprism.",
 };

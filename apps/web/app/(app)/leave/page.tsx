@@ -1,8 +1,24 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { ApiError, apiFetch } from "@/lib/api";
 import { usePrincipal } from "@/lib/use-session";
+
+const panelClass = "min-w-0 rounded-2xl border border-border bg-card";
+const panelHeadingClass = "m-0 px-5 py-6 [font:var(--type-component)]";
+const emptyClass = "m-0 border-t border-border px-5 py-6 text-(--ui-text-secondary)";
+const viewportClass = "overflow-x-auto rounded-b-[inherit] border-t border-border focus-visible:-outline-offset-2";
+const tableClass =
+  "min-w-[31rem] tabular-nums [&_:is(th,td)]:whitespace-nowrap [&_:is(th,td)]:px-4 " +
+  "[&_tbody_td]:font-normal [&_tbody_td]:text-sm/5 [&_tbody_tr:last-child_td]:border-b-0";
+const fieldClass = "grid min-w-0 gap-1 [font:var(--type-label)]";
+const statusClass =
+  "inline-block rounded-full bg-muted px-2 py-1 text-(--ui-text-secondary) [font:var(--type-label)] " +
+  "data-[status=PENDING]:bg-(--semantic-warning-background) data-[status=PENDING]:text-(--semantic-warning-foreground) " +
+  "data-[status=APPROVED]:bg-(--semantic-success-background) data-[status=APPROVED]:text-(--semantic-success-foreground) " +
+  "data-[status=REJECTED]:bg-(--semantic-danger-background) data-[status=REJECTED]:text-(--semantic-danger-foreground)";
 
 type LeaveType = { id: string; name: string; code: string; is_active: boolean };
 type LeaveBalance = {
@@ -101,16 +117,14 @@ export default function LeavePage() {
   }
 
   return (
-    <div className="stack">
-      <div>
-        <h1 style={{ marginBlock: 0 }}>Cuti</h1>
-        <p className="hint" style={{ marginBlockStart: "0.5rem" }}>
-          Ajukan, setujui, dan batalkan cuti sesuai peran Anda.
-        </p>
-      </div>
+    <div className="grid min-w-0 gap-6">
+      <header className="border-b border-border pb-4">
+        <h1 className="m-0 tracking-[-0.03em] [font:var(--type-display)]">Cuti</h1>
+        <p className="m-0 mt-2 text-(--ui-text-secondary)">Ajukan, setujui, dan batalkan cuti sesuai peran Anda.</p>
+      </header>
 
       {error ? (
-        <p className="status-message" role="alert">
+        <p className="status-message" data-tone="error" role="alert">
           {error}
         </p>
       ) : null}
@@ -120,134 +134,139 @@ export default function LeavePage() {
         </p>
       ) : null}
 
-      <section className="card stack">
-        <h2 style={{ marginBlockStart: 0 }}>Saldo</h2>
-        {balances.length === 0 ? (
-          <p className="status-message" role="status">
-            Belum ada saldo cuti.
-          </p>
-        ) : (
-          <div style={{ overflowX: "auto" }}>
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Jenis</th>
-                  <th scope="col">Tahun</th>
-                  <th scope="col">Jatah</th>
-                  <th scope="col">Terpakai</th>
-                  <th scope="col">Tertahan</th>
-                  <th scope="col">Tersedia</th>
-                </tr>
-              </thead>
-              <tbody>
-                {balances.map((balance) => (
-                  <tr key={balance.id}>
-                    <td>{balance.leave_type?.name ?? balance.leave_type_id}</td>
-                    <td>{balance.leave_year}</td>
-                    <td>{balance.entitlement_days}</td>
-                    <td>{balance.used_days}</td>
-                    <td>{balance.pending_days}</td>
-                    <td>{balance.available_days}</td>
+      <div className="grid grid-cols-1 items-start gap-6 min-[76rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <section className={panelClass} aria-labelledby="leave-balance-heading">
+          <h2 id="leave-balance-heading" className={panelHeadingClass}>Saldo</h2>
+          {balances.length === 0 ? (
+            <p className={emptyClass} role="status">
+              Belum ada saldo cuti.
+            </p>
+          ) : (
+            <div className={viewportClass} role="region" aria-label="Data jatah dan penggunaan cuti" tabIndex={0}>
+              <table className={tableClass}>
+                <thead>
+                  <tr>
+                    <th scope="col">Jenis</th>
+                    <th scope="col">Tahun</th>
+                    <th scope="col">Jatah</th>
+                    <th scope="col">Terpakai</th>
+                    <th scope="col">Tertahan</th>
+                    <th scope="col">Tersedia</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+                </thead>
+                <tbody>
+                  {balances.map((balance) => (
+                    <tr key={balance.id}>
+                      <td>{balance.leave_type?.name ?? balance.leave_type_id}</td>
+                      <td>{balance.leave_year}</td>
+                      <td>{balance.entitlement_days}</td>
+                      <td>{balance.used_days}</td>
+                      <td>{balance.pending_days}</td>
+                      <td><strong className="text-(--ui-link)">{balance.available_days}</strong></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
 
-      <form className="card stack" onSubmit={handleSubmit}>
-        <h2 style={{ marginBlockStart: 0 }}>Ajukan cuti</h2>
-        <div style={{ display: "grid", gap: "0.75rem", gridTemplateColumns: "repeat(auto-fit, minmax(11rem, 1fr))" }}>
-          <div className="form-field">
-            <label htmlFor="leave_type_id">Jenis cuti</label>
-            <select id="leave_type_id" name="leave_type_id" required>
-              <option value="">Pilih</option>
-              {types
-                .filter((type) => type.is_active)
-                .map((type) => (
-                  <option key={type.id} value={type.id}>
-                    {type.name}
-                  </option>
-                ))}
-            </select>
+        <form className={panelClass} onSubmit={handleSubmit} aria-labelledby="leave-submit-heading">
+          <h2 id="leave-submit-heading" className={panelHeadingClass}>Ajukan cuti</h2>
+          <div className="grid gap-4 rounded-b-[inherit] border-t border-border bg-(--ui-surface-subtle) px-5 pt-4 pb-5">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3">
+              <div className={`${fieldClass} col-span-full`}>
+                <label htmlFor="leave_type_id">Jenis cuti</label>
+                <select
+                  className="form-control w-full"
+                  id="leave_type_id"
+                  name="leave_type_id"
+                  required
+                >
+                  <option value="">Pilih</option>
+                  {types
+                    .filter((type) => type.is_active)
+                    .map((type) => (
+                      <option key={type.id} value={type.id}>
+                        {type.name}
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <div className={fieldClass}>
+                <label htmlFor="start_date">Mulai</label>
+                <Input id="start_date" name="start_date" type="date" required />
+              </div>
+              <div className={fieldClass}>
+                <label htmlFor="end_date">Selesai</label>
+                <Input id="end_date" name="end_date" type="date" required />
+              </div>
+              <div className={`${fieldClass} col-span-full`}>
+                <label htmlFor="reason">Alasan</label>
+                <Input id="reason" name="reason" maxLength={1000} />
+              </div>
+            </div>
+            <Button type="submit" className="justify-self-start">Kirim pengajuan</Button>
           </div>
-          <div className="form-field">
-            <label htmlFor="start_date">Mulai</label>
-            <input id="start_date" name="start_date" type="date" required />
-          </div>
-          <div className="form-field">
-            <label htmlFor="end_date">Selesai</label>
-            <input id="end_date" name="end_date" type="date" required />
-          </div>
-          <div className="form-field">
-            <label htmlFor="reason">Alasan</label>
-            <input id="reason" name="reason" maxLength={1000} />
-          </div>
-        </div>
-        <div>
-          <button type="submit">Kirim pengajuan</button>
-        </div>
-      </form>
+        </form>
 
-      <section className="card" aria-labelledby="leave-list-heading">
-        <h2 id="leave-list-heading" style={{ marginBlockStart: 0 }}>
-          Riwayat pengajuan
-        </h2>
-        {requests.length === 0 ? (
-          <p className="status-message" role="status">
-            Belum ada pengajuan.
-          </p>
-        ) : (
-          <div style={{ overflowX: "auto" }}>
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Tanggal</th>
-                  <th scope="col">Hari kerja</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {requests.map((request) => (
-                  <tr key={request.id}>
-                    <td>
-                      {request.start_date} → {request.end_date}
-                    </td>
-                    <td>{request.working_days}</td>
-                    <td>{request.status}</td>
-                    <td>
-                      <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
-                        {canDecide && request.status === "PENDING" ? (
-                          <>
-                            <button type="button" onClick={() => void act(request.id, "approve")}>
-                              Setujui
-                            </button>
-                            <button type="button" onClick={() => void act(request.id, "reject")}>
-                              Tolak
-                            </button>
-                          </>
-                        ) : null}
-                        {request.status === "PENDING" ? (
-                          <button type="button" onClick={() => void act(request.id, "cancel")}>
-                            Batalkan
-                          </button>
-                        ) : null}
-                        {canCancelApproved && request.status === "APPROVED" ? (
-                          <button type="button" onClick={() => void act(request.id, "cancel")}>
-                            Batalkan (admin)
-                          </button>
-                        ) : null}
-                      </div>
-                    </td>
+        <section className={`${panelClass} col-span-full`} aria-labelledby="leave-list-heading">
+          <h2 id="leave-list-heading" className={panelHeadingClass}>Riwayat pengajuan</h2>
+          {requests.length === 0 ? (
+            <p className={emptyClass} role="status">
+              Belum ada pengajuan.
+            </p>
+          ) : (
+            <div className={viewportClass} role="region" aria-label="Data dan tindakan pengajuan cuti" tabIndex={0}>
+              <table className={tableClass}>
+                <thead>
+                  <tr>
+                    <th scope="col">Tanggal</th>
+                    <th scope="col">Hari kerja</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Aksi</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+                </thead>
+                <tbody>
+                  {requests.map((request) => (
+                    <tr key={request.id}>
+                      <td>
+                        {request.start_date} → {request.end_date}
+                      </td>
+                      <td>{request.working_days}</td>
+                      <td><span className={statusClass} data-status={request.status}>{request.status}</span></td>
+                      <td>
+                        <div className="flex min-w-24 flex-wrap gap-2">
+                          {canDecide && request.status === "PENDING" ? (
+                            <>
+                              <Button type="button" variant="secondary" onClick={() => void act(request.id, "approve")}>
+                                Setujui
+                              </Button>
+                              <Button type="button" variant="outline" onClick={() => void act(request.id, "reject")}>
+                                Tolak
+                              </Button>
+                            </>
+                          ) : null}
+                          {request.status === "PENDING" ? (
+                            <Button type="button" variant="outline" onClick={() => void act(request.id, "cancel")}>
+                              Batalkan
+                            </Button>
+                          ) : null}
+                          {canCancelApproved && request.status === "APPROVED" ? (
+                            <Button type="button" variant="outline" onClick={() => void act(request.id, "cancel")}>
+                              Batalkan (admin)
+                            </Button>
+                          ) : null}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

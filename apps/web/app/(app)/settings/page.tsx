@@ -1,8 +1,17 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { Building2, CalendarDays, MapPin } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { ApiError, apiFetch } from "@/lib/api";
 import { usePrincipal } from "@/lib/use-session";
+
+const panelClass = "min-w-0 rounded-[var(--radius-16)] border border-border bg-card";
+const panelHeadingClass = "flex items-center gap-3 border-b border-border px-5 py-6 [&>svg]:size-5 [&>svg]:shrink-0 [&>svg]:text-[var(--ui-link)]";
+const panelTitleClass = "m-0 text-base font-semibold";
+const fieldGroupClass = "m-0 min-w-0 border-0 p-0 [&+fieldset]:mt-4 [&+fieldset]:border-t [&+fieldset]:border-border [&+fieldset]:pt-3";
+const fieldsClass = "grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] items-start gap-3";
 
 type CompanySettings = {
   id: string;
@@ -163,119 +172,146 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="stack">
-      <div>
-        <h1 style={{ marginBlock: 0 }}>Pengaturan</h1>
-        <p className="hint" style={{ marginBlockStart: "0.5rem" }}>
+    <div className="grid min-w-0 gap-6">
+      <header className="border-b border-border pb-4">
+        <h1 className="m-0 wrap-anywhere tracking-[-0.035em] [font:var(--type-display)]">Pengaturan</h1>
+        <p className="mx-0 mb-0 mt-1 text-muted-foreground">
           Profil perusahaan, kebijakan kehadiran, hari libur, dan lokasi kerja.
         </p>
-      </div>
+      </header>
 
       {error ? (
-        <p className="status-message" role="alert">
+        <p className="m-0 rounded-md px-5 py-3 text-muted-foreground data-[tone=error]:bg-[var(--semantic-danger-background)] data-[tone=error]:text-destructive data-[tone=success]:bg-[var(--semantic-success-background)] data-[tone=success]:text-[var(--semantic-success-foreground)]" data-tone="error" role="alert">
           {error}
         </p>
       ) : null}
       {notice ? (
-        <p className="status-message" role="status">
+        <p className="m-0 rounded-md px-5 py-3 text-muted-foreground data-[tone=error]:bg-[var(--semantic-danger-background)] data-[tone=error]:text-destructive data-[tone=success]:bg-[var(--semantic-success-background)] data-[tone=success]:text-[var(--semantic-success-foreground)]" data-tone="success" role="status">
           {notice}
         </p>
       ) : null}
 
-      {canManageSettings && settings ? (
-        <form className="card stack" onSubmit={handleSettings}>
-          <h2 style={{ marginBlockStart: 0 }}>Profil dan kebijakan default</h2>
-          <div style={{ display: "grid", gap: "0.75rem", gridTemplateColumns: "repeat(auto-fit, minmax(12rem, 1fr))" }}>
-            <div className="form-field">
-              <label htmlFor="name">Nama perusahaan</label>
-              <input id="name" name="name" defaultValue={settings.name} required />
+      <div className="grid grid-cols-1 items-start gap-4 min-[74rem]:data-[company=true]:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] min-[74rem]:data-[company=true]:[&>:last-child]:col-span-full" data-company={Boolean(canManageSettings && settings)}>
+        {canManageSettings && settings ? (
+          <form className={panelClass} aria-labelledby="company-settings-heading" onSubmit={handleSettings}>
+            <header className={panelHeadingClass}>
+              <Building2 aria-hidden="true" />
+              <h2 className={panelTitleClass} id="company-settings-heading">Profil dan kebijakan default</h2>
+            </header>
+            <div className="grid gap-4 p-5">
+              <fieldset className={fieldGroupClass}>
+                <legend className="mb-2 p-0 text-muted-foreground [font:var(--type-label)]">Profil perusahaan</legend>
+                <div className={fieldsClass}>
+                  <div className="form-field">
+                    <label htmlFor="name">Nama perusahaan</label>
+                    <Input id="name" name="name" defaultValue={settings.name} required />
+                  </div>
+                  <div className="form-field">
+                    <label htmlFor="default_timezone">Zona waktu</label>
+                    <Input id="default_timezone" name="default_timezone" defaultValue={settings.default_timezone} required />
+                  </div>
+                </div>
+              </fieldset>
+              <fieldset className={fieldGroupClass}>
+                <legend className="mb-2 p-0 text-muted-foreground [font:var(--type-label)]">Kehadiran dan cuti</legend>
+                <div className={fieldsClass}>
+                  <div className="form-field">
+                    <label htmlFor="default_work_start_time">Jam mulai</label>
+                    <Input id="default_work_start_time" name="default_work_start_time" type="time" defaultValue={settings.default_work_start_time} required />
+                  </div>
+                  <div className="form-field">
+                    <label htmlFor="default_work_end_time">Jam selesai</label>
+                    <Input id="default_work_end_time" name="default_work_end_time" type="time" defaultValue={settings.default_work_end_time} required />
+                  </div>
+                  <div className="form-field">
+                    <label htmlFor="default_late_grace_minutes">Tenggang terlambat (menit)</label>
+                    <Input id="default_late_grace_minutes" name="default_late_grace_minutes" type="number" min={0} defaultValue={settings.default_late_grace_minutes} />
+                  </div>
+                  <div className="form-field">
+                    <label htmlFor="annual_leave_entitlement_days">Jatah cuti tahunan (hari)</label>
+                    <Input id="annual_leave_entitlement_days" name="annual_leave_entitlement_days" type="number" min={0} step="0.5" defaultValue={settings.annual_leave_entitlement_days} />
+                  </div>
+                </div>
+              </fieldset>
+              <fieldset className={fieldGroupClass}>
+                <legend className="mb-2 p-0 text-muted-foreground [font:var(--type-label)]">GPS</legend>
+                <div className={fieldsClass}>
+                  <div className="form-field">
+                    <label htmlFor="default_gps_radius_m">Radius GPS (m)</label>
+                    <Input id="default_gps_radius_m" name="default_gps_radius_m" type="number" min={1} defaultValue={settings.default_gps_radius_m} />
+                  </div>
+                  <div className="form-field">
+                    <label htmlFor="default_gps_accuracy_threshold_m">Ambang akurasi GPS (m)</label>
+                    <Input id="default_gps_accuracy_threshold_m" name="default_gps_accuracy_threshold_m" type="number" min={0} step="0.01" defaultValue={settings.default_gps_accuracy_threshold_m} />
+                  </div>
+                </div>
+              </fieldset>
             </div>
-            <div className="form-field">
-              <label htmlFor="default_timezone">Zona waktu</label>
-              <input id="default_timezone" name="default_timezone" defaultValue={settings.default_timezone} required />
-            </div>
-            <div className="form-field">
-              <label htmlFor="default_work_start_time">Jam mulai</label>
-              <input id="default_work_start_time" name="default_work_start_time" type="time" defaultValue={settings.default_work_start_time} required />
-            </div>
-            <div className="form-field">
-              <label htmlFor="default_work_end_time">Jam selesai</label>
-              <input id="default_work_end_time" name="default_work_end_time" type="time" defaultValue={settings.default_work_end_time} required />
-            </div>
-            <div className="form-field">
-              <label htmlFor="default_late_grace_minutes">Tenggang terlambat (menit)</label>
-              <input id="default_late_grace_minutes" name="default_late_grace_minutes" type="number" min={0} defaultValue={settings.default_late_grace_minutes} />
-            </div>
-            <div className="form-field">
-              <label htmlFor="default_gps_radius_m">Radius GPS (m)</label>
-              <input id="default_gps_radius_m" name="default_gps_radius_m" type="number" min={1} defaultValue={settings.default_gps_radius_m} />
-            </div>
-            <div className="form-field">
-              <label htmlFor="default_gps_accuracy_threshold_m">Ambang akurasi GPS (m)</label>
-              <input id="default_gps_accuracy_threshold_m" name="default_gps_accuracy_threshold_m" type="number" min={0} step="0.01" defaultValue={settings.default_gps_accuracy_threshold_m} />
-            </div>
-            <div className="form-field">
-              <label htmlFor="annual_leave_entitlement_days">Jatah cuti tahunan (hari)</label>
-              <input id="annual_leave_entitlement_days" name="annual_leave_entitlement_days" type="number" min={0} step="0.5" defaultValue={settings.annual_leave_entitlement_days} />
-            </div>
-          </div>
-          <div>
-            <button type="submit">Simpan pengaturan</button>
-          </div>
-        </form>
-      ) : null}
-
-      <section className="card stack">
-        <h2 style={{ marginBlockStart: 0 }}>Hari libur</h2>
-        {holidays.length === 0 ? (
-          <p className="status-message" role="status">
-            Belum ada hari libur.
-          </p>
-        ) : (
-          <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
-            {holidays.map((holiday) => (
-              <li key={holiday.id} style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem", alignItems: "center" }}>
-                <span>
-                  {holiday.holiday_date} · {holiday.name}
-                </span>
-                {canManageHolidays ? (
-                  <button type="button" onClick={() => void deleteHoliday(holiday.id)}>
-                    Hapus
-                  </button>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {canManageHolidays ? (
-          <form className="stack" onSubmit={handleHoliday}>
-            <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "flex-end" }}>
-              <div className="form-field">
-                <label htmlFor="holiday_date">Tanggal</label>
-                <input id="holiday_date" name="holiday_date" type="date" required />
-              </div>
-              <div className="form-field">
-                <label htmlFor="holiday_name">Nama</label>
-                <input id="holiday_name" name="holiday_name" required />
-              </div>
-              <div>
-                <button type="submit">Tambah</button>
-              </div>
+            <div className="flex justify-end border-t border-border px-5 py-6">
+              <Button type="submit">Simpan pengaturan</Button>
             </div>
           </form>
         ) : null}
-      </section>
+
+        <section className={panelClass} aria-labelledby="holidays-heading">
+          <header className={panelHeadingClass}>
+            <CalendarDays aria-hidden="true" />
+            <h2 className={panelTitleClass} id="holidays-heading">Hari libur</h2>
+          </header>
+          <div className="grid gap-4 p-5">
+            {holidays.length === 0 ? (
+              <p className="m-0 text-muted-foreground" role="status">
+                Belum ada hari libur.
+              </p>
+            ) : (
+              <ul className="m-0 list-none p-0">
+                {holidays.map((holiday) => (
+                  <li key={holiday.id} className="flex items-center justify-between gap-2 border-b border-border py-2">
+                    <span className="grid min-w-0 wrap-anywhere">
+                      <strong>{holiday.name}</strong>
+                      <time className="text-xs text-muted-foreground tabular-nums" dateTime={holiday.holiday_date}>{holiday.holiday_date}</time>
+                    </span>
+                    {canManageHolidays ? (
+                      <Button variant="ghost" type="button" onClick={() => void deleteHoliday(holiday.id)}>
+                        Hapus
+                      </Button>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {canManageHolidays ? (
+              <form className="grid gap-4" onSubmit={handleHoliday}>
+                  <div className="form-field">
+                    <label htmlFor="holiday_date">Tanggal</label>
+                    <Input id="holiday_date" name="holiday_date" type="date" required />
+                  </div>
+                  <div className="form-field">
+                    <label htmlFor="holiday_name">Nama</label>
+                    <Input id="holiday_name" name="holiday_name" required />
+                  </div>
+                  <div>
+                    <Button type="submit">Tambah</Button>
+                  </div>
+              </form>
+            ) : null}
+          </div>
+        </section>
+      </div>
 
       {canReadLocations ? (
-        <section className="card">
-          <h2 style={{ marginBlockStart: 0 }}>Lokasi kerja</h2>
+        <section className={panelClass} aria-labelledby="locations-heading">
+          <header className={panelHeadingClass}>
+            <MapPin aria-hidden="true" />
+            <h2 className={panelTitleClass} id="locations-heading">Lokasi kerja</h2>
+          </header>
           {locations.length === 0 ? (
-            <p className="status-message" role="status">
+            <p className="m-0 px-5 py-3 text-muted-foreground" role="status">
               Belum ada lokasi kerja.
             </p>
           ) : (
-            <div style={{ overflowX: "auto" }}>
+            <div className="overflow-x-auto [&_:is(td,th)]:px-5 [&_tr:last-child_td]:border-b-0" role="region" aria-labelledby="locations-heading" tabIndex={0}>
               <table>
                 <thead>
                   <tr>
@@ -295,11 +331,11 @@ export default function SettingsPage() {
                       <td>{location.is_active ? "Ya" : "Tidak"}</td>
                       {canEditLocation || canEditPolicy ? (
                         <td>
-                          <button type="button" disabled={savingLocation} onClick={() => {
+                          <Button variant="outline" type="button" disabled={savingLocation} onClick={() => {
                             setEditingId(location.id);
                             setError(null);
                             setNotice(null);
-                          }}>Edit lokasi</button>
+                          }}>Edit lokasi</Button>
                         </td>
                       ) : null}
                     </tr>
@@ -309,36 +345,36 @@ export default function SettingsPage() {
             </div>
           )}
           {editing ? (
-            <div className="stack" key={editing.id}>
-              <h3>{editing.name}</h3>
+            <div className="grid gap-4 rounded-b-[inherit] border-t border-border bg-[var(--ui-surface-subtle)] p-5 [&_button]:max-w-full [&_button]:justify-self-start" key={editing.id}>
+              <h3 className={panelTitleClass}>{editing.name}</h3>
               {canEditLocation ? (
-                <form className="stack" onSubmit={(event) => void saveLocation(event, false)}>
+                <form className={fieldsClass} onSubmit={(event) => void saveLocation(event, false)}>
                   <div className="form-field">
                     <label htmlFor="latitude">Lintang</label>
-                    <input id="latitude" name="latitude" type="number" step="any" min={-90} max={90} defaultValue={editing.latitude} required />
+                    <Input id="latitude" name="latitude" type="number" step="any" min={-90} max={90} defaultValue={editing.latitude} required />
                   </div>
                   <div className="form-field">
                     <label htmlFor="longitude">Bujur</label>
-                    <input id="longitude" name="longitude" type="number" step="any" min={-180} max={180} defaultValue={editing.longitude} required />
+                    <Input id="longitude" name="longitude" type="number" step="any" min={-180} max={180} defaultValue={editing.longitude} required />
                   </div>
-                  <button disabled={savingLocation} type="submit">Simpan titik lokasi</button>
+                  <Button disabled={savingLocation} type="submit">Simpan titik lokasi</Button>
                 </form>
               ) : null}
               {canEditPolicy ? (
-                <form className="stack" onSubmit={(event) => void saveLocation(event, true)}>
+                <form className={fieldsClass} onSubmit={(event) => void saveLocation(event, true)}>
                   <div className="form-field">
                     <label htmlFor="gps_radius_m">Radius GPS lokasi (m)</label>
-                    <input id="gps_radius_m" name="gps_radius_m" type="number" min={1} defaultValue={editing.gps_radius_m} required />
+                    <Input id="gps_radius_m" name="gps_radius_m" type="number" min={1} defaultValue={editing.gps_radius_m} required />
                   </div>
                   <div className="form-field">
                     <label htmlFor="gps_accuracy_threshold_m">Ambang akurasi lokasi (m)</label>
-                    <input id="gps_accuracy_threshold_m" name="gps_accuracy_threshold_m" type="number" min={0.01} step="0.01" defaultValue={editing.gps_accuracy_threshold_m ?? ""} aria-describedby="accuracy-help" />
+                    <Input id="gps_accuracy_threshold_m" name="gps_accuracy_threshold_m" type="number" min={0.01} step="0.01" defaultValue={editing.gps_accuracy_threshold_m ?? ""} aria-describedby="accuracy-help" />
                     <span className="hint" id="accuracy-help">Kosongkan untuk memakai ambang akurasi perusahaan.</span>
                   </div>
-                  <button disabled={savingLocation} type="submit">Simpan kebijakan GPS</button>
+                  <Button disabled={savingLocation} type="submit">Simpan kebijakan GPS</Button>
                 </form>
               ) : null}
-              <button type="button" disabled={savingLocation} onClick={() => setEditingId(null)}>Tutup</button>
+              <Button variant="outline" type="button" disabled={savingLocation} onClick={() => setEditingId(null)}>Tutup</Button>
             </div>
           ) : null}
         </section>

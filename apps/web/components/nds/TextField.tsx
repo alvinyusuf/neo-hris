@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, type ComponentPropsWithRef } from "react";
-import styles from "./components.module.css";
+import { Input } from "@/components/ui/input";
 
 type TextFieldProps = Omit<ComponentPropsWithRef<"input">, "type" | "aria-invalid"> & {
   label: string;
@@ -21,18 +21,18 @@ export function TextField({
   const description = [describedBy, helperId, errorId].filter(Boolean).join(" ");
 
   return (
-    <div className={styles.field}>
+    <div className="grid min-w-0 gap-1 text-foreground [font:var(--type-label)]">
       <label htmlFor={inputId}>{label}</label>
-      <input
+      <Input
         {...props}
         id={inputId}
         type={type}
-        className={[styles.input, className].filter(Boolean).join(" ")}
+        className={className}
         aria-describedby={description || undefined}
         aria-invalid={error ? true : undefined}
       />
-      {helper && <span className={styles.helper} id={helperId}>{helper}</span>}
-      <span className={styles.error} aria-live="polite">
+      {helper && <span className="wrap-anywhere text-muted-foreground [font:var(--type-supporting)]" id={helperId}>{helper}</span>}
+      <span className="wrap-anywhere text-destructive [font:var(--type-supporting)] empty:-mt-1" aria-live="polite">
         {error && <span id={errorId}>{error}</span>}
       </span>
     </div>

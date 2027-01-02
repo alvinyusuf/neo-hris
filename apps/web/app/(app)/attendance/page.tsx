@@ -1,8 +1,23 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CalendarDays, Clock3 } from "lucide-react";
 import { ApiError, apiFetch } from "@/lib/api";
 import { usePrincipal } from "@/lib/use-session";
+
+const panelClass = "min-w-0 rounded-2xl border border-border bg-card";
+const panelHeadingClass = "flex items-center gap-3 px-5 py-6";
+const panelIconClass = "size-5 shrink-0 text-(--ui-link)";
+const emptyClass = "m-0 border-t border-border px-5 py-6 text-(--ui-text-secondary)";
+const viewportClass = "overflow-x-auto rounded-b-[inherit] border-t border-border focus-visible:-outline-offset-2";
+const tableClass =
+  "min-w-[36rem] tabular-nums [&_:is(th,td)]:whitespace-nowrap [&_:is(th,td)]:px-5 " +
+  "[&_tbody_td]:font-normal [&_tbody_td]:text-sm/5 [&_tbody_td:first-child]:font-semibold " +
+  "[&_tbody_tr:last-child_td]:border-b-0";
+const eventTypeClass =
+  "inline-block rounded-full bg-muted px-2 py-1 text-(--ui-text-secondary) [font:var(--type-label)] " +
+  "data-[type=IN]:bg-accent data-[type=IN]:text-(--ui-link) " +
+  "data-[type=late]:bg-(--semantic-warning-background) data-[type=late]:text-(--semantic-warning-foreground)";
 
 type EmployeeIdentity = { full_name: string; employee_no: string };
 
@@ -80,13 +95,11 @@ export default function AttendancePage() {
   }
 
   return (
-    <div className="stack">
-      <div>
-        <h1 style={{ marginBlock: 0 }}>Kehadiran</h1>
-        <p className="hint" style={{ marginBlockStart: "0.5rem" }}>
-          Riwayat event GPS dan ringkasan harian.
-        </p>
-      </div>
+    <div className="grid min-w-0 gap-8">
+      <header className="border-b border-border pb-4">
+        <h1 className="m-0 tracking-[-0.03em] [font:var(--type-display)]">Kehadiran</h1>
+        <p className="m-0 mt-2 text-(--ui-text-secondary)">Riwayat event GPS dan ringkasan harian.</p>
+      </header>
 
       {error ? (
         <p className="status-message" role="alert">
@@ -99,17 +112,18 @@ export default function AttendancePage() {
         </p>
       ) : null}
 
-      <section className="card" aria-labelledby="attendance-events-heading">
-        <h2 id="attendance-events-heading" style={{ marginBlockStart: 0 }}>
-          Event kehadiran
-        </h2>
+      <section className={panelClass} aria-labelledby="attendance-events-heading">
+        <div className={panelHeadingClass}>
+          <Clock3 className={panelIconClass} aria-hidden="true" />
+          <h2 id="attendance-events-heading" className="m-0 [font:var(--type-component)]">Event kehadiran</h2>
+        </div>
         {events.length === 0 && !loading ? (
-          <p className="status-message" role="status">
+          <p className={emptyClass} role="status">
             Belum ada event.
           </p>
         ) : (
-          <div style={{ overflowX: "auto" }}>
-            <table>
+          <div className={viewportClass} role="region" aria-label="Data waktu dan lokasi" tabIndex={0}>
+            <table className={tableClass}>
               <thead>
                 <tr>
                   <th scope="col">Karyawan (NIP)</th>
@@ -123,8 +137,8 @@ export default function AttendancePage() {
                   <tr key={event.id}>
                     <td>{employeeLabel(event)}</td>
                     <td>{formatDateTime(event.occurred_at)}</td>
-                    <td>{event.type}</td>
-                    <td>{event.work_location_id ?? "—"}</td>
+                    <td><span className={eventTypeClass} data-type={event.type}>{event.type}</span></td>
+                    <td className="text-(--ui-text-secondary)">{event.work_location_id ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -133,17 +147,18 @@ export default function AttendancePage() {
         )}
       </section>
 
-      <section className="card" aria-labelledby="attendance-days-heading">
-        <h2 id="attendance-days-heading" style={{ marginBlockStart: 0 }}>
-          Ringkasan harian
-        </h2>
+      <section className={panelClass} aria-labelledby="attendance-days-heading">
+        <div className={panelHeadingClass}>
+          <CalendarDays className={panelIconClass} aria-hidden="true" />
+          <h2 id="attendance-days-heading" className="m-0 [font:var(--type-component)]">Ringkasan harian</h2>
+        </div>
         {days.length === 0 && !loading ? (
-          <p className="status-message" role="status">
+          <p className={emptyClass} role="status">
             Belum ada ringkasan.
           </p>
         ) : (
-          <div style={{ overflowX: "auto" }}>
-            <table>
+          <div className={viewportClass} role="region" aria-label="Data masuk dan keluar" tabIndex={0}>
+            <table className={tableClass}>
               <thead>
                 <tr>
                   <th scope="col">Karyawan (NIP)</th>
@@ -160,7 +175,11 @@ export default function AttendancePage() {
                     <td>{day.work_date}</td>
                     <td>{formatDateTime(day.first_clock_in_at)}</td>
                     <td>{formatDateTime(day.last_clock_out_at)}</td>
-                    <td>{day.is_late ? `Ya (${day.late_minutes} menit)` : "Tidak"}</td>
+                    <td>
+                      <span className={eventTypeClass} data-type={day.is_late ? "late" : undefined}>
+                        {day.is_late ? `Ya (${day.late_minutes} menit)` : "Tidak"}
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>

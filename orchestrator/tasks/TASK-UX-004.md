@@ -4,7 +4,7 @@ type: task
 status: review
 owner: orchestrator
 created: 2027-01-01
-updated: 2027-01-01
+updated: 2027-01-02
 priority: medium
 tags: [neora, nds, web, dashboard, task]
 ---
@@ -60,6 +60,8 @@ Run existing and focused tests against loopback QA fixtures, inspect actual Dash
 
 Use an inline navigation disclosure at narrow widths with a single set of links. Keep supported recovery flows. Controlled Demo RC and release prerequisites remain in effect.
 
+The founder requested a new visual pass and authorized shadcn/ui. The revision uses vendored shadcn Button, Card and Input, Lucide icons and Tailwind utilities with the approved NDS palette. Tailwind Preflight is omitted to preserve legacy controls and layout semantics. The visual revision covers Dashboard, the authenticated shell, Login and shared Web styles. Existing routes, requests, permissions, fields and side effects retain their previous behavior.
+
 ## Progress log
 
 - 2027-01-01: Verified integration baseline, inventoried scope, and implemented shell and Dashboard.
@@ -75,11 +77,44 @@ Use an inline navigation disclosure at narrow widths with a single set of links.
 - **Preview and evidence.** [QA Dashboard](http://127.0.0.1:3300/dashboard) runs against isolated API port 3301. From repository root, `& .\.local-acceptance\ux004\start-qa.ps1 -Reuse` starts or reuses the verified local preview with Docker Desktop running. Chromium evidence is in `.local-acceptance/ux004/` and covers four viewport screenshots, mobile navigation, keyboard focus, narrow 200% text, loading, valid zero, request failure and reload recovery. Loading/zero/failure simulations are test-only; normal values come from the QA API.
 - **Protected scope.** Existing auth/session API, business and permission logic, token values, original brand assets, backend, schemas, Flutter, CI and manifests are unchanged. No staging or integration has occurred.
 
+### Visual refinement verification
+
+The shadcn/ui refinement passed 11/11 focused authenticated Web checks and 8/8 NDS checks after the local QA preview was rebuilt with a fresh Next.js cache. The final production build passed and the playground returned HTTP 404. Chromium confirmed compiled Tailwind utilities and Login reflow at 1440 and 390 CSS px. Current screenshots are in `.local-acceptance/ux004-refinement/`. The two data-mutating Web cases were excluded from this focused rerun to preserve the retained QA fixture. Founder visual acceptance remains PENDING.
+
+Founder follow-up adds a desktop sidebar toggle and tighter metric-card spacing. The desktop preference lasts for the mounted shell, the mobile disclosure remains independent, and navigation stays permission-filtered.
+
+The founder then requested a complete Web visual redesign. The new presentation covers the Dashboard, authenticated shell, Login, Employees and detail, Attendance, Leave, Settings, and Change Password. It uses the existing shadcn/ui primitives and the established Neora palette. The navy sidebar is a focused navigation surface inside the existing light theme.
+
+The redesign passed 17/17 Web E2E tests on a production build with a fresh isolated QA database, including leave submission and approval. NDS Chromium passed 8/8 and the production playground returned HTTP 404. Desktop and mobile captures are in `.local-acceptance/ux004-web-redesign/`. Independent review found no Critical, High or Medium findings. The Low finding for keyboard access to the Settings location table was corrected after the full run by naming the scroll region and including it in the tab order.
+
+### Modern minimal redesign follow-up
+
+The Web redesign uses the original Neora palette and logo assets, a light navigation rail, a split Login, and a single Dashboard summary surface. Employee directory and detail, Attendance, Leave, Settings, and Change Password use the revised workspace layouts. The Flutter app is outside this Web increment.
+
+TypeScript and NDS Playwright (8/8) passed. Chromium smoke checks rendered all eight routes at 1440, 390 and 320 CSS px with synthetic API responses. Mobile keyboard navigation and the mandatory password redirect passed. Captures are local under the Web package's test results. Reviewer found no Critical or High issues in the inspected code. Backend-integrated end-to-end and manual screen-reader verification were not rerun for this pass. Founder visual acceptance remains pending.
+
+### Logo navigation follow-up
+
+Founder requested removal of the authenticated top header and dedicated sidebar toggle. The Neora logo toggles the sidebar at desktop and narrow widths. Account identity and logout sit in the sidebar, with logout available during mandatory password change. TypeScript and a Chromium smoke check with synthetic API responses passed for header removal, logo toggle, mobile keyboard focus and Escape, 390/320 CSS px reflow, and restricted logout visibility.
+
+### Tailwind and shadcn Web migration
+
+All Web application routes, the authenticated shell and the NDS playground now use Tailwind utilities and shared shadcn/ui primitives. Native tables and select controls keep their existing form semantics. CSS Modules were removed. The Tailwind theme and the original Neora design tokens remain in CSS.
+
+TypeScript, Git whitespace and NDS Playwright (8/8) passed. Chromium smoke checks rendered all eight user-facing routes with synthetic API responses at 1440, 1280, 768, 390 and 320 CSS px. The Dashboard grid and compact sidebar logo, navigation and logout were checked. Independent code review found no Critical, High or Medium issues. The Dashboard numeric typography finding was corrected and the metric format regression passed on rerun. Full live-API E2E and manual screen-reader checks were not rerun.
+
 ## Change history
 
 | Date | Change | Author |
 |---|---|---|
 | 2027-01-01 | Created the founder-authorized task and recorded implementation, parity and runtime evidence. | orchestrator |
+| 2027-01-01 | Recorded the founder-requested visual refinement and shadcn/ui adoption. | orchestrator |
+| 2027-01-02 | Verified the shadcn/ui refinement and restored the local QA preview. | orchestrator |
+| 2027-01-02 | Added desktop sidebar hide/restore and Dashboard spacing polish. | orchestrator |
+| 2027-01-02 | Recorded the founder-requested redesign of the full Web interface. | orchestrator |
+| 2027-01-02 | Recorded the modern minimal visual pass and Chromium verification. | orchestrator |
+| 2027-01-02 | Recorded the removal of the Web top header and logo navigation control. | orchestrator |
+| 2027-01-02 | Recorded Tailwind migration and regression evidence. | orchestrator |
 
 ## Related documents
 

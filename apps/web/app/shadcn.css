@@ -1,0 +1,130 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@theme inline {
+  --color-background: var(--ui-surface);
+  --color-foreground: var(--ui-text-primary);
+  --color-card: var(--ui-surface);
+  --color-card-foreground: var(--ui-text-primary);
+  --color-primary: var(--ui-primary);
+  --color-primary-foreground: var(--ui-text-inverse);
+  --color-secondary: var(--ui-surface-info);
+  --color-secondary-foreground: var(--ui-text-primary);
+  --color-muted: var(--ui-disabled-background);
+  --color-muted-foreground: var(--ui-text-secondary);
+  --color-accent: var(--ui-surface-info);
+  --color-accent-foreground: var(--ui-text-primary);
+  --color-destructive: var(--semantic-danger-foreground);
+  --color-border: var(--ui-border);
+  --color-input: var(--ui-border-control);
+  --color-ring: var(--ui-focus);
+  --radius-md: var(--radius-8);
+  --radius-xl: var(--radius-12);
+  --radius-2xl: var(--radius-16);
+}
+
+@layer base {
+  :root {
+    @apply scheme-light font-sans leading-normal;
+  }
+
+  *, *::before, *::after {
+    @apply box-border;
+  }
+
+  html, body {
+    @apply m-0 p-0;
+  }
+
+  body {
+    @apply min-h-screen bg-background text-foreground;
+  }
+
+  a {
+    @apply text-(--ui-link) underline-offset-[.2em] hover:decoration-2;
+  }
+
+  :focus-visible {
+    @apply outline-3 outline-offset-2 outline-ring;
+  }
+
+  ::selection {
+    @apply bg-accent text-foreground;
+  }
+
+  button:disabled {
+    @apply cursor-not-allowed opacity-60;
+  }
+
+  table {
+    @apply w-full border-collapse;
+  }
+
+  th, td {
+    @apply border-b border-border px-3 py-[.6rem] text-start;
+  }
+
+  thead th {
+    @apply bg-(--ui-surface-subtle) text-muted-foreground [font:var(--type-label)];
+  }
+
+  tbody tr:hover {
+    @apply bg-(--ui-surface-subtle);
+  }
+}
+
+[data-slot="button"], [data-slot="input"] {
+  @apply font-(family-name:--nds-font) duration-(--motion-feedback);
+}
+
+[data-slot="button"] {
+  @apply h-auto min-h-(--target-web) whitespace-normal;
+}
+
+[data-slot="button"]:focus-visible,
+[data-slot="input"]:focus-visible {
+  @apply outline-(length:--border-emphasis) outline-offset-(--focus-offset) outline-ring;
+}
+
+@utility stack {
+  @apply grid grid-cols-1 gap-4;
+}
+
+@utility form-control {
+  @apply min-h-(--target-web) min-w-0 max-w-full rounded-md border border-(--primitive-brand-indigo) bg-transparent px-3 py-2 text-foreground [font:var(--type-body)];
+  @apply transition-colors duration-(--motion-feedback) placeholder:text-muted-foreground;
+  @apply enabled:hover:border-ring focus:border-ring;
+  @apply disabled:cursor-not-allowed disabled:border-border disabled:text-(--ui-disabled-foreground);
+  @apply aria-invalid:border-destructive aria-invalid:hover:border-destructive aria-invalid:focus:border-destructive;
+
+  &[readonly]:not([aria-invalid="true"]) { @apply border-input; }
+}
+
+@utility form-field {
+  @apply grid min-w-0 gap-[.35rem];
+
+  & label { @apply font-semibold; }
+
+  & :is(input:not([data-slot="input"], [type="checkbox"]), select, textarea) {
+    @apply form-control;
+  }
+}
+
+@utility hint {
+  @apply text-sm text-muted-foreground;
+}
+
+@utility status-message {
+  @apply m-0 rounded-xl border border-border bg-(--ui-surface-subtle) px-4 py-3;
+
+  &[data-tone="error"] { @apply border-destructive text-destructive; }
+}
+
+@utility table-wrap {
+  @apply overflow-x-auto;
+}
+
+@utility skeleton {
+  @apply h-4 animate-pulse rounded-sm bg-muted motion-reduce:animate-none;
+}

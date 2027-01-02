@@ -12,6 +12,10 @@ tags: [handoff, memory]
 
 ## UX-04 Web Dashboard redesign
 
+Founder feedback requested a modern minimal visual revision. The preview now includes revised Dashboard, shell and Login using shadcn/ui and existing Neora tokens. See [[TASK-UX-004#Decisions and assumptions]]. Review the revised preview at UX-04F.
+
+The subsequent full-Web visual pass covers employee directory/detail, Attendance, Leave, Settings and Change Password as well. Open the same preview and use the captures linked from [[TASK-UX-004#Visual refinement verification]]. Founder acceptance remains pending.
+
 [[TASK-UX-004]] is in REVIEW on `feat/neora-web-dashboard-redesign`. Preview runs at [Dashboard](http://127.0.0.1:3300/dashboard) with isolated QA fixtures. See the task for startup, screenshots and technical evidence. Await founder visual acceptance at UX-04F. Leave integration under founder control.
 
 ## Neora identity reconciliation
@@ -132,6 +136,12 @@ Follow-ups (not blockers): automated migration-stage regression tests, test-DB p
 
 ## Proposed memory updates from specialists
 - All proposals were verified and consolidated. No recommendation is recorded as an approved decision.
+
+### Web visual pass follow-up
+
+The latest Web styling pass removes CSS Modules and migrates all routes and the design playground to Tailwind with shared shadcn/ui primitives. See [[TASK-UX-004#Tailwind and shadcn Web migration]] for verification.
+
+The current preview design uses a light rail, a split Login and a unified Dashboard summary. See [[TASK-UX-004#Modern minimal redesign follow-up]] for responsive Chromium evidence and pending founder acceptance.
 
 ## Change history
 

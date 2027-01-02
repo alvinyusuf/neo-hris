@@ -148,6 +148,28 @@ test('dashboard and responsive shell reflow and support keyboard navigation', as
   await expect(dashboardLink).toHaveAttribute('aria-current', 'page');
   await expect(dashboard(page).values).toHaveCount(4);
 
+  const main = page.getByRole('main');
+  const sidebar = page.getByRole('button', { name: 'Menu utama Neora' });
+  const expandedWidth = await main.evaluate(element => element.getBoundingClientRect().width);
+  await expect(sidebar).toHaveAttribute('aria-expanded', 'true');
+  await expect(sidebar.locator('img')).toHaveAttribute('src', /neora-logo-primary/);
+  await sidebar.focus();
+  await page.keyboard.press('Enter');
+  await expect(sidebar).toHaveAttribute('aria-expanded', 'false');
+  await expect(sidebar.locator('img')).toHaveAttribute('src', /neora-app-icon-light/);
+  await expect(page.getByRole('button', { name: 'Keluar', exact: true })).toBeVisible();
+  await expect(sidebar).toBeFocused();
+  await expect(nav).toBeVisible();
+  await expect(dashboardLink).toBeVisible();
+  await expect(dashboardLink).toHaveAttribute('title', 'Dashboard');
+  await expect(dashboardLink.getByText('Dashboard')).toBeHidden();
+  expect(await main.evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThan(expandedWidth);
+  await expect(dashboard(page).values).toHaveCount(4);
+  await capture(page, 'sidebar-minimized');
+  await page.keyboard.press('Space');
+  await expect(sidebar).toHaveAttribute('aria-expanded', 'true');
+  await expect(dashboardLink).toHaveAttribute('aria-current', 'page');
+
   const viewports = [[1440, 'desktop', 4], [1280, 'laptop', 4], [768, 'tablet', 2], [390, 'mobile', 1]] as const;
   for (const [width, name, columns] of viewports) {
     await page.setViewportSize({ width, height: 900 });
@@ -160,7 +182,7 @@ test('dashboard and responsive shell reflow and support keyboard navigation', as
     await capture(page, name);
   }
 
-  const menu = page.getByRole('button', { name: 'Menu utama' });
+  const menu = page.getByRole('button', { name: 'Menu utama Neora' });
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
   await menu.focus();
   await page.keyboard.press('Enter');
