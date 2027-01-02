@@ -13,6 +13,8 @@ tags: [neora, nds, web, dashboard, task]
 
 ## Web layout revision
 
+Commit `19bedd3` adds a sticky app shell with scrollable navigation and menu/close icons at narrow widths. The Select picker adds extra page space only at widths up to `55rem`. Verification for this commit is unrecorded.
+
 The shared DateInput uses an Indonesian Monday-first calendar for leave dates, joining date and holidays. Native date fields retain ISO form values, keyboard input and required validation. Browsers without popover support use native controls. Chromium with synthetic data covered all three forms, month navigation, leap day and reset. The 11 Playwright tests, lint and typecheck passed. The final spacing adjustment was verified on the holiday form. Live API submission remains unverified.
 
 The shared Web Select covers employee status filtering, manager, work location, employment status and leave type. Supporting browsers center the selection vertically and open a rounded picker below the field. The page scrolls to make room on small screens. Chromium verified pointer and keyboard opening, selection and Escape at 1100 x 680, 320 x 700, 320 x 350 and 390 x 520. Other browsers retain the system list. Chromium at 320 and 1100 CSS pixels verified status keyboard selection, Escape, long leave options and form values with synthetic data. Typecheck and lint passed.
@@ -125,6 +127,7 @@ TypeScript, Git whitespace and NDS Playwright (8/8) passed. Chromium smoke check
 
 | Date | Change | Author |
 |---|---|---|
+| 2027-01-02 | Recorded the responsive shell and Select picker follow-up from `19bedd3`. | orchestrator |
 | 2027-01-02 | Recorded shared calendar behavior and verification. | orchestrator |
 | 2027-01-02 | Recorded Web dropdown styling, positioning and browser verification. | orchestrator |
 | 2027-01-02 | Recorded the Web corner radius refinement. | orchestrator |
