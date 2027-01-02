@@ -12,7 +12,7 @@ tags: [project-state, memory]
 
 ## Web layout revision
 
-The founder approved the Web preview at UX-04F. Live-backend regression remains pending. See [[TASK-UX-004#Founder visual acceptance]].
+[[TASK-UX-004|Full Web Experience Redesign]] is DONE under D-072. The clean production build passed Web 18/18, API 167/167 and NDS 11/11, with production playground HTTP 404. Founder-controlled integration and manual NDS-V03 in Final QA remain open. See [[TASK-UX-004#Final verification]].
 
 ## 2027-01-02 - UX-04 web palette
 

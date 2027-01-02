@@ -23,7 +23,7 @@ The founder approved the Web preview. See [[TASK-UX-004#Founder visual acceptanc
 | [[TASK-UX-001]] | DONE | Founder accepted the Web parity baseline and PR #5 merged with exact-SHA main CI green. |
 | [[TASK-UX-002]] | DONE | Founder accepted the Mobile ESS baseline. Integrated through PR #6 with exact-SHA main CI green. |
 | [[TASK-UX-003]] | DONE | D-071 accepts the Web foundation. PR #7 merged and exact-SHA main CI passed. |
-| [[TASK-UX-004]] | REVIEW | Run live-backend regression for the approved preview revision. |
+| [[TASK-UX-004]] | DONE | Founder-controlled Web integration. Android ESS Redesign follows successful integration and separate founder authorization. |
 | [[NEORA-DESIGN-VALIDATION#Final QA & Accessibility Acceptance|Final QA & Accessibility Acceptance]] | BACKLOG | QA owns NDS-V03 manual verification (NOT RUN) after redesigned pages are implemented. |
 
 ## Closed stabilization work (2026-12-30)

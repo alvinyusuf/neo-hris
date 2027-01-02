@@ -4,7 +4,7 @@ type: implementation-plan
 status: proposed
 owner: BA
 created: 2026-12-31
-updated: 2027-01-01
+updated: 2027-01-02
 tags: [hris, ux, parity]
 ---
 
@@ -45,7 +45,7 @@ Matriks audit UX-01 telah diterima. Fondasi UX-02 menggunakan spesifikasi yang d
 | Gate UX-01 | Founder dan reviewer | Tinjau temuan, terima daftar cakupan, dan putuskan atau tangguhkan pertanyaan lintas kontrak. | UX-01A dan UX-01B |
 | UX-02 — fondasi | FE, QA dan reviewer | Token, Inter, Button, Text Field, Metric Card dan playground Web. Adaptasi ESS mengikuti urutan Web-first. | D-070: verifikasi UI yang berjalan, regresi paritas, review independen dan penerimaan founder. |
 
-Status UX-02: **DONE** berdasarkan D-071 dan terintegrasi melalui PR #7. [[TASK-UX-004|Web Dashboard Redesign]] berada pada **REVIEW** (UX-04F). Verifikasi teknis selesai dan penerimaan visual founder menunggu tinjauan aplikasi.
+Status UX-02 **DONE** berdasarkan D-071 dan terintegrasi melalui PR #7. [[TASK-UX-004|Full Web Experience Redesign]] **DONE** setelah verifikasi akhir dan persetujuan baseline visual melalui D-072. Redesign Android ESS menunggu integrasi Web dan otorisasi founder tersendiri.
 
 Final QA & Accessibility Acceptance mengikuti implementasi halaman aplikasi yang didesain ulang. QA memiliki verifikasi manual NDS-V03 (**NOT RUN**) dan bukti terhadap [[NEORA-DESIGN-VALIDATION#Final QA & Accessibility Acceptance]]. Target WCAG 2.2 AA tetap berlaku.
 
@@ -103,3 +103,4 @@ Jika desain menyiratkan perubahan perilaku, hentikan pemetaan usulan yang terdam
 | 2026-12-31 | Mencatat status gate fondasi dan kandidat Web Dashboard Redesign. | orchestrator |
 | 2026-12-31 | Closed UX-02, identified Web Dashboard Redesign, and carried NDS-V03 into final QA. | orchestrator |
 | 2027-01-01 | Mencatat integrasi fondasi dan pelaksanaan Web Dashboard Redesign. | orchestrator |
+| 2027-01-02 | Mencatat cakupan Full Web Experience Redesign, D-072, dan syarat sebelum redesign Android. | orchestrator |

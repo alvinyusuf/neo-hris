@@ -1,4 +1,4 @@
-# Run from PowerShell with: .\restart-neora.ps1
+# Local development launcher. Stop existing servers in their own sessions first.
 $ErrorActionPreference = 'Stop'
 
 $webDir = $PSScriptRoot
@@ -14,6 +14,28 @@ foreach ($file in @($envFile, (Join-Path $apiDir 'dist/main.js'), (Join-Path $we
     if (!(Test-Path -LiteralPath $file -PathType Leaf)) {
         throw "Required file missing: $file"
     }
+}
+
+foreach ($port in @(3000, 3001)) {
+    if (Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue) {
+        throw "Port $port is already in use. Stop the owning server before retrying."
+    }
+}
+
+$validateDatabase = @'
+const url = new URL(process.env.DATABASE_URL ?? "");
+const isLocal = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+const composePort = process.env.POSTGRES_PORT || "5432";
+const composeDatabase = process.env.POSTGRES_DB || "neo_hris";
+if (!["postgres:", "postgresql:"].includes(url.protocol) || !isLocal ||
+    (url.port || "5432") !== composePort ||
+    decodeURIComponent(url.pathname.slice(1)) !== composeDatabase ||
+    composeDatabase !== "neo_hris" ||
+    [...url.searchParams.keys()].some((key) => key !== "schema")) process.exit(1);
+'@
+$validateDatabase | & $nodePath "--env-file=$envFile" - 2>$null
+if ($LASTEXITCODE -ne 0) {
+    throw 'This launcher requires the local Compose development database neo_hris. Use isolated fixtures for QA.'
 }
 
 function Test-DockerEngine {
@@ -50,32 +72,6 @@ try {
     Pop-Location
 }
 
-$servicePids = foreach ($port in @(3000, 3001)) {
-    $listener = Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue |
-        Select-Object -First 1
-    if (!$listener) { continue }
-
-    $worker = Get-CimInstance Win32_Process -Filter "ProcessId=$($listener.OwningProcess)"
-    $parent = Get-CimInstance Win32_Process -Filter "ProcessId=$($worker.ParentProcessId)"
-    $commandLine = "$($worker.CommandLine) $($parent.CommandLine)"
-    if ($worker.Name -ne 'node.exe' -or
-        ($port -eq 3000 -and $commandLine -notmatch 'next') -or
-        ($port -eq 3001 -and $worker.CommandLine -notmatch 'dist[\\/]main\.js')) {
-        throw "Port $port is occupied by an unexpected process (PID $($listener.OwningProcess))."
-    }
-
-    if ($port -eq 3000 -and $parent.Name -eq 'node.exe' -and $parent.CommandLine -match 'next.*dev') {
-        $parent.ProcessId
-    } else {
-        $worker.ProcessId
-    }
-}
-
-foreach ($servicePid in $servicePids | Sort-Object -Unique) {
-    taskkill.exe /PID $servicePid /T /F | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "Could not stop process $servicePid." }
-}
-
 $env:API_PORT = '3001'
 $env:WEB_ORIGIN = 'http://localhost:3000'
 $env:NEXT_PUBLIC_API_URL = 'http://localhost:3001/api/v1'
@@ -90,28 +86,42 @@ if (!$refreshKeysConfigured) {
     $env:AUTH_REFRESH_SUCCESSOR_KEY_ACTIVE_VERSION = '1'
 }
 
-$apiProcess = Start-Process -FilePath $nodePath -ArgumentList '--env-file=../../.env', 'dist/main.js' `
-    -WorkingDirectory $apiDir -WindowStyle Hidden -PassThru `
-    -RedirectStandardOutput "$env:TEMP/neora-dev-api-3001.out.log" `
-    -RedirectStandardError "$env:TEMP/neora-dev-api-3001.err.log"
+$apiProcess = $null
+$webProcess = $null
+$ready = $false
+try {
+    $apiProcess = Start-Process -FilePath $nodePath -ArgumentList '--env-file=../../.env', 'dist/main.js' `
+        -WorkingDirectory $apiDir -WindowStyle Hidden -PassThru `
+        -RedirectStandardOutput "$env:TEMP/neora-dev-api-3001.out.log" `
+        -RedirectStandardError "$env:TEMP/neora-dev-api-3001.err.log"
 
-$webProcess = Start-Process -FilePath $nodePath `
-    -ArgumentList 'node_modules/next/dist/bin/next', 'dev', '--hostname', 'localhost', '--port', '3000' `
-    -WorkingDirectory $webDir -WindowStyle Hidden -PassThru `
-    -RedirectStandardOutput "$env:TEMP/neora-dev-web-3000.out.log" `
-    -RedirectStandardError "$env:TEMP/neora-dev-web-3000.err.log"
+    $webProcess = Start-Process -FilePath $nodePath `
+        -ArgumentList 'node_modules/next/dist/bin/next', 'dev', '--hostname', 'localhost', '--port', '3000' `
+        -WorkingDirectory $webDir -WindowStyle Hidden -PassThru `
+        -RedirectStandardOutput "$env:TEMP/neora-dev-web-3000.out.log" `
+        -RedirectStandardError "$env:TEMP/neora-dev-web-3000.err.log"
 
-$deadline = (Get-Date).AddSeconds(75)
-do {
-    $apiStatus = curl.exe -s --max-time 3 -o NUL -w '%{http_code}' http://localhost:3001/api/v1/health
-    $webStatus = curl.exe -s --max-time 5 -o NUL -w '%{http_code}' http://localhost:3000/login
-    if ($apiStatus -eq '200' -and $webStatus -eq '200') {
-        Write-Host 'Frontend siap: http://localhost:3000/login'
-        Write-Host 'Backend siap:  http://localhost:3001/api/v1/health'
-        return
+    $deadline = (Get-Date).AddSeconds(75)
+    do {
+        $apiStatus = curl.exe -s --max-time 3 -o NUL -w '%{http_code}' http://localhost:3001/api/v1/health
+        $webStatus = curl.exe -s --max-time 5 -o NUL -w '%{http_code}' http://localhost:3000/login
+        if ($apiProcess.HasExited -or $webProcess.HasExited) { break }
+        if ($apiStatus -eq '200' -and $webStatus -eq '200') {
+            $ready = $true
+            Write-Host 'Frontend siap: http://localhost:3000/login'
+            Write-Host 'Backend siap:  http://localhost:3001/api/v1/health'
+            return
+        }
+        Start-Sleep -Seconds 1
+    } while ((Get-Date) -lt $deadline)
+
+    throw "Startup failed (frontend HTTP $webStatus, backend HTTP $apiStatus). Logs: $env:TEMP\neora-dev-*.log"
+} finally {
+    if (!$ready) {
+        foreach ($process in @($webProcess, $apiProcess)) {
+            if ($process -and !$process.HasExited) {
+                taskkill.exe /PID $process.Id /T /F | Out-Null
+            }
+        }
     }
-    if ($apiProcess.HasExited -or $webProcess.HasExited) { break }
-    Start-Sleep -Seconds 1
-} while ((Get-Date) -lt $deadline)
-
-throw "Startup failed (frontend HTTP $webStatus, backend HTTP $apiStatus). Logs: $env:TEMP\neora-dev-*.log"
+}

@@ -12,7 +12,7 @@ tags: [handoff, memory]
 
 ## Current UX-04 handoff
 
-The founder approved the Web preview at UX-04F. Run live-backend Web regression for `19bedd3` with isolated QA fixtures. Manual screen-reader verification remains with Final QA. See [[TASK-UX-004#Founder visual acceptance]].
+Full Web Experience Redesign is DONE under D-072. The founder can integrate the verified working-copy corrections on feature baseline `4d9a1fd`. See [[TASK-UX-004#Final verification]] for tests, independent review and closure. Manual screen-reader verification remains with Final QA. Android ESS Redesign follows successful Web integration and separate founder authorization.
 
 ## Earlier Web layout evidence
 
@@ -22,19 +22,17 @@ See [[TASK-UX-004#Web layout revision]] for shared dropdown behavior and Chromiu
 
 The web corner radius refinement follows [[NEORA-DESIGN-TOKENS#Palet Web per 2027-01-02]]. See [[TASK-UX-004#Web layout revision]] for preview checks.
 
-Review http://localhost:3000/dashboard on the uncommitted feat/neora-web-dashboard-redesign branch. See [[TASK-UX-004#Web layout revision]] for Chromium coverage and outstanding live integration checks.
+The initial local preview used port 3000. See [[TASK-UX-004#Web layout revision]] for that Chromium checkpoint.
 
 ## 2027-01-02 - UX-04 web palette
 
-On `feat/neora-web-dashboard-redesign`, the uncommitted web palette passed contrast, Playwright, typecheck and lint checks. See [[TASK-UX-004#Web palette]]. Next, review the updated web preview at UX-04F. Earlier captures predate this change.
+The palette checkpoint passed contrast, Playwright, typecheck and lint checks. See [[TASK-UX-004#Web palette]]. Earlier captures predate this change.
 
 ## UX-04 Web Dashboard redesign
 
-Founder feedback requested a modern minimal visual revision. The preview now includes revised Dashboard, shell and Login using shadcn/ui and existing Neora tokens. See [[TASK-UX-004#Decisions and assumptions]]. Review the revised preview at UX-04F.
+The first visual revision covered Dashboard, shell and Login with shadcn/ui. See [[TASK-UX-004#Decisions and assumptions]].
 
-The subsequent full-Web visual pass covers employee directory/detail, Attendance, Leave, Settings and Change Password as well. Open the same preview and use the captures linked from [[TASK-UX-004#Visual refinement verification]]. Founder acceptance remains pending.
-
-[[TASK-UX-004]] is in REVIEW on `feat/neora-web-dashboard-redesign`. Preview runs at [Dashboard](http://127.0.0.1:3300/dashboard) with isolated QA fixtures. See the task for startup, screenshots and technical evidence. Await founder visual acceptance at UX-04F. Leave integration under founder control.
+The subsequent revision added employee directory/detail, Attendance, Leave, Settings and Change Password. Earlier screenshots and QA evidence are linked from [[TASK-UX-004#Visual refinement verification]].
 
 ## Neora identity reconciliation
 
@@ -159,7 +157,7 @@ Follow-ups (not blockers): automated migration-stage regression tests, test-DB p
 
 The latest Web styling pass removes CSS Modules and migrates all routes and the design playground to Tailwind with shared shadcn/ui primitives. See [[TASK-UX-004#Tailwind and shadcn Web migration]] for verification.
 
-The current preview design uses a light rail, a split Login and a unified Dashboard summary. See [[TASK-UX-004#Modern minimal redesign follow-up]] for responsive Chromium evidence and pending founder acceptance.
+The current preview design uses a light rail, a split Login and a unified Dashboard summary. See [[TASK-UX-004#Modern minimal redesign follow-up]] for historical responsive Chromium evidence.
 
 ## Change history
 

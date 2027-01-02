@@ -97,12 +97,12 @@ export default function AppShellLayout({ children }: { children: ReactNode }) {
     <AppShell
       items={items}
       pathname={pathname}
-      accountName={principal.employee?.full_name ?? principal.role}
+      accountName={principal.employee?.full_name ?? (principal.role || "Akun Neora")}
       loggingOut={loggingOut}
       logoutError={logoutError}
       onLogout={handleLogout}
     >
-      {children}
+      {principal.must_change_password && pathname !== "/change-password" ? null : children}
     </AppShell>
   );
 }

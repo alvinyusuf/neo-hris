@@ -101,7 +101,7 @@ export default function EmployeesPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageHeader title="Karyawan" />
         {canManage && (
-          <Button type="button" disabled={creating} aria-haspopup="dialog" onClick={() => {
+          <Button type="button" className="h-auto min-h-9 max-w-full whitespace-normal" disabled={creating} aria-haspopup="dialog" onClick={() => {
             setCreated(false);
             setCreateError(null);
             createDialog.current?.showModal();

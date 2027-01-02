@@ -8,7 +8,7 @@ import { ApiError, apiFetch } from "@/lib/api";
 import { usePrincipal } from "@/lib/use-session";
 
 const panelClass = "min-w-0 rounded-xl border border-border bg-card";
-const panelHeadingClass = "flex items-center gap-2.5 px-5 py-4 [&>h2]:text-[.95rem] [&>h2]:font-semibold [&>h2]:tracking-tight";
+const panelHeadingClass = "flex flex-wrap items-center gap-2.5 px-5 py-4 [&>h2]:text-[.95rem] [&>h2]:font-semibold [&>h2]:tracking-tight";
 const panelIconClass = "size-4 shrink-0 text-muted-foreground";
 const emptyClass = "m-0 border-t border-border px-5 py-12 text-center text-sm text-muted-foreground";
 const viewportClass = "overflow-x-auto rounded-b-[inherit] border-t border-border focus-visible:-outline-offset-2";
