@@ -11,6 +11,10 @@ tags: [neora, nds, web, dashboard, task]
 
 # TASK-UX-004 — Neora Web Dashboard Redesign
 
+## Founder visual acceptance
+
+On 2027-01-02, the founder approved the current local Web redesign preview at UX-04F. The latest Web code commit is `19bedd3`. The task remains in REVIEW pending live-backend regression for this revision.
+
 ## Web layout revision
 
 Commit `19bedd3` adds a sticky app shell with scrollable navigation and menu/close icons at narrow widths. The Select picker adds extra page space only at widths up to `55rem`. Verification for this commit is unrecorded.

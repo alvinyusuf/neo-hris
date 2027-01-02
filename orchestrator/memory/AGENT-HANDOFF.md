@@ -10,7 +10,11 @@ tags: [handoff, memory]
 
 # Latest Agent Handoff
 
-## Web layout revision
+## Current UX-04 handoff
+
+The founder approved the Web preview at UX-04F. Run live-backend Web regression for `19bedd3` with isolated QA fixtures. Manual screen-reader verification remains with Final QA. See [[TASK-UX-004#Founder visual acceptance]].
+
+## Earlier Web layout evidence
 
 The shared calendar covers Leave, employee creation and holiday settings. See [[TASK-UX-004#Web layout revision]] for browser coverage and fallback behavior.
 

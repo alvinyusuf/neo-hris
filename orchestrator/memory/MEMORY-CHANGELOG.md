@@ -10,6 +10,10 @@ tags: [memory, changelog]
 
 # Memory Changelog
 
+## 2027-01-02 - UX-04F visual approval
+
+Recorded founder approval in [[TASK-UX-004#Founder visual acceptance]] and linked the remaining regression from [[CURRENT-STATE]], [[ACTIVE-WORK]] and [[AGENT-HANDOFF]].
+
 ## 2027-01-02 - Web layout revision
 
 Updated UX-04 verification and preview details in [[TASK-UX-004#Web layout revision]], [[CURRENT-STATE]], [[ACTIVE-WORK]] and [[AGENT-HANDOFF]].

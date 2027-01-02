@@ -12,11 +12,7 @@ tags: [active-work, memory]
 
 ## Web layout revision
 
-UX-04F awaits visual feedback on the full layout revision described in [[TASK-UX-004#Web layout revision]].
-
-## 2027-01-02 - UX-04 web palette
-
-UX-04F visual acceptance remains pending. Review the updated web colors against [[TASK-UX-004#Web palette]].
+The founder approved the Web preview. See [[TASK-UX-004#Founder visual acceptance]].
 
 ## Product Experience Refinement
 
@@ -27,7 +23,7 @@ UX-04F visual acceptance remains pending. Review the updated web colors against 
 | [[TASK-UX-001]] | DONE | Founder accepted the Web parity baseline and PR #5 merged with exact-SHA main CI green. |
 | [[TASK-UX-002]] | DONE | Founder accepted the Mobile ESS baseline. Integrated through PR #6 with exact-SHA main CI green. |
 | [[TASK-UX-003]] | DONE | D-071 accepts the Web foundation. PR #7 merged and exact-SHA main CI passed. |
-| [[TASK-UX-004]] | REVIEW | UX-04A–E verified. Founder visual acceptance PENDING at UX-04F. |
+| [[TASK-UX-004]] | REVIEW | Run live-backend regression for the approved preview revision. |
 | [[NEORA-DESIGN-VALIDATION#Final QA & Accessibility Acceptance|Final QA & Accessibility Acceptance]] | BACKLOG | QA owns NDS-V03 manual verification (NOT RUN) after redesigned pages are implemented. |
 
 ## Closed stabilization work (2026-12-30)

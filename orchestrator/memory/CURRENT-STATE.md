@@ -12,7 +12,7 @@ tags: [project-state, memory]
 
 ## Web layout revision
 
-The eight redesigned routes are available on the local dev preview at http://localhost:3000/dashboard. See [[TASK-UX-004#Web layout revision]].
+The founder approved the Web preview at UX-04F. Live-backend regression remains pending. See [[TASK-UX-004#Founder visual acceptance]].
 
 ## 2027-01-02 - UX-04 web palette
 
@@ -29,7 +29,7 @@ The web branch includes the neutral palette and verified interaction colors. See
 - [[TASK-UX-001]] is DONE and integrated through PR #5. The accepted nine-route Web inventory and 21 entries retain all eight OPEN gaps and the recorded QA dispositions. Earlier feature publication evidence remains in the task record.
 - [[TASK-UX-002]] is DONE and integrated through PR #6. Five Mobile routes, 17 parity entries, and six V3 surfaces remain accepted. All seven Mobile and eight Web gaps remain OPEN. Existing QA dispositions and historical publication records are preserved.
 - [[TASK-UX-003]] is DONE under D-071. Founder visual review is APPROVED. Web 13/13, supporting API 25/25 and NDS 8/8 PASS; production playground HTTP 404. QA owns the outstanding NDS-V03 manual check (NOT RUN) at [[NEORA-DESIGN-VALIDATION#Final QA & Accessibility Acceptance]]. D-070 remains permanent.
-- [[TASK-UX-004]] is in REVIEW (UX-04F). Authenticated Web 17/17, supporting API 30/30 and NDS 8/8 PASS. The production playground returned HTTP 404. Founder visual acceptance is PENDING.
+- Prior [[TASK-UX-004]] verification recorded authenticated Web 17/17, supporting API 30/30 and NDS 8/8 PASS. The production playground returned HTTP 404.
 - PR #1 merged feature HEAD `a5bf362a5ee7b32362e364cc5d51abfddd55c2a0` into main at `8ffe2d410acfc1b9c2737403a1b50f3fc2b2fdd9`, the starting point for `qa/mvp-stabilization`.
 - Backend, Web and Android support the correlated employee, GPS attendance and leave workflow. [[TASK-UAT-001]] passed 13/13. Functional acceptance covers the recorded scenario. Independent QA, security assurance and release authorization remain separate gates.
 - [[TASK-QA-001]] tracks fresh regression, focused defect reproduction and CI evidence. M2 and M3 keep their closed dispositions and M5 remains accepted. Approved policies are in [[DECISION-REGISTER]].
